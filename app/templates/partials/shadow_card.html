@@ -1,0 +1,17 @@
+<div class="shadow-target" data-turn="{{ target.id }}" data-audio="/api/tts/{{ target.id }}">
+  {% if not from_llm %}<p class="muted small">The tutor is unavailable, so this sentence comes from your past conversations or a built-in list.</p>{% endif %}
+  <div class="b-hanzi big" lang="zh-CN">{{ target.hanzi }}</div>
+  <div class="b-pinyin">{{ target.pinyin }}</div>
+  {% if target.english %}
+  <div class="b-english {% if not show_english %}tap-reveal{% endif %}"
+       {% if not show_english %}tabindex="0" title="Tap to show"{% endif %}>{{ target.english }}</div>
+  {% endif %}
+  <div class="b-actions">
+    <button type="button" class="link play" data-tts="/api/tts/{{ target.id }}" hidden>▶ Listen</button>
+  </div>
+  <button type="button" class="ptt shadow-ptt" hidden aria-label="Hold to repeat">
+    <span class="ptt-label">按住跟读</span><span class="ptt-sub">Hold to repeat</span>
+  </button>
+  <div class="shadow-status muted small" role="status"></div>
+  <div class="shadow-results"></div>
+</div>

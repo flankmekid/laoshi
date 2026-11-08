@@ -19,3 +19,16 @@ def due_label(card) -> str:
 
 
 templates.env.filters["due_label"] = due_label
+
+
+def inbox_count() -> int:
+    from app import db
+    from app.vocab import inbox
+
+    if db._SessionLocal is None:
+        return 0
+    with db._SessionLocal() as s:
+        return inbox.pending_count(s)
+
+
+templates.env.globals["inbox_count"] = inbox_count

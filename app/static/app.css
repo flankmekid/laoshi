@@ -138,3 +138,30 @@ button.link { background: none; color: var(--accent); padding: 0; }
                  animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, #2f7a3e 15%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .ptt.recording { animation: none; } }
+
+/* --- phase 5: inbox, shadowing --- */
+.badge { display: inline-block; min-width: 1.3em; padding: 0 .35em; border-radius: 999px;
+         background: var(--accent); color: #fff; font-size: .75rem; text-align: center; }
+.inbox { list-style: none; padding: 0; margin: 1rem 0 0; }
+.inbox li { border-bottom: 1px solid var(--line); padding: .5rem 0; }
+.inbox-row { display: grid; grid-template-columns: 4.5rem 1fr 1.5fr auto; gap: .5rem; align-items: center; }
+.inbox-row input { font: inherit; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 8px;
+                   background: var(--bg); color: var(--fg); min-width: 0; }
+.inbox-actions { display: flex; gap: .35rem; }
+.done-row { grid-template-columns: 4.5rem 1fr; }
+@media (max-width: 560px) {
+  .inbox-row { grid-template-columns: 3.5rem 1fr; }
+  .inbox-row input[name=english], .inbox-actions { grid-column: 1 / -1; }
+}
+.b-hanzi.big { font-size: clamp(1.8rem, 7vw, 2.6rem); }
+.shadow-target { display: flex; flex-direction: column; gap: .5rem; margin-top: 1rem; }
+.shadow-ptt { margin-top: .75rem; }
+.shadow-results { display: flex; flex-direction: column; gap: .5rem; }
+.shadow-result { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; }
+.shadow-result.perfect { border-color: var(--ok); }
+.shadow-result .score { font-weight: 600; }
+.marks { font-size: 1.6rem; line-height: 2.4; }
+.marks ruby { margin-right: .1rem; }
+.marks rt { font-size: .7rem; color: var(--muted); }
+.marks .ok { color: var(--ok); }
+.marks .miss { color: var(--accent); text-decoration: underline wavy; }

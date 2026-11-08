@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import load_config
 from app.db import init_db
 from app.llm import build_provider
-from app.routes import chat, health, pages, review, settings, voice, words
+from app.routes import chat, health, inbox, pages, review, settings, shadow, voice, words
 from app.speech.service import build_voice_service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -44,6 +44,8 @@ def create_app() -> FastAPI:
     app.include_router(review.router)
     app.include_router(chat.router)
     app.include_router(voice.router)
+    app.include_router(inbox.router)
+    app.include_router(shadow.router)
     return app
 
 

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Word inbox{% endblock %}
+{% block content %}
+<section class="card wide">
+  <div class="row-between">
+    <h1>Word inbox</h1>
+    {% if items %}
+    <form method="post" action="/inbox/accept-all"><button type="submit" class="secondary">Accept all</button></form>
+    {% endif %}
+  </div>
+  <p class="muted small">New words from your conversations. Accept a word to make it a flashcard;
+    fix the pinyin or meaning first if needed. Rejected words are not suggested again.</p>
+  {% if items %}
+  <ul class="inbox">
+    {% for item in items %}
+    <li id="inbox-{{ item.id }}">
+      <form class="inbox-row" method="post" action="/inbox/{{ item.id }}/accept"
+            hx-post="/inbox/{{ item.id }}/accept" hx-target="#inbox-{{ item.id }}" hx-swap="innerHTML">
+        <span class="hanzi-cell" lang="zh-CN">{{ item.hanzi }}</span>
+        <input name="pinyin" value="{{ item.pinyin }}" aria-label="Pinyin for {{ item.hanzi }}">
+        <input name="english" value="{{ item.english }}" aria-label="Meaning of {{ item.hanzi }}">
+        <span class="inbox-actions">
+          <button type="submit">Accept</button>
+          <button type="button" class="secondary" hx-post="/inbox/{{ item.id }}/reject"
+                  hx-target="#inbox-{{ item.id }}" hx-swap="innerHTML">Reject</button>
+        </span>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>Nothing waiting. New words show up here after you <a href="/chat">talk with 老师</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

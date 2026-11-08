@@ -105,3 +105,17 @@ class LlmUsage(Base):
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class WordInbox(Base):
+    """Words the tutor flagged as new. David accepts (-> Word + Card) or rejects each."""
+
+    __tablename__ = "word_inbox"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    hanzi: Mapped[str] = mapped_column(String(64), index=True)
+    pinyin: Mapped[str] = mapped_column(String(128), default="")
+    english: Mapped[str] = mapped_column(Text, default="")
+    session_id: Mapped[int | None] = mapped_column(ForeignKey("sessions.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

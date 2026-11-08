@@ -10,6 +10,7 @@ from app.llm.base import LLMError, LLMProvider, LLMResponse, Message
 from app.models import ChatSession, LlmUsage, Turn
 from app.tutor import prompt
 from app.tutor.contract import ContractError, TutorReply, parse_reply
+from app.vocab import inbox
 from app.vocab import pinyin as py
 
 log = logging.getLogger("laoshi.tutor")
@@ -104,6 +105,7 @@ async def opening_turn(db: Session, llm: LLMProvider, session: ChatSession) -> T
     turn = _store_tutor_turn(db, session, reply)
     db.flush()
     _log_usage(db, responses, turn.id, "chat")
+    after_tutor_turn(db, session, turn)
     db.commit()
     return turn
 
@@ -140,4 +142,5 @@ async def tutor_turn(db: Session, llm: LLMProvider, session: ChatSession,
 
 
 def after_tutor_turn(db: Session, session: ChatSession, tutor: Turn) -> None:
-    """Hook for follow-up work on a stored tutor turn (word inbox, phase 5)."""
+    """Queue the tutor's new words in the word inbox."""
+    inbox.add_from_turn(db, session.id, tutor.new_words or [])
