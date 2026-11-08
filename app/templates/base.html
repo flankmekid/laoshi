@@ -13,8 +13,8 @@
     <nav>
       {% set here = request.url.path %}
       <span class="soon" title="Phase 3">Chat</span>
-      <span class="soon" title="Phase 2">Review</span>
-      <span class="soon" title="Phase 2">Words</span>
+      <a href="/review" {% if here.startswith('/review') %}aria-current="page"{% endif %}>Review</a>
+      <a href="/words" {% if here.startswith('/words') or here == '/import' %}aria-current="page"{% endif %}>Words</a>
       <a href="/settings" {% if here == '/settings' %}aria-current="page"{% endif %}>Settings</a>
     </nav>
   </header>

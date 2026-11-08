@@ -1,0 +1,13 @@
+<div class="flash {{ 'ok' if result.added else 'error' }}" role="status">
+  <strong>{{ result.added }}</strong> word{{ "s" if result.added != 1 }} added
+  {%- if result.duplicates %}, {{ result.duplicates }} already in your list{% endif %}
+  {%- if result.errors %}, {{ result.errors | length }} skipped{% endif %}.
+  {% if result.pinyin_filled %}<br><span class="small">Pinyin was filled in for {{ result.pinyin_filled }}. Check polyphonic characters.</span>{% endif %}
+</div>
+{% if result.errors %}
+<ul class="errors small">
+  {% for e in result.errors[:20] %}<li>{{ e }}</li>{% endfor %}
+  {% if result.errors | length > 20 %}<li>… and {{ result.errors | length - 20 }} more</li>{% endif %}
+</ul>
+{% endif %}
+{% if result.added %}<p><a href="/words">See words</a> · <a href="/review">Start review</a></p>{% endif %}

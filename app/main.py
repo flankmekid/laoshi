@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import load_config
 from app.db import init_db
-from app.routes import health, pages, settings
+from app.routes import health, pages, review, settings, words
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -27,6 +27,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(pages.router)
     app.include_router(settings.router)
+    app.include_router(words.router)
+    app.include_router(review.router)
     return app
 
 

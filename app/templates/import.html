@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Import{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Import words</h1>
+  <p class="muted">CSV with a header row: <code>hanzi,pinyin,english,hsk_level</code>.
+    Pinyin and level are optional; blank pinyin is filled in automatically,
+    and tone numbers (<code>ni3 hao3</code>) become tone marks. Words already in your list are skipped.</p>
+  <form method="post" action="/import" enctype="multipart/form-data"
+        hx-post="/import" hx-encoding="multipart/form-data" hx-target="#import-result"
+        hx-disabled-elt="find button">
+    <div class="field">
+      <label for="f-file">CSV file</label>
+      <input id="f-file" type="file" name="file" accept=".csv,.tsv,.txt,text/csv" required>
+    </div>
+    <div class="field">
+      <label for="f-source">Source label</label>
+      <input id="f-source" type="text" name="source" placeholder="e.g. HSK 3.0 level 1 (defaults to file name)">
+    </div>
+    <div class="field">
+      <label for="f-level">HSK level for rows without one</label>
+      <select id="f-level" name="default_level">
+        <option value="">None</option>
+        {% for n in range(1, 10) %}<option value="{{ n }}">HSK {{ n }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit">Import</button>
+  </form>
+  <div id="import-result">
+    {% if result %}{% include "partials/import_result.html" %}{% endif %}
+  </div>
+</section>
+{% endblock %}

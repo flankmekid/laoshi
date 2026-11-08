@@ -9,6 +9,8 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      TZ: ${TZ:-Europe/Bucharest}
     volumes:
       - laoshi-data:/data
     networks:

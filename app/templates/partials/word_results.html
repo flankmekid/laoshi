@@ -1,0 +1,15 @@
+<p class="muted small">{{ total }} word{{ "s" if total != 1 }}</p>
+{% if words %}
+<table class="words">
+  <thead>
+    <tr><th>Hanzi</th><th>Pinyin</th><th>English</th><th>HSK</th><th>Next</th></tr>
+  </thead>
+  <tbody>
+    {% include "partials/word_rows.html" %}
+  </tbody>
+</table>
+{% elif q or level %}
+<p>No words match.</p>
+{% else %}
+<p>No words yet. <a href="/import">Import a CSV list</a> to start.</p>
+{% endif %}

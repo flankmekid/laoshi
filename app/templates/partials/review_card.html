@@ -1,0 +1,44 @@
+<div class="review-counts" aria-label="Cards left">
+  <span class="c-due" title="Due reviews">{{ counts.due }} due</span>
+  <span class="c-new" title="New cards left today">{{ counts.new }} new</span>
+  {% if counts.learning %}<span class="muted" title="Learning cards coming back soon">{{ counts.learning }} soon</span>{% endif %}
+</div>
+
+{% if card %}
+<section class="card flashcard" data-flipped="false">
+  <div class="front">
+    <div class="hanzi" lang="zh-CN">{{ card.word.hanzi }}</div>
+  </div>
+
+  <div class="back">
+    <div class="pinyin">{{ card.word.pinyin }}</div>
+    <div class="english {% if not show_english %}tap-reveal{% endif %}"
+         {% if not show_english %}tabindex="0" title="Tap to show"{% endif %}>{{ card.word.english }}</div>
+    {% if card.word.hsk_level %}<div class="muted small">HSK {{ card.word.hsk_level }}</div>{% endif %}
+    {# Audio arrives with Kokoro TTS in phase 4. #}
+  </div>
+
+  <button type="button" class="flip" data-flip>Show answer <kbd>space</kbd></button>
+
+  <form class="ratings" hx-post="/review/{{ card.id }}/rate" hx-target="#review"
+        hx-swap="innerHTML" method="post" action="/review/{{ card.id }}/rate">
+    <input type="hidden" name="version" value="{{ version }}">
+    <input type="hidden" name="shown_at" value="{{ shown_at }}">
+    {% for value, label, interval in buttons %}
+    <button type="submit" name="rating" value="{{ value }}" class="rate rate-{{ value }}">
+      <span>{{ label }}</span><small>{{ interval }}</small>
+    </button>
+    {% endfor %}
+  </form>
+</section>
+{% else %}
+<section class="card done">
+  <h1>做完了!</h1>
+  {% if counts.learning %}
+  <p>All done for now. {{ counts.learning }} learning card{{ "s" if counts.learning != 1 }} will be back within 20 minutes.</p>
+  {% else %}
+  <p>Nothing left to review today.</p>
+  {% endif %}
+  <p><a href="/review">Check again</a> · <a href="/words">Words</a></p>
+</section>
+{% endif %}

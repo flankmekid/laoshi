@@ -10,6 +10,10 @@ ENV PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH" \
     LAOSHI_DATA_DIR=/data
 
+# tzdata: the study day (daily new-card limit) rolls over at 04:00 in $TZ.
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Dependencies first, for layer caching.
