@@ -34,3 +34,36 @@ class FakeLLM:
 
 
 __all__ = ["FakeLLM", "LLMError", "reply"]
+
+
+class FakeSTT:
+    name = "fake-stt"
+
+    def __init__(self, text="我喜欢喝茶"):
+        self.text = text
+        self.calls = 0
+
+    def load(self):
+        pass
+
+    def transcribe(self, wav):
+        self.calls += 1
+        return self.text
+
+
+class FakeTTS:
+    name = "fake-tts"
+    voices = ["zf_xiaoxiao", "zm_yunxi"]
+    default_voice = "zf_xiaoxiao"
+
+    def __init__(self):
+        self.calls = []
+
+    def load(self):
+        pass
+
+    def synthesize(self, text, voice=None):
+        from app.speech.audio import wav_bytes
+
+        self.calls.append((text, voice))
+        return wav_bytes([0.0] * 2400, 24000)

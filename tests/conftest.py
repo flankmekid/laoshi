@@ -26,14 +26,24 @@ def fake_llm():
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch, fake_llm):
+def fake_voice(tmp_path):
+    from app.speech.service import VoiceService
+    from tests.fakes import FakeSTT, FakeTTS
+
+    return VoiceService(FakeSTT(), FakeTTS(), tmp_path / "audio")
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch, fake_llm, fake_voice):
     monkeypatch.setenv("LAOSHI_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("LAOSHI_VOICE", "off")  # never load real models in tests
     _migrate(tmp_path / "laoshi.db")
 
     from app.main import create_app
 
     app = create_app()
     app.state.llm = fake_llm
+    app.state.voice = fake_voice
     with TestClient(app) as c:
         yield c
 

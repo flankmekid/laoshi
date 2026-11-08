@@ -15,7 +15,7 @@
     <div class="english {% if not show_english %}tap-reveal{% endif %}"
          {% if not show_english %}tabindex="0" title="Tap to show"{% endif %}>{{ card.word.english }}</div>
     {% if card.word.hsk_level %}<div class="muted small">HSK {{ card.word.hsk_level }}</div>{% endif %}
-    {# Audio arrives with Kokoro TTS in phase 4. #}
+    <button type="button" class="link play" data-tts="/api/tts/word/{{ card.word.id }}" hidden aria-label="Play audio">▶ Play</button>
   </div>
 
   <button type="button" class="flip" data-flip>Show answer <kbd>space</kbd></button>

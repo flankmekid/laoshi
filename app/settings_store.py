@@ -22,6 +22,7 @@ class SettingSpec:
     min: int | None = None
     max: int | None = None
     help: str = ""
+    choices: tuple[str, ...] = ()
 
 
 SPECS: dict[str, SettingSpec] = {
@@ -32,8 +33,10 @@ SPECS: dict[str, SettingSpec] = {
         SettingSpec("daily_new_cards", "New cards per day", "int", 10, min=0, max=200),
         SettingSpec("show_english", "Show English by default", "bool", True,
                     help="If off, English is shown only on tap."),
-        SettingSpec("tts_voice", "TTS voice", "str", "",
-                    help="Kokoro Mandarin voice. Used from phase 4."),
+        SettingSpec("tts_voice", "TTS voice", "str", "zf_xiaoxiao",
+                    help="Kokoro Mandarin voice (zf = female, zm = male). Cached audio keeps the old voice.",
+                    choices=("zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi",
+                             "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang")),
         SettingSpec("llm_model", "LLM model", "str", "",
                     help="Blank = provider default (deepseek-flash). Other DeepSeek option: deepseek-v4-pro."),
     ]
@@ -57,7 +60,10 @@ def _parse(spec: SettingSpec, raw: str) -> Any:
         return v
     if spec.kind == "bool":
         return raw.lower() in ("1", "true", "on", "yes")
-    return raw.strip()
+    raw = raw.strip()
+    if spec.choices and raw not in spec.choices:
+        raise SettingError(f"{spec.label} must be one of: {', '.join(spec.choices)}")
+    return raw
 
 
 def _dump(spec: SettingSpec, value: Any) -> str:

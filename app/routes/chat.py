@@ -59,6 +59,7 @@ def chat_page(request: Request, session_id: int, start_failed: int = 0,
         "s": s, "scenario": SCENARIOS.get(s.scenario or ""),
         "show_english": settings_store.get(db, "show_english"),
         "start_failed": bool(start_failed),
+        "voice": request.app.state.voice.enabled,
     })
 
 

@@ -20,3 +20,22 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[project.optional-dependencies]
+# Local speech models (CPU). Installed in the Docker image; optional for development.
+voice = [
+    "funasr>=1.2",          # SenseVoice-Small speech-to-text
+    "kokoro>=0.9",          # Kokoro-82M text-to-speech
+    "misaki[zh]>=0.9",      # Mandarin G2P for Kokoro
+    "torch>=2.4",
+    "torchaudio>=2.4",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+torchaudio = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

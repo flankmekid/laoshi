@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/static/app.css">
   <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
 </head>
-<body>
+<body data-voice="{{ 1 if request.app.state.voice.enabled else 0 }}">
   <header class="topbar">
     <a class="brand" href="/">老师 <span>laoshi</span></a>
     <nav>

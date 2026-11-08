@@ -127,3 +127,14 @@ button.link { background: none; color: var(--accent); padding: 0; }
                      color: var(--fg); min-height: 2.8rem; max-height: 8rem; }
 .htmx-indicator { display: none; }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }
+
+/* --- phase 4: push-to-talk --- */
+.ptt { width: 100%; padding: 1.1rem; border-radius: 14px; display: flex; flex-direction: column;
+       align-items: center; gap: .1rem; user-select: none; -webkit-user-select: none;
+       touch-action: none; -webkit-touch-callout: none; }
+.ptt-label { font-size: 1.3rem; }
+.ptt-sub { font-size: .8rem; opacity: .8; }
+.ptt.recording { background: #2f7a3e; box-shadow: 0 0 0 6px color-mix(in srgb, #2f7a3e 30%, transparent);
+                 animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, #2f7a3e 15%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .ptt.recording { animation: none; } }

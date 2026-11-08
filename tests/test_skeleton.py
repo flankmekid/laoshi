@@ -1,7 +1,8 @@
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "db": "ok"}
+    body = r.json()
+    assert (body["status"], body["db"]) == ("ok", "ok")
 
 
 def test_home_renders(client):
@@ -26,7 +27,7 @@ def test_settings_defaults(client):
 
 def test_settings_save_and_persist(client):
     r = client.post("/settings", data={"hsk_level": "3", "daily_new_cards": "15",
-                                       "tts_voice": "", "llm_model": ""},
+                                       "tts_voice": "zf_xiaoxiao", "llm_model": ""},
                     headers={"HX-Request": "true"})
     assert r.status_code == 200
     assert "Saved." in r.text

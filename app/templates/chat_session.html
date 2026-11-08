@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
 {% block content %}
-<div class="chat" data-session="{{ s.id }}">
+<div class="chat" data-session="{{ s.id }}" data-voice="{{ 1 if voice else 0 }}">
   <div class="row-between chat-head">
     <div>
       <strong>{{ scenario.title if scenario else "Free talk" }}</strong>
@@ -40,6 +40,7 @@
   <p class="muted">This conversation has ended. <a href="/chat">Start a new one</a>.</p>
   {% endif %}
 </div>
+<script src="/static/audio.js" defer></script>
 <script src="/static/chat.js" defer></script>
 <script src="/static/voice.js" defer></script>
 {% endblock %}

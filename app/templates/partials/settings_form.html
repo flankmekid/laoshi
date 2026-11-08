@@ -9,6 +9,11 @@
         <input type="checkbox" name="{{ key }}" value="true" {% if values[key] in (true, "true", "on") %}checked{% endif %}>
         {{ spec.label }}
       </label>
+    {% elif spec.choices %}
+      <label for="f-{{ key }}">{{ spec.label }}</label>
+      <select id="f-{{ key }}" name="{{ key }}">
+        {% for c in spec.choices %}<option value="{{ c }}" {% if values[key] == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
     {% else %}
       <label for="f-{{ key }}">{{ spec.label }}</label>
       <input id="f-{{ key }}" name="{{ key }}" value="{{ values[key] }}"
