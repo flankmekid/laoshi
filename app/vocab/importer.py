@@ -122,6 +122,15 @@ def import_csv(db: Session, data: bytes, *, source: str,
         return result
 
     rows, result.errors = parse_rows(text)
+    import_rows(db, rows, source=source, default_level=default_level, result=result)
+    return result
+
+
+def import_rows(db: Session, rows: list[dict[str, str]], *, source: str,
+                default_level: int | None = None, result: ImportResult | None = None) -> ImportResult:
+    """Add validated rows (hanzi, pinyin, english, hsk_level as strings) as words with new
+    cards. Shared by the CSV and PDF importers."""
+    result = result or ImportResult()
     existing = {_dedupe_key(h, p) for h, p in db.execute(select(Word.hanzi, Word.pinyin))}
 
     for row in rows:

@@ -1,0 +1,15 @@
+{% if job.status == "running" %}
+<div class="flash ok" role="status" hx-get="/import/job/{{ job.id }}" hx-trigger="every 2s" hx-swap="outerHTML">
+  Reading <strong>{{ job.filename }}</strong>…
+  {% if job.pages_total %}page {{ job.pages_done }} of {{ job.pages_total }}{% else %}rendering pages{% endif %}
+  <progress max="{{ job.pages_total or 1 }}" value="{{ job.pages_done }}"></progress>
+</div>
+{% elif job.status == "error" %}
+<div class="flash error" role="alert">PDF import failed: {{ job.error }}</div>
+{% else %}
+<div>
+  <p class="muted small">{{ job.filename }}: {{ job.pages_total }} page{{ "s" if job.pages_total != 1 }} read,
+    {{ job.rows_found }} entries found{% if job.skipped_pages %}; {{ job.skipped_pages }} more pages were not read (limit {{ 40 }}){% endif %}.</p>
+  {% with result=job.result %}{% include "partials/import_result.html" %}{% endwith %}
+</div>
+{% endif %}

@@ -37,6 +37,8 @@ def fake_voice(tmp_path):
 def client(tmp_path, monkeypatch, fake_llm, fake_voice):
     monkeypatch.setenv("LAOSHI_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("LAOSHI_VOICE", "off")  # never load real models in tests
+    monkeypatch.setenv("LAOSHI_ACCESS_CHECK", "off")  # covered by test_access.py
+    monkeypatch.setenv("LAOSHI_MAINTENANCE", "off")
     _migrate(tmp_path / "laoshi.db")
 
     from app.main import create_app

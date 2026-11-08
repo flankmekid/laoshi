@@ -5,4 +5,45 @@
   <h1>Settings</h1>
   {% include "partials/settings_form.html" %}
 </section>
+
+<section class="card">
+  <h2>LLM cost</h2>
+  {% set cur = months[0] %}
+  <p class="big-counts">${{ "%.2f" | format(cur.cost_usd) }} <span class="muted small">this month ({{ cur.month }}, UTC)</span></p>
+  <p class="muted small">Provider: {{ llm_name }}{% if llm_default_model %}, default model {{ llm_default_model }}{% endif %}.
+    Costs are estimates from token counts and DeepSeek's published prices (off-peak discount included,
+    Chinese public holidays not). Your DeepSeek account balance is the real number.</p>
+  <table class="words">
+    <thead><tr><th>Month</th><th>Calls</th><th>Input</th><th>Cache hit</th><th>Output</th><th>Cost</th></tr></thead>
+    <tbody>
+      {% for m in months %}
+      <tr>
+        <td>{{ m.month }}</td><td>{{ m.calls }}</td><td>{{ "{:,}".format(m.input_tokens) }}</td>
+        <td>{{ m.cache_hit_pct }}%</td><td>{{ "{:,}".format(m.output_tokens) }}</td>
+        <td>${{ "%.3f" | format(m.cost_usd) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if purposes %}
+  <p class="muted small">This month by use:
+    {% for p, n, cost in purposes %}{{ p }} {{ n }} calls ${{ "%.3f" | format(cost) }}{{ "; " if not loop.last }}{% endfor %}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>System</h2>
+  <dl class="facts">
+    <dt>Voice</dt><dd>{{ voice_state }}</dd>
+    <dt>Last backup</dt>
+    <dd>{% if latest_backup %}{{ latest_backup.name }} · {{ latest_backup_time.strftime("%d %b %H:%M") }}{% else %}none yet{% endif %}</dd>
+    <dt>Backup folder</dt><dd><code>{{ backup_dir }}</code></dd>
+  </dl>
+  {% if backed_up %}<p class="flash ok" role="status">Backup written.</p>{% endif %}
+  <form method="post" action="/settings/backup" hx-disabled-elt="find button">
+    <button type="submit" class="secondary">Back up now</button>
+  </form>
+  <p class="muted small">Automatic: nightly backup at 03:00 (14 kept), and recordings and generated
+    audio older than 7 days are deleted (the text stays).</p>
+</section>
 {% endblock %}

@@ -1,12 +1,15 @@
-from fastapi import APIRouter, Depends, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.db import get_session
+from app.deps import get_llm
+from app.llm.base import LLMProvider
 from app.models import Word
 from app.templating import templates
 from app.vocab import importer
+from app.vocab import pdf_import
 from app.vocab import pinyin as py
 from app.vocab.importer import HAN_RE
 
@@ -65,11 +68,27 @@ def import_page(request: Request):
 
 @router.post("/import", response_class=HTMLResponse)
 async def import_upload(request: Request, file: UploadFile, source: str = Form(""),
-                        default_level: str = Form(""), db: Session = Depends(get_session)):
-    data = await file.read(importer.MAX_BYTES + 1)
+                        default_level: str = Form(""), db: Session = Depends(get_session),
+                        llm: LLMProvider = Depends(get_llm)):
     label = source.strip() or (file.filename or "csv")
+    is_pdf = (file.filename or "").lower().endswith(".pdf") or file.content_type == "application/pdf"
+    if is_pdf:
+        data = await file.read(pdf_import.MAX_BYTES + 1)
+        job = pdf_import.start_job(data, file.filename or "upload.pdf", llm=llm, source=label,
+                                   default_level=importer.parse_level(default_level))
+        name = "partials/import_job.html" if request.headers.get("HX-Request") else "import.html"
+        return templates.TemplateResponse(request, name, {"job": job, "result": None})
+    data = await file.read(importer.MAX_BYTES + 1)
     result = importer.import_csv(db, data, source=label,
                                  default_level=importer.parse_level(default_level))
     status = 200 if result.added or result.duplicates else 422
     name = "partials/import_result.html" if request.headers.get("HX-Request") else "import.html"
     return templates.TemplateResponse(request, name, {"result": result}, status_code=status)
+
+
+@router.get("/import/job/{job_id}", response_class=HTMLResponse)
+def import_job(request: Request, job_id: str):
+    job = pdf_import.JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(404, "Unknown import job (the server may have restarted)")
+    return templates.TemplateResponse(request, "partials/import_job.html", {"job": job})

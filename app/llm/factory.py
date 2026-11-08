@@ -5,6 +5,7 @@ Environment:
   LLM_API_KEY    API key (DEEPSEEK_API_KEY is also accepted for deepseek)
   LLM_BASE_URL   override the base URL (required for openai_compatible)
   LLM_MODEL      override the default model (required for openai_compatible)
+  LLM_VISION_MODEL  model used for PDF import (deepseek: deepseek-flash)
 The model can also be changed at runtime on the Settings page.
 """
 
@@ -69,6 +70,8 @@ def build_provider(env: dict[str, str] | None = None) -> LLMProvider:
             price=deepseek_price,
             # Non-thinking mode: thinking is the API default and adds seconds of latency.
             extra_body={"thinking": {"type": "disabled"}},
+            # deepseek-flash accepts images; deepseek-v4-pro does not.
+            vision_model=env.get("LLM_VISION_MODEL") or DEEPSEEK_DEFAULT_MODEL,
         )
 
     if kind == "openai_compatible":
@@ -76,6 +79,7 @@ def build_provider(env: dict[str, str] | None = None) -> LLMProvider:
         if missing:
             return UnconfiguredProvider(f"openai_compatible provider needs {', '.join(missing)}")
         return OpenAICompatProvider(name="openai_compatible", base_url=env["LLM_BASE_URL"],
-                                    api_key=env["LLM_API_KEY"], default_model=env["LLM_MODEL"])
+                                    api_key=env["LLM_API_KEY"], default_model=env["LLM_MODEL"],
+                                    vision_model=env.get("LLM_VISION_MODEL", ""))
 
     return UnconfiguredProvider(f"Unknown LLM_PROVIDER '{kind}'")

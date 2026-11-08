@@ -1,5 +1,7 @@
-# Production: no host port is published. Only cloudflared reaches the app,
-# over a shared Docker network (see `networks` below).
+# Base service. No host port is published.
+#   Local test:  docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#   Production:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#                (or set COMPOSE_FILE in .env, see .env.example, and just `docker compose up -d`)
 services:
   laoshi:
     build: .
@@ -11,19 +13,18 @@ services:
         required: false
     environment:
       TZ: ${TZ:-Europe/Bucharest}
+      LAOSHI_BACKUP_DIR: /backups
     volumes:
       - laoshi-data:/data          # SQLite database + audio clips
       - laoshi-models:/models      # speech model weights (downloaded on first start, ~1.3 GB)
+      - laoshi-backups:/backups    # nightly SQLite backups (14 kept)
     networks:
       - laoshi
-      # - tunnel   # phase 6: join the network cloudflared is on
 
 volumes:
   laoshi-data:
   laoshi-models:
+  laoshi-backups:
 
 networks:
   laoshi:
-  # tunnel:
-  #   external: true
-  #   name: <your cloudflared network>

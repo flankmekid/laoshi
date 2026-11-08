@@ -19,9 +19,11 @@ PriceFn = Callable[[str, int, int, int, datetime], float]
 class OpenAICompatProvider:
     def __init__(self, *, name: str, base_url: str, api_key: str, default_model: str,
                  price: PriceFn | None = None, extra_body: dict[str, Any] | None = None,
-                 timeout: float = 30.0, transport: httpx.AsyncBaseTransport | None = None):
+                 timeout: float = 60.0, transport: httpx.AsyncBaseTransport | None = None,
+                 vision_model: str = ""):
         self.name = name
         self.default_model = default_model
+        self.vision_model = vision_model  # model that accepts images (PDF import)
         self._price = price
         self._extra = extra_body or {}
         self._client = httpx.AsyncClient(

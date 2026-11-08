@@ -6,12 +6,15 @@
   <p class="muted">CSV with a header row: <code>hanzi,pinyin,english,hsk_level</code>.
     Pinyin and level are optional; blank pinyin is filled in automatically,
     and tone numbers (<code>ni3 hao3</code>) become tone marks. Words already in your list are skipped.</p>
+  <p class="muted small"><strong>PDF</strong> word lists work too (up to 40 pages): each page is sent as an
+    image to DeepSeek, which reads the words. Unlike chat, this sends the page images off the homelab.
+    Check the result in <a href="/words">Words</a>; a vision model can misread small print.</p>
   <form method="post" action="/import" enctype="multipart/form-data"
         hx-post="/import" hx-encoding="multipart/form-data" hx-target="#import-result"
         hx-disabled-elt="find button">
     <div class="field">
-      <label for="f-file">CSV file</label>
-      <input id="f-file" type="file" name="file" accept=".csv,.tsv,.txt,text/csv" required>
+      <label for="f-file">CSV or PDF file</label>
+      <input id="f-file" type="file" name="file" accept=".csv,.tsv,.txt,.pdf,text/csv,application/pdf" required>
     </div>
     <div class="field">
       <label for="f-source">Source label</label>
@@ -27,7 +30,7 @@
     <button type="submit">Import</button>
   </form>
   <div id="import-result">
-    {% if result %}{% include "partials/import_result.html" %}{% endif %}
+    {% if job %}{% include "partials/import_job.html" %}{% elif result %}{% include "partials/import_result.html" %}{% endif %}
   </div>
 </section>
 {% endblock %}
