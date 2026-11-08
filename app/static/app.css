@@ -1,0 +1,36 @@
+:root {
+  --bg: #f7f5f0; --fg: #1d1b18; --muted: #6b665d; --card: #fff;
+  --line: #e2ddd3; --accent: #b4291f; --ok: #2f7a3e;
+  font-family: system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #161513; --fg: #ece8e1; --muted: #9a948a; --card: #201e1b;
+          --line: #34312c; --accent: #e5594d; --ok: #6cc07d; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5; }
+.topbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center;
+          justify-content: space-between; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
+.brand { font-size: 1.25rem; font-weight: 700; color: var(--accent); text-decoration: none; }
+.brand span { font-weight: 400; color: var(--muted); font-size: .9rem; }
+nav { display: flex; gap: 1rem; }
+nav a { color: var(--fg); text-decoration: none; }
+nav a[aria-current] { color: var(--accent); font-weight: 600; }
+nav .soon { color: var(--muted); opacity: .6; cursor: default; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; }
+h1 { margin-top: 0; }
+.muted { color: var(--muted); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.field { display: flex; flex-direction: column; gap: .25rem; margin-bottom: 1rem; }
+.field input[type=text], .field input[type=number] {
+  font: inherit; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--fg); max-width: 20rem; }
+.check { display: flex; gap: .5rem; align-items: center; }
+button { font: inherit; padding: .55rem 1.2rem; border: 0; border-radius: 8px;
+         background: var(--accent); color: #fff; cursor: pointer; }
+.flash { padding: .5rem .75rem; border-radius: 8px; }
+.flash.error { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.flash.ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }

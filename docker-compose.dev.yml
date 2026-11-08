@@ -1,0 +1,6 @@
+# Local testing only: publish on localhost so the browser can reach it.
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+services:
+  laoshi:
+    ports:
+      - "127.0.0.1:8000:8000"

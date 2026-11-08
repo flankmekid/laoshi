@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>你好!</h1>
+  <p class="muted">Nothing here yet. Vocabulary and review arrive in phase 2, chat in phase 3.</p>
+  <dl class="facts">
+    <dt>HSK level</dt><dd>{{ settings.hsk_level }}</dd>
+    <dt>New cards per day</dt><dd>{{ settings.daily_new_cards }}</dd>
+  </dl>
+</section>
+{% endblock %}

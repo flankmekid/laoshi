@@ -1,0 +1,21 @@
+<form id="settings-form" method="post" action="/settings"
+      hx-post="/settings" hx-target="this" hx-swap="outerHTML">
+  {% if error %}<p class="flash error" role="alert">{{ error }}</p>{% endif %}
+  {% if saved %}<p class="flash ok" role="status">Saved.</p>{% endif %}
+  {% for key, spec in specs.items() %}
+  <div class="field">
+    {% if spec.kind == "bool" %}
+      <label class="check">
+        <input type="checkbox" name="{{ key }}" value="true" {% if values[key] in (true, "true", "on") %}checked{% endif %}>
+        {{ spec.label }}
+      </label>
+    {% else %}
+      <label for="f-{{ key }}">{{ spec.label }}</label>
+      <input id="f-{{ key }}" name="{{ key }}" value="{{ values[key] }}"
+             {% if spec.kind == "int" %}type="number" inputmode="numeric" min="{{ spec.min }}" max="{{ spec.max }}"{% else %}type="text"{% endif %}>
+    {% endif %}
+    {% if spec.help %}<small class="muted">{{ spec.help }}</small>{% endif %}
+  </div>
+  {% endfor %}
+  <button type="submit">Save</button>
+</form>

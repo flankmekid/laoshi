@@ -1,0 +1,25 @@
+# Production: no host port is published. Only cloudflared reaches the app,
+# over a shared Docker network (see `networks` below).
+services:
+  laoshi:
+    build: .
+    image: laoshi:latest
+    container_name: laoshi
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - laoshi-data:/data
+    networks:
+      - laoshi
+      # - tunnel   # phase 6: join the network cloudflared is on
+
+volumes:
+  laoshi-data:
+
+networks:
+  laoshi:
+  # tunnel:
+  #   external: true
+  #   name: <your cloudflared network>
