@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -59,3 +59,49 @@ class Review(Base):
     elapsed_ms: Mapped[int | None] = mapped_column(Integer)
 
     card: Mapped[Card] = relationship(back_populates="reviews")
+
+
+class ChatSession(Base):
+    __tablename__ = "sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16))  # free | scenario | shadowing
+    scenario: Mapped[str | None] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    turns: Mapped[list["Turn"]] = relationship(back_populates="session", order_by="Turn.id",
+                                               cascade="all, delete-orphan")
+
+
+class Turn(Base):
+    __tablename__ = "turns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    session_id: Mapped[int] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"),
+                                            index=True)
+    role: Mapped[str] = mapped_column(String(8))  # user | tutor
+    hanzi: Mapped[str] = mapped_column(Text)
+    pinyin: Mapped[str] = mapped_column(Text, default="")
+    english: Mapped[str] = mapped_column(Text, default="")
+    corrections: Mapped[list] = mapped_column(JSON, default=list)
+    new_words: Mapped[list] = mapped_column(JSON, default=list)
+    audio_path: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    session: Mapped[ChatSession] = relationship(back_populates="turns")
+
+
+class LlmUsage(Base):
+    __tablename__ = "llm_usage"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    turn_id: Mapped[int | None] = mapped_column(ForeignKey("turns.id", ondelete="SET NULL"),
+                                                index=True)
+    purpose: Mapped[str] = mapped_column(String(32), default="chat")
+    model: Mapped[str] = mapped_column(String(64), default="")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cached_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

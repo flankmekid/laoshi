@@ -1,0 +1,29 @@
+{% if t.role == "user" %}
+<div class="bubble user" id="turn-{{ t.id }}">
+  <div class="b-hanzi" lang="zh-CN">{{ t.hanzi }}</div>
+  {% if t.pinyin %}<div class="b-pinyin">{{ t.pinyin }}</div>{% endif %}
+</div>
+{% else %}
+<div class="bubble tutor" id="turn-{{ t.id }}">
+  {% if t.corrections %}
+  <div class="corrections">
+    {% for c in t.corrections %}
+    <div class="correction">
+      <div><span class="said" lang="zh-CN">{{ c.said }}</span> → <strong class="better" lang="zh-CN">{{ c.better }}</strong></div>
+      {% if c.why %}<div class="small muted">{{ c.why }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="b-hanzi" lang="zh-CN">{{ t.hanzi }}</div>
+  <div class="b-pinyin">{{ t.pinyin }}</div>
+  {% if t.english %}
+  <div class="b-english {% if not show_english %}tap-reveal{% endif %}"
+       {% if not show_english %}tabindex="0" title="Tap to show"{% endif %}>{{ t.english }}</div>
+  {% endif %}
+  <div class="b-actions">
+    <button type="button" class="link play" data-tts="/api/tts/{{ t.id }}" hidden aria-label="Play audio">▶ Play</button>
+    {% if t.new_words %}<span class="muted small">New: {% for w in t.new_words %}<span lang="zh-CN">{{ w.hanzi }}</span>{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}
+  </div>
+</div>
+{% endif %}

@@ -117,3 +117,14 @@ def next_card(db: Session, daily_new_limit: int, now: datetime | None = None) ->
 
     return db.scalars(base.where(seen, Card.due_at <= now + LEARN_AHEAD)
                       .order_by(Card.due_at).limit(1)).first()
+
+
+def due_soon(db: Session, limit: int = 8, now: datetime | None = None) -> list[Card]:
+    """Seen cards that are due now or within a day, most overdue first. Fed to the tutor
+    so it can reuse words David is reviewing."""
+    now = now or utcnow()
+    return list(db.scalars(
+        select(Card).options(joinedload(Card.word))
+        .where(Card.last_review_at.is_not(None), Card.due_at <= now + timedelta(days=1))
+        .order_by(Card.due_at).limit(limit)
+    ))

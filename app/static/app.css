@@ -89,3 +89,41 @@ kbd { font-size: .7rem; opacity: .7; border: 1px solid currentColor; border-radi
 .rate-3 { background: #2f7a3e; }
 .rate-4 { background: #2b6cb0; }
 .done { text-align: center; }
+
+/* --- phase 3: chat --- */
+h2 { font-size: 1.1rem; }
+section.card + section.card { margin-top: 1rem; }
+fieldset { border: 0; padding: 0; margin: 0 0 1rem; }
+.choice { display: block; padding: .5rem .25rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+.choice span { display: block; margin-left: 1.6rem; }
+.recent { list-style: none; padding: 0; margin: 0; }
+.recent li { padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.recent a { text-decoration: none; color: var(--fg); }
+a.secondary-btn { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+button.small { padding: .3rem .8rem; font-size: .85rem; }
+button.link { background: none; color: var(--accent); padding: 0; }
+
+.chat { display: flex; flex-direction: column; min-height: calc(100dvh - 5rem); }
+.chat-head { padding: .25rem 0 .75rem; border-bottom: 1px solid var(--line); }
+.turns { flex: 1; display: flex; flex-direction: column; gap: .75rem; padding: 1rem 0; }
+.bubble { max-width: 88%; padding: .7rem .9rem; border-radius: 14px; border: 1px solid var(--line); }
+.bubble.user { align-self: flex-end; background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.bubble.tutor { align-self: flex-start; background: var(--card); }
+.bubble.error { align-self: center; border-color: var(--accent); color: var(--accent); background: var(--card); }
+.b-hanzi { font-size: 1.35rem; line-height: 1.4; }
+.b-pinyin { color: var(--muted); }
+.b-english { margin-top: .25rem; }
+.b-actions { display: flex; gap: 1rem; align-items: center; margin-top: .35rem; flex-wrap: wrap; }
+.corrections { border-left: 3px solid #8a6d1f; padding-left: .6rem; margin-bottom: .6rem; }
+.correction + .correction { margin-top: .4rem; }
+.said { text-decoration: line-through; color: var(--muted); }
+.better { color: var(--ok); }
+
+.composer { position: sticky; bottom: 0; background: var(--bg); padding: .5rem 0 .75rem;
+            border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: .5rem; }
+.composer-row { display: flex; gap: .5rem; align-items: flex-end; }
+.composer textarea { flex: 1; font: inherit; font-size: 1.1rem; padding: .55rem .7rem; resize: none;
+                     border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+                     color: var(--fg); min-height: 2.8rem; max-height: 8rem; }
+.htmx-indicator { display: none; }
+.htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }

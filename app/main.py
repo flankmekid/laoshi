@@ -7,17 +7,26 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import load_config
 from app.db import init_db
-from app.routes import health, pages, review, settings, words
+from app.llm import build_provider
+from app.routes import chat, health, pages, review, settings, words
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("laoshi")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     cfg = load_config()
+    app.state.config = cfg
     engine = init_db(cfg.database_url)
-    logging.getLogger("laoshi").info("database: %s", cfg.db_path)
+    log.info("database: %s", cfg.db_path)
+    # Tests may install their own provider before startup.
+    if not hasattr(app.state, "llm"):
+        app.state.llm = build_provider()
+    log.info("llm provider: %s (default model %s)", app.state.llm.name,
+             app.state.llm.default_model or "-")
     yield
+    await app.state.llm.aclose()
     engine.dispose()
 
 
@@ -29,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(words.router)
     app.include_router(review.router)
+    app.include_router(chat.router)
     return app
 
 

@@ -19,13 +19,22 @@ def _migrate(db_file: Path) -> str:
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
+def fake_llm():
+    from tests.fakes import FakeLLM
+
+    return FakeLLM()
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch, fake_llm):
     monkeypatch.setenv("LAOSHI_DATA_DIR", str(tmp_path))
     _migrate(tmp_path / "laoshi.db")
 
     from app.main import create_app
 
-    with TestClient(create_app()) as c:
+    app = create_app()
+    app.state.llm = fake_llm
+    with TestClient(app) as c:
         yield c
 
 

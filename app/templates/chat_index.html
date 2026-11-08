@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Chat{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Talk</h1>
+  <form method="post" action="/chat" class="start-chat" hx-disabled-elt="find button">
+    <fieldset>
+      <legend class="muted small">Mode</legend>
+      <label class="choice">
+        <input type="radio" name="mode" value="free" checked> <strong>Free talk</strong>
+        <span class="muted small">Open conversation at your level.</span>
+      </label>
+      {% for sc in scenarios.values() %}
+      <label class="choice">
+        <input type="radio" name="mode" value="scenario" data-scenario="{{ sc.id }}"
+               onchange="this.form.scenario.value=this.dataset.scenario">
+        <strong>{{ sc.title }}</strong> <span class="muted small">{{ sc.description }}</span>
+      </label>
+      {% endfor %}
+      <input type="hidden" name="scenario" value="">
+    </fieldset>
+    <button type="submit">Start <span class="htmx-indicator">…</span></button>
+  </form>
+  <p class="muted small"><a href="/shadow">Shadowing practice</a> · <a href="/inbox">Word inbox</a></p>
+</section>
+
+{% if recent %}
+<section class="card">
+  <h2>Recent</h2>
+  <ul class="recent">
+    {% for s in recent %}
+    <li>
+      <a href="/chat/{{ s.id }}">
+        {{ scenarios[s.scenario].title if s.scenario in scenarios else "Free talk" }}
+        <span class="muted small">· {{ s.started_at.strftime("%d %b %H:%M") }} UTC · {{ s.turns | length }} turns</span>
+      </a>
+      {% if s.turns %}<div class="muted small" lang="zh-CN">{{ s.turns[0].hanzi | truncate(40) }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

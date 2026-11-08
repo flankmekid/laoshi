@@ -35,7 +35,7 @@ SPECS: dict[str, SettingSpec] = {
         SettingSpec("tts_voice", "TTS voice", "str", "",
                     help="Kokoro Mandarin voice. Used from phase 4."),
         SettingSpec("llm_model", "LLM model", "str", "",
-                    help="Blank = provider default. Verified against DeepSeek docs in phase 3."),
+                    help="Blank = provider default (deepseek-flash). Other DeepSeek option: deepseek-v4-pro."),
     ]
 }
 
