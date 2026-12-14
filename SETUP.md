@@ -178,6 +178,14 @@ Q3 (which voice to keep) is still yours to decide after listening.
 - **Backups**: Supabase holds all learning data. Use Supabase backups/PITR. The Docker volumes
   hold model downloads and cached audio only; they can be recreated. The `laoshi-api-var` volume
   also holds cached TTS audio, not user data.
+- **Reset the owner**: delete the owner user in Supabase **Authentication → Users**, then create
+  it again with the same email (auto-confirm). The on-delete cascades remove the profile,
+  character, deck, sessions, reviews, memories, mistakes, tests and idle lines; the shared
+  `words` dictionary is untouched. The next sign-in recreates the profile and default character.
+  This is destructive; do it only when you mean to start the study history over.
+- **Reset the whole project**: create a fresh Supabase project and update `SUPABASE_URL`,
+  `SUPABASE_ANON_KEY`, `DATABASE_URL` (and `SUPABASE_JWT_SECRET` if it uses legacy signing) in
+  `.env`, then `docker compose up -d`. Migrations and the word seed run against the new project.
 - **Logs**: `docker compose logs -f api web stt tts`.
 - **Restart one service**: `docker compose restart api`.
 - **Sign out** is in the profile menu and in Customize → Account.
