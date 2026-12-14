@@ -1,0 +1,62 @@
+{
+	"canvas": { "width": 1024, "height": 1536 },
+	"anchors": {
+		"head_center": { "x": 512, "y": 530 },
+		"neck_base": { "x": 512, "y": 820 },
+		"eye_line": { "y": 592 },
+		"mouth_center": { "x": 512, "y": 704 }
+	},
+	"layers": [
+		{ "id": "hair_back", "group": "hair_back", "file": "hair_back.png" },
+		{ "id": "body", "group": "body", "file": "body.png" },
+		{ "id": "neck", "group": "neck", "file": "neck.png" },
+		{ "id": "face_base", "group": "face", "file": "face_base.png" },
+		{
+			"id": "eyes",
+			"group": "eyes",
+			"variants": {
+				"open": "eyes_open.png",
+				"half": "eyes_half.png",
+				"closed": "eyes_closed.png"
+			}
+		},
+		{
+			"id": "brows",
+			"group": "brows",
+			"variants": {
+				"neutral": "brows_neutral.png",
+				"raised": "brows_raised.png",
+				"down": "brows_down.png"
+			}
+		},
+		{
+			"id": "mouth",
+			"group": "mouth",
+			"variants": {
+				"closed": "mouth_closed.png",
+				"A": "mouth_a.png",
+				"IE": "mouth_ie.png",
+				"OU": "mouth_ou.png",
+				"smile": "mouth_smile.png"
+			}
+		},
+		{ "id": "hair_front", "group": "hair_front", "file": "hair_front.png" },
+		{
+			"id": "accessories",
+			"group": "accessories",
+			"variants": {
+				"none": null,
+				"glasses": "accessory_glasses.png"
+			}
+		}
+	],
+	"defaults": { "accessory": "none" },
+	"expressions": {
+		"neutral": { "eyes": "open", "brows": "neutral", "mouth": "closed" },
+		"happy": { "eyes": "open", "brows": "raised", "mouth": "smile" },
+		"thinking": { "eyes": "half", "brows": "down", "mouth": "closed" },
+		"surprised": { "eyes": "open", "brows": "raised", "mouth": "OU" },
+		"proud": { "eyes": "half", "brows": "neutral", "mouth": "smile" },
+		"gentle_disappointed": { "eyes": "half", "brows": "down", "mouth": "closed" }
+	}
+}

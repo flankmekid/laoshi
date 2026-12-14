@@ -1,0 +1,92 @@
+import json
+
+import httpx
+import pytest
+
+from app.services.llm import LLMClient, LLMFormatError, parse_json_object
+from app.schemas import Reaction
+
+
+def test_parse_json_object_tolerates_fences_and_prose():
+    assert parse_json_object('```json\n{"a": 1}\n```') == {"a": 1}
+    assert parse_json_object('Here you go: {"a": 2} thanks') == {"a": 2}
+
+
+def test_parse_json_object_rejects_non_object():
+    with pytest.raises(LLMFormatError):
+        parse_json_object("[1, 2, 3]")
+
+
+def make_client(handler):
+    return LLMClient(
+        base_url="https://api.example.test",
+        api_key="test",
+        default_model="test-model",
+        extra_body={"thinking": {"type": "disabled"}},
+        transport=httpx.MockTransport(handler),
+    )
+
+
+def completion(content: str):
+    return httpx.Response(
+        200,
+        json={
+            "model": "test-model",
+            "choices": [{"message": {"content": content}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_complete_json_retries_once_on_bad_json():
+    calls = []
+
+    def handler(request):
+        calls.append(json.loads(request.content))
+        if len(calls) == 1:
+            return completion("not json")
+        return completion('{"text": "你好", "expression": "happy"}')
+
+    client = make_client(handler)
+    result = await client.complete_json(
+        [{"role": "system", "content": "rules"}, {"role": "user", "content": "go"}],
+        Reaction,
+    )
+    await client.aclose()
+    assert result.text == "你好"
+    assert result.expression == "happy"
+    assert len(calls) == 2
+    assert calls[0]["response_format"] == {"type": "json_object"}
+    assert "thinking" in calls[0]
+
+
+@pytest.mark.asyncio
+async def test_complete_json_fails_after_two_bad_outputs():
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return completion('{"expression": "happy"}')  # missing required text
+
+    client = make_client(handler)
+    with pytest.raises(LLMFormatError):
+        await client.complete_json(
+            [{"role": "system", "content": "rules"}, {"role": "user", "content": "go"}],
+            Reaction,
+        )
+    await client.aclose()
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_http_error_becomes_llm_error():
+    def handler(request):
+        return httpx.Response(500, text="boom")
+
+    from app.services.llm import LLMError
+
+    client = make_client(handler)
+    with pytest.raises(LLMError):
+        await client.chat([{"role": "user", "content": "hi"}])
+    await client.aclose()

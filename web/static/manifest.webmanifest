@@ -1,0 +1,31 @@
+{
+	"name": "laoshi · 老师",
+	"short_name": "laoshi",
+	"description": "Your personal Mandarin tutor. Review with FSRS, chat with laoshi, and grow into Chinese.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "portrait-primary",
+	"background_color": "#f3eadb",
+	"theme_color": "#f3eadb",
+	"icons": [
+		{
+			"src": "/icons/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "/icons/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	]
+}

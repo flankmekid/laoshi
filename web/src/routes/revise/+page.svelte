@@ -1,0 +1,601 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { api, postJson, ApiError } from '$lib/api';
+	import { appState } from '$lib/app.svelte';
+	import type { QueueItem } from '$lib/types';
+	import { bandName } from '$lib/format';
+	import Icon from '$lib/components/Icon.svelte';
+
+	interface QueueCounts {
+		due_total: number;
+		due_returned: number;
+		new_on_deck: number;
+		new_returned: number;
+		remaining_new: number;
+		new_per_day: number;
+	}
+	interface QueueResponse {
+		due: QueueItem[];
+		new: QueueItem[];
+		counts: QueueCounts;
+	}
+
+	const ratings = [
+		{ value: 1, label: 'Again', hint: 'Forgot', key: '1', cls: 'again', stat: 'again' },
+		{ value: 2, label: 'Hard', hint: 'Tough', key: '2', cls: 'hard', stat: 'hard' },
+		{ value: 3, label: 'Good', hint: 'Fine', key: '3', cls: 'good', stat: 'good' },
+		{ value: 4, label: 'Easy', hint: 'Simple', key: '4', cls: 'easy', stat: 'easy' }
+	] as const;
+
+	let phase = $state<'loading' | 'cards' | 'fetching' | 'done' | 'error'>('loading');
+	let error = $state<string | null>(null);
+	let cards = $state<QueueItem[]>([]);
+	let index = $state(0);
+	let counts = $state<QueueCounts | null>(null);
+	let revealed = $state(false);
+	let answering = $state(false);
+	let shownAt = Date.now();
+	let stats = $state({ again: 0, hard: 0, good: 0, easy: 0 });
+
+	let current = $derived(index < cards.length ? cards[index] : null);
+	let remaining = $derived(Math.max(0, cards.length - index));
+	let answeredTotal = $derived(stats.again + stats.hard + stats.good + stats.easy);
+
+	function applyQueue(data: QueueResponse) {
+		cards = [...data.due, ...data.new];
+		index = 0;
+		counts = data.counts;
+		revealed = false;
+		shownAt = Date.now();
+		if (cards.length) {
+			phase = 'cards';
+		} else {
+			phase = 'done';
+			void appState.load();
+		}
+	}
+
+	async function loadInitial() {
+		phase = 'loading';
+		error = null;
+		try {
+			const data = await api<QueueResponse>('/api/review/queue');
+			applyQueue(data);
+		} catch (cause) {
+			error = cause instanceof ApiError ? cause.message : 'Could not load your review queue.';
+			phase = 'error';
+		}
+	}
+
+	async function fetchMore() {
+		phase = 'fetching';
+		revealed = false;
+		try {
+			const data = await api<QueueResponse>('/api/review/queue');
+			applyQueue(data);
+		} catch (cause) {
+			error = cause instanceof ApiError ? cause.message : 'Could not load more cards.';
+			phase = 'error';
+		}
+	}
+
+	async function rate(rating: number) {
+		const card = current;
+		if (!card || answering) return;
+		answering = true;
+		error = null;
+		try {
+			await postJson('/api/review/answer', {
+				user_word_id: card.user_word_id,
+				rating,
+				duration_ms: Math.min(3_600_000, Date.now() - shownAt)
+			});
+			const label = ratings.find((item) => item.value === rating)?.stat;
+			if (label) stats[label] += 1;
+			index += 1;
+			revealed = false;
+			shownAt = Date.now();
+			if (index >= cards.length) await fetchMore();
+		} catch (cause) {
+			error = cause instanceof ApiError ? cause.message : 'Could not save that answer. Try again.';
+		} finally {
+			answering = false;
+		}
+	}
+
+	function reveal() {
+		if (phase === 'cards' && current && !revealed) revealed = true;
+	}
+
+	function onKeydown(event: KeyboardEvent) {
+		const target = event.target as HTMLElement | null;
+		if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+		if (phase !== 'cards' || !current) return;
+		if (!revealed && (event.code === 'Space' || event.key === ' ')) {
+			event.preventDefault();
+			reveal();
+		} else if (revealed && ['1', '2', '3', '4'].includes(event.key)) {
+			event.preventDefault();
+			void rate(Number(event.key));
+		}
+	}
+
+	onMount(() => {
+		void loadInitial();
+		window.addEventListener('keydown', onKeydown);
+		return () => window.removeEventListener('keydown', onKeydown);
+	});
+</script>
+
+<svelte:head>
+	<title>Revise · laoshi</title>
+</svelte:head>
+
+<main class="page revise">
+	<header class="page-head">
+		<div>
+			<p class="page-kicker">Fast mode</p>
+			<h1 class="page-title">Revise</h1>
+			<p class="page-sub">
+				Plain FSRS, no detours. Due cards first, then today's new words. Space reveals; 1–4
+				grades.
+			</p>
+		</div>
+		{#if counts && phase !== 'done'}
+			<div class="counts" aria-label="Queue counts">
+				<span class="count"><strong>{remaining}</strong> in queue</span>
+				<span class="count"><strong>{counts.remaining_new}</strong> new left today</span>
+			</div>
+		{/if}
+	</header>
+
+	{#if phase === 'loading'}
+		<section class="review-card card" aria-busy="true">
+			<div class="skeleton skeleton-chip"></div>
+			<div class="skeleton skeleton-word"></div>
+			<div class="skeleton skeleton-line"></div>
+		</section>
+	{:else if phase === 'error'}
+		<div class="empty-state">
+			<strong>Could not load your cards</strong>
+			<p>{error}</p>
+			<button class="btn btn-primary" type="button" onclick={loadInitial}>Try again</button>
+		</div>
+	{:else if phase === 'fetching'}
+		<section class="review-card card" aria-busy="true">
+			<div class="fetching"><span class="spinner"></span><span>Checking for more cards…</span></div>
+		</section>
+	{:else if phase === 'done'}
+		<section class="empty-state done">
+			<span class="done-mark" aria-hidden="true">✓</span>
+			<strong>{answeredTotal > 0 ? 'All caught up for now.' : 'Nothing is due right now.'}</strong>
+			<p>
+				{#if answeredTotal > 0}
+					You answered {answeredTotal} card{answeredTotal === 1 ? '' : 's'} in this sitting. The
+					next reviews will appear when their intervals end.
+				{:else}
+					Your next reviews will appear here at their due times. You can browse words or start a
+					chat in the meantime.
+				{/if}
+			</p>
+			{#if answeredTotal > 0}
+				<div class="stats" aria-label="Session summary">
+					<span><strong>{stats.again}</strong> Again</span>
+					<span><strong>{stats.hard}</strong> Hard</span>
+					<span><strong>{stats.good}</strong> Good</span>
+					<span><strong>{stats.easy}</strong> Easy</span>
+				</div>
+			{/if}
+			<div class="row wrap done-actions">
+				<a class="btn btn-primary" href="/">Back home</a>
+				<a class="btn btn-ghost" href="/study">Browse words</a>
+			</div>
+		</section>
+	{:else if current}
+		<section class="review-card card" aria-live="polite">
+			<div class="card-top">
+				<span class="chip chip-band">{bandName(current.word.hsk_band)}</span>
+				<span class="chip">{current.reps > 0 ? 'Review' : 'New'}</span>
+				<span class="card-pos" aria-label={`${index + 1} of ${cards.length}`}>
+					{index + 1} / {cards.length}
+				</span>
+			</div>
+
+			<div class="face">
+				<span class="hanzi cjk-display">{current.word.hanzi}</span>
+				{#if !revealed}
+					<button
+						class="face-cover"
+						type="button"
+						aria-label="Show the answer"
+						onclick={reveal}
+					></button>
+				{/if}
+			</div>
+
+			{#if revealed}
+				<div class="answer rise-in">
+					<p class="pinyin">{current.word.pinyin}</p>
+					<ul class="meanings">
+						{#each current.word.meanings as meaning (meaning)}
+							<li>{meaning}</li>
+						{/each}
+					</ul>
+					{#if current.word.example_zh}
+						<blockquote>
+							<span class="cjk example-zh">{current.word.example_zh}</span>
+							{#if current.word.example_en}<span class="example-en">{current.word.example_en}</span>{/if}
+						</blockquote>
+					{/if}
+				</div>
+			{:else}
+				<p class="prompt">Say the meaning out loud, then reveal.</p>
+			{/if}
+
+			{#if error}
+				<p class="error-box card-error" role="alert">{error}</p>
+			{/if}
+
+			<div class="actions">
+				{#if !revealed}
+					<button class="btn btn-primary btn-block" type="button" onclick={reveal}>
+						Show answer <kbd>space</kbd>
+					</button>
+				{:else}
+					<div class="ratings">
+						{#each ratings as rating (rating.value)}
+							<button
+								class="rating {rating.cls}"
+								type="button"
+								onclick={() => rate(rating.value)}
+								disabled={answering}
+							>
+								<span class="rating-label">{rating.label}</span>
+								<small>{rating.hint}</small>
+								<kbd>{rating.key}</kbd>
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		</section>
+	{/if}
+</main>
+
+<style>
+	.revise {
+		display: grid;
+		align-content: start;
+		max-width: 900px;
+	}
+
+	.counts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		justify-content: flex-end;
+	}
+
+	.count {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 5px;
+		padding: 6px 10px;
+		border-radius: var(--radius-sm);
+		background: rgba(251, 245, 234, 0.7);
+		border: 1px solid var(--line);
+		font-size: var(--text-xs);
+		color: var(--muted);
+		white-space: nowrap;
+	}
+
+	.count strong {
+		font-family: var(--font-display);
+		font-size: 1.05rem;
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.review-card {
+		width: min(640px, 100%);
+		margin: 8px auto 0;
+		padding: clamp(20px, 4vw, 34px);
+		display: grid;
+		gap: 18px;
+		align-content: center;
+		min-height: 480px;
+		background: var(--card-bright);
+	}
+
+	.card-top {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 30px;
+	}
+
+	.card-pos {
+		margin-left: auto;
+		font-size: var(--text-xs);
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.face {
+		position: relative;
+		display: grid;
+		place-items: center;
+		min-height: 190px;
+		padding: 6px 0 2px;
+	}
+
+	.hanzi {
+		font-family: var(--font-cjk-display);
+		font-size: clamp(4.2rem, 14vw, 7rem);
+		line-height: 1.05;
+		letter-spacing: 0.04em;
+	}
+
+	.face-cover {
+		position: absolute;
+		inset: -12px;
+		border: 0;
+		border-radius: var(--radius-lg);
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.face-cover:hover {
+		background: rgba(46, 107, 91, 0.045);
+	}
+
+	.prompt {
+		text-align: center;
+		color: var(--muted);
+		font-size: var(--text-sm);
+		margin-top: -8px;
+	}
+
+	.answer {
+		display: grid;
+		gap: 10px;
+		justify-items: center;
+		text-align: center;
+	}
+
+	.pinyin {
+		font-family: var(--font-display);
+		font-style: italic;
+		font-size: 1.35rem;
+		color: var(--cinnabar-deep);
+	}
+
+	.meanings {
+		display: grid;
+		gap: 3px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: 1.06rem;
+	}
+
+	.meanings li::before {
+		content: '·';
+		margin-right: 8px;
+		color: var(--cinnabar);
+	}
+
+	blockquote {
+		margin: 8px 0 0;
+		padding: 10px 14px;
+		max-width: 48ch;
+		border-left: 2px solid var(--sand);
+		background: rgba(242, 229, 202, 0.4);
+		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+		text-align: left;
+		display: grid;
+		gap: 3px;
+	}
+
+	.example-zh {
+		font-size: 1.12rem;
+		line-height: 1.6;
+	}
+
+	.example-en {
+		font-size: var(--text-xs);
+		color: var(--muted);
+	}
+
+	.actions {
+		margin-top: 2px;
+	}
+
+	.ratings {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.rating {
+		display: grid;
+		gap: 1px;
+		justify-items: center;
+		min-height: 64px;
+		padding: 8px 6px 6px;
+		border-radius: var(--radius-sm);
+		border: 1px solid var(--line-strong);
+		background: var(--card);
+		color: var(--ink);
+		font-weight: 700;
+	}
+
+	.rating small {
+		font-size: 0.66rem;
+		font-weight: 600;
+		color: var(--muted);
+	}
+
+	.rating kbd {
+		display: none;
+	}
+
+	.rating.again {
+		border-color: var(--cinnabar);
+		color: var(--cinnabar-deep);
+	}
+
+	.rating.hard:hover:not(:disabled),
+	.rating.again:hover:not(:disabled) {
+		background: var(--cinnabar-wash);
+	}
+
+	.rating.good {
+		background: var(--jade);
+		border-color: var(--jade);
+		color: var(--white);
+	}
+
+	.rating.good small {
+		color: rgba(255, 255, 255, 0.75);
+	}
+
+	.rating.good:hover:not(:disabled) {
+		background: var(--jade-deep);
+	}
+
+	.rating.easy {
+		background: var(--ink);
+		border-color: var(--ink);
+		color: var(--white);
+	}
+
+	.rating.easy small {
+		color: rgba(255, 255, 255, 0.72);
+	}
+
+	.rating.easy:hover:not(:disabled) {
+		background: #14170f;
+	}
+
+	.rating-label {
+		font-family: var(--font-display);
+		font-size: 1.06rem;
+	}
+
+	kbd {
+		display: inline-block;
+		padding: 0 5px;
+		margin-left: 6px;
+		border: 1px solid currentColor;
+		border-radius: 4px;
+		font-family: var(--font-body);
+		font-size: 0.62rem;
+		line-height: 1.55;
+		opacity: 0.6;
+	}
+
+	.card-error {
+		margin: 0;
+	}
+
+	.done {
+		gap: 14px;
+		padding: clamp(34px, 7vw, 64px) 20px;
+	}
+
+	.done-mark {
+		display: grid;
+		place-items: center;
+		width: 58px;
+		height: 58px;
+		border-radius: 50%;
+		background: var(--jade);
+		color: var(--white);
+		font-size: 1.7rem;
+		font-weight: 700;
+	}
+
+	.stats {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 10px;
+		font-size: var(--text-sm);
+		color: var(--muted);
+	}
+
+	.stats strong {
+		font-family: var(--font-display);
+		font-size: 1.25rem;
+		color: var(--ink);
+		margin-right: 3px;
+	}
+
+	.done-actions {
+		justify-content: center;
+		margin-top: 6px;
+	}
+
+	.fetching {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		min-height: 380px;
+		color: var(--muted);
+		font-size: var(--text-sm);
+	}
+
+	.skeleton-chip {
+		width: 96px;
+		height: 26px;
+	}
+
+	.skeleton-word {
+		width: 34%;
+		height: 120px;
+		margin: 40px auto 10px;
+	}
+
+	.skeleton-line {
+		width: 70%;
+		height: 18px;
+		margin: 0 auto;
+	}
+
+	@media (min-width: 760px) {
+		.rating kbd {
+			display: inline-block;
+		}
+
+		.rating {
+			min-height: 76px;
+		}
+	}
+
+	@media (max-width: 560px) {
+		.revise .page-head {
+			flex-direction: column;
+		}
+
+		.counts {
+			justify-content: flex-start;
+		}
+
+		.review-card {
+			min-height: 0;
+		}
+
+		.ratings {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+		}
+	}
+
+	@media (max-width: 759px) {
+		.actions :global(kbd) {
+			display: none;
+		}
+	}
+</style>

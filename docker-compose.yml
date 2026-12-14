@@ -1,0 +1,118 @@
+name: laoshi
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HF_HOME: /models/huggingface
+      TZ: ${TZ:-Europe/Bucharest}
+      LAOSHI_TZ: ${TZ:-Europe/Bucharest}
+      AUTO_MIGRATE: "false"
+      SEED_ON_START: "false"
+      STT_SERVICE_URL: http://stt:8001
+      TTS_SERVICE_URL: http://tts:8002
+    volumes:
+      - laoshi-api-var:/srv/laoshi/api/var
+      - laoshi-models:/models
+    depends_on:
+      - stt
+      - tts
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=10).status == 200 else 1)"
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 600s
+
+  web:
+    build:
+      context: ./web
+    restart: unless-stopped
+    environment:
+      PUBLIC_SUPABASE_URL: ${SUPABASE_URL}
+      PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+      API_INTERNAL_URL: http://api:8000
+      ORIGIN: ${ORIGIN:-https://laoshi.apocrypha.ro}
+    depends_on:
+      - api
+    networks:
+      default: {}
+      cloudflared:
+        aliases:
+          - laoshi-web
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  stt:
+    build:
+      context: ./services/stt
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Bucharest}
+      HF_HOME: /models/huggingface
+      STT_MODEL_DIR: /models/whisper
+      STT_MODEL: ${STT_MODEL:-small}
+      STT_CLOUD_BASE_URL: ${STT_CLOUD_BASE_URL:-}
+      STT_CLOUD_API_KEY: ${STT_CLOUD_API_KEY:-}
+      STT_CLOUD_MODEL: ${STT_CLOUD_MODEL:-whisper-large-v3-turbo}
+    volumes:
+      - laoshi-stt-models:/models
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=10).status == 200 else 1)"
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 900s
+
+  tts:
+    build:
+      context: ./services/tts
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Bucharest}
+      HF_HOME: /models/huggingface
+      TTS_PRELOAD: "1"
+    volumes:
+      - laoshi-tts-models:/models
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=10).status == 200 else 1)"
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 900s
+
+volumes:
+  laoshi-api-var:
+  laoshi-models:
+  laoshi-stt-models:
+  laoshi-tts-models:
+
+networks:
+  default: {}
+  cloudflared:
+    external: true
+    name: ${CLOUDFLARED_NETWORK:-cloudflared}

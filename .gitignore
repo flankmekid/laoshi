@@ -26,3 +26,5 @@ data/models/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+data/hsk/raw/

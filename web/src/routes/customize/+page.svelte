@@ -1,0 +1,758 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { api, patchJson, postJson, ApiError } from '$lib/api';
+	import { appState } from '$lib/app.svelte';
+	import { auth } from '$lib/auth.svelte';
+	import { audioPlayer } from '$lib/audio.svelte';
+	import { avatarState } from '$lib/avatar.svelte';
+	import type { Voice } from '$lib/types';
+	import Avatar from '$lib/components/Avatar.svelte';
+	import Icon from '$lib/components/Icon.svelte';
+
+	const personalityPresets = [
+		{
+			label: 'Warm & playful',
+			text: 'Warm, patient and playful. Loves small jokes and celebrates effort. Keeps replies short.'
+		},
+		{
+			label: 'Calm & precise',
+			text: 'Calm and precise. Gives clear explanations and one correction at a time, without fuss.'
+		},
+		{
+			label: 'Strict coach',
+			text: 'A firm, encouraging coach. Notices sloppy tones and word order, and pushes for a little more each day.'
+		},
+		{
+			label: 'Curious friend',
+			text: 'A curious friend who asks follow-up questions and keeps the conversation on useful words.'
+		}
+	];
+
+	let hydrated = $state(false);
+	let charName = $state('');
+	let personality = $state('');
+	let strictness = $state<'inline' | 'summary'>('inline');
+	let pace = $state(0.5);
+	let switchSpeed = $state(0.5);
+	let voiceId = $state('');
+	let accessory = $state('none');
+
+	let newWords = $state(10);
+	let knownDays = $state(21);
+	let voiceEnabled = $state(false);
+	let sttProvider = $state('local');
+	let ttsProvider = $state('local');
+
+	let voices = $state<Voice[]>([]);
+	let providers = $state<string[]>(['local']);
+	let voicesError = $state<string | null>(null);
+
+	let savingCharacter = $state(false);
+	let characterMessage = $state<string | null>(null);
+	let characterError = $state<string | null>(null);
+	let savingApp = $state(false);
+	let appMessage = $state<string | null>(null);
+	let appError = $state<string | null>(null);
+	let testingVoice = $state(false);
+	let voiceMessage = $state<string | null>(null);
+	let voiceError = $state<string | null>(null);
+
+	let filteredVoices = $derived(
+		voices.filter((voice) => !voice.provider || voice.provider === ttsProvider)
+	);
+	let sttProviders = $state<string[]>(['local']);
+
+	$effect(() => {
+		if (hydrated || !appState.me) return;
+		const me = appState.me;
+		charName = me.character.name;
+		personality = me.character.personality;
+		strictness = me.character.teaching_style.correction_strictness;
+		pace = me.character.teaching_style.pace;
+		switchSpeed = me.character.teaching_style.switch_speed;
+		voiceId = me.character.voice_id ?? '';
+		accessory =
+			typeof me.character.avatar_parts?.accessory === 'string'
+				? (me.character.avatar_parts.accessory as string)
+				: 'none';
+		newWords = me.settings.new_words_per_day;
+		knownDays = me.settings.known_stability_days;
+		voiceEnabled = me.settings.voice_enabled;
+		sttProvider = me.settings.stt_provider;
+		ttsProvider = me.settings.tts_provider;
+		hydrated = true;
+	});
+
+	onMount(() => {
+		avatarState.set('happy', 10000);
+		void loadVoices();
+		void loadProviders();
+		return () => {
+			avatarState.set('neutral');
+			audioPlayer.stop();
+		};
+	});
+
+	async function loadVoices() {
+		voicesError = null;
+		try {
+			const data = await api<{ voices: Voice[]; providers?: string[] }>('/api/voice/voices');
+			voices = data.voices ?? [];
+			if (data.providers?.length) providers = data.providers;
+			if (voices.length && !providers.includes(ttsProvider)) {
+				providers = [ttsProvider, ...providers];
+			}
+		} catch (cause) {
+			voicesError =
+				cause instanceof ApiError
+					? cause.message
+					: 'Could not list voices. The TTS service may not be running.';
+		}
+	}
+
+	async function loadProviders() {
+		try {
+			const status = await api<{
+				enabled: boolean;
+				stt?: { providers?: string[] };
+				tts?: { providers?: string[] };
+			}>('/api/voice/status');
+			if (status.stt?.providers?.length) sttProviders = status.stt.providers;
+			if (status.tts?.providers?.length) providers = status.tts.providers;
+		} catch {
+			// Voice is optional; the defaults above still let the page work.
+		}
+	}
+
+	function usePreset(text: string) {
+		personality = text;
+	}
+
+	function onTtsProviderChange() {
+		if (voiceId && !filteredVoices.some((voice) => voice.id === voiceId)) {
+			voiceId = '';
+		}
+	}
+
+	async function saveCharacter(event?: SubmitEvent) {
+		event?.preventDefault();
+		if (savingCharacter || !appState.me) return;
+		if (!charName.trim()) {
+			characterError = 'Give your tutor a name first.';
+			return;
+		}
+		savingCharacter = true;
+		characterMessage = null;
+		characterError = null;
+		try {
+			await patchJson(`/api/characters/${appState.me.character.id}`, {
+				name: charName.trim(),
+				personality,
+				teaching_style: {
+					correction_strictness: strictness,
+					pace,
+					switch_speed: switchSpeed
+				},
+				voice_id: voiceId || null,
+				avatar_parts: { ...appState.me.character.avatar_parts, accessory }
+			});
+			await appState.load();
+			characterMessage = 'Character saved.';
+		} catch (cause) {
+			characterError =
+				cause instanceof ApiError ? cause.message : 'Could not save the character.';
+		} finally {
+			savingCharacter = false;
+		}
+	}
+
+	async function saveApp(event?: SubmitEvent) {
+		event?.preventDefault();
+		if (savingApp || !appState.me) return;
+		savingApp = true;
+		appMessage = null;
+		appError = null;
+		const nextNew = Math.max(0, Math.min(100, Math.round(Number(newWords) || 0)));
+		const nextKnown = Math.max(1, Math.min(3650, Math.round(Number(knownDays) || 21)));
+		newWords = nextNew;
+		knownDays = nextKnown;
+		try {
+			await patchJson('/api/me', {
+				settings: {
+					new_words_per_day: nextNew,
+					known_stability_days: nextKnown,
+					voice_enabled: voiceEnabled,
+					stt_provider: sttProvider,
+					tts_provider: ttsProvider
+				}
+			});
+			await appState.load();
+			appMessage = 'Settings saved.';
+		} catch (cause) {
+			appError = cause instanceof ApiError ? cause.message : 'Could not save your settings.';
+		} finally {
+			savingApp = false;
+		}
+	}
+
+	async function testVoice() {
+		if (testingVoice) return;
+		testingVoice = true;
+		voiceMessage = null;
+		voiceError = null;
+		try {
+			await audioPlayer.unlock();
+			const result = await postJson<{ audio_url: string }>('/api/voice/tts', {
+				text: "你好! Let's try a few words together.",
+				voice_id: voiceId || undefined,
+				provider: ttsProvider
+			});
+			const ok = await audioPlayer.play(result.audio_url);
+			if (ok) voiceMessage = 'Playing a mixed English + Chinese sample.';
+			else voiceError = audioPlayer.error ?? 'Audio could not be played.';
+		} catch (cause) {
+			voiceError =
+				cause instanceof ApiError ? cause.message : 'Voice is not available right now.';
+		} finally {
+			testingVoice = false;
+		}
+	}
+
+	async function signOut() {
+		await auth.signOut();
+		appState.clear();
+		await goto('/login', { replaceState: true });
+	}
+
+	async function reloadFromServer() {
+		hydrated = false;
+		await appState.load();
+	}
+</script>
+
+<svelte:head>
+	<title>Customize · laoshi</title>
+</svelte:head>
+
+<main class="page customize">
+	<header class="page-head">
+		<div>
+			<p class="page-kicker">Customize</p>
+			<h1 class="page-title">Make laoshi yours.</h1>
+			<p class="page-sub">
+				Shape how your tutor sounds and teaches, and tune how much the app asks of you each
+				day. Everything here saves to your own Supabase project.
+			</p>
+		</div>
+	</header>
+
+	{#if !appState.me}
+		<div class="empty-state">
+			{#if appState.error}
+				<strong>Could not load your profile</strong>
+				<p>{appState.error}</p>
+				<button class="btn btn-primary" type="button" onclick={() => appState.load()}>Try again</button>
+			{:else}
+				<span class="spinner"></span>
+				<strong>Loading your study room…</strong>
+			{/if}
+		</div>
+	{:else}
+		<div class="settings-grid">
+			<form class="settings-card card character-card" onsubmit={saveCharacter}>
+				<div class="card-heading">
+					<div>
+						<p class="section-kicker">Your tutor</p>
+						<h2 class="section-title">Character</h2>
+					</div>
+					<div class="mini-preview" aria-hidden="true">
+						<Avatar parts={{ accessory }} />
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="char-name">Name</label>
+					<input
+						id="char-name"
+						class="input"
+						bind:value={charName}
+						maxlength="60"
+						placeholder="Laoshi"
+						required
+					/>
+				</div>
+
+				<div class="field">
+					<span class="label">Personality</span>
+					<div class="presets">
+						{#each personalityPresets as preset (preset.label)}
+							<button
+								class="preset"
+								class:active={personality === preset.text}
+								type="button"
+								onclick={() => usePreset(preset.text)}
+								aria-pressed={personality === preset.text}
+							>
+								{preset.label}
+							</button>
+						{/each}
+					</div>
+					<label class="sr-only" for="char-personality">Personality in your own words</label>
+					<textarea
+						id="char-personality"
+						class="textarea"
+						bind:value={personality}
+						maxlength="2000"
+						placeholder="How should laoshi sound? Warm, strict, funny, calm…"
+					></textarea>
+					<span class="hint">Pick a preset, then edit it. This goes into every prompt.</span>
+				</div>
+
+				<fieldset class="style-fields">
+					<legend class="label">Teaching style</legend>
+
+					<div class="style-block">
+						<span class="style-label">Corrections</span>
+						<div class="segmented" role="group" aria-label="Correction timing">
+							<button
+								type="button"
+								class:active={strictness === 'inline'}
+								aria-pressed={strictness === 'inline'}
+								onclick={() => (strictness = 'inline')}
+							>
+								Inline after each reply
+							</button>
+							<button
+								type="button"
+								class:active={strictness === 'summary'}
+								aria-pressed={strictness === 'summary'}
+								onclick={() => (strictness = 'summary')}
+							>
+								Summary at the end
+							</button>
+						</div>
+					</div>
+
+					<div class="style-block">
+						<div class="style-row">
+							<label class="style-label" for="switch-speed">Switch speed</label>
+							<output for="switch-speed">{Math.round(switchSpeed * 100)}%</output>
+						</div>
+						<input
+							id="switch-speed"
+							type="range"
+							min="0"
+							max="1"
+							step="0.05"
+							bind:value={switchSpeed}
+						/>
+						<span class="hint">
+							Higher means more Chinese words appear for exposure, sooner.
+						</span>
+					</div>
+
+					<div class="style-block">
+						<div class="style-row">
+							<label class="style-label" for="pace">Pace</label>
+							<output for="pace">{Math.round(pace * 100)}%</output>
+						</div>
+						<input id="pace" type="range" min="0" max="1" step="0.05" bind:value={pace} />
+						<span class="hint">Higher means brisker, shorter turns.</span>
+					</div>
+				</fieldset>
+
+				<div class="field">
+					<label for="voice">Voice</label>
+					<select id="voice" class="select" bind:value={voiceId}>
+						<option value="">Character default</option>
+						{#each filteredVoices as voice (voice.id)}
+							<option value={voice.id}>
+								{voice.name || voice.id}{voice.language ? ` · ${voice.language}` : ''}
+							</option>
+						{/each}
+					</select>
+					<div class="voice-row">
+						<button class="btn btn-ghost btn-sm" type="button" onclick={testVoice} disabled={testingVoice}>
+							<Icon name="volume" size={17} />
+							{testingVoice ? 'Loading…' : 'Test voice'}
+						</button>
+						{#if voicesError}
+							<span class="hint error-text">{voicesError}</span>
+						{:else if !filteredVoices.length}
+							<span class="hint">
+								No voices reported for this provider. Start the TTS service with
+								<code>--profile voice</code>.
+							</span>
+						{/if}
+					</div>
+					{#if voiceMessage}<p class="saved-msg" role="status">{voiceMessage}</p>{/if}
+					{#if voiceError}<p class="error-box" role="alert">{voiceError}</p>{/if}
+				</div>
+
+				<div class="field">
+					<label for="accessory">Avatar part</label>
+					<select id="accessory" class="select" bind:value={accessory}>
+						<option value="none">No accessory</option>
+						<option value="glasses">Round glasses</option>
+					</select>
+					<span class="hint">
+						The preview above updates as you choose. The owner can drop real art in with the same
+						manifest.
+					</span>
+				</div>
+
+				{#if characterError}<p class="error-box" role="alert">{characterError}</p>{/if}
+				{#if characterMessage}<p class="saved-msg" role="status">{characterMessage}</p>{/if}
+
+				<div class="form-actions">
+					<button class="btn btn-primary" type="submit" disabled={savingCharacter}>
+						{savingCharacter ? 'Saving…' : 'Save character'}
+					</button>
+				</div>
+			</form>
+
+			<form class="settings-card card app-card" onsubmit={saveApp}>
+				<div class="card-heading">
+					<div>
+						<p class="section-kicker">The app</p>
+						<h2 class="section-title">Study settings</h2>
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="new-words">New words per day</label>
+					<input
+						id="new-words"
+						class="input"
+						type="number"
+						min="0"
+						max="100"
+						step="1"
+						bind:value={newWords}
+						disabled={savingApp}
+					/>
+					<span class="hint">New cards introduced by the review queue. 0 pauses new words.</span>
+				</div>
+
+				<div class="field">
+					<label for="known-days">Known threshold (days of stability)</label>
+					<input
+						id="known-days"
+						class="input"
+						type="number"
+						min="1"
+						max="3650"
+						step="1"
+						bind:value={knownDays}
+						disabled={savingApp}
+					/>
+					<span class="hint">
+						A word counts as known when its FSRS stability reaches this many days and the last
+						rating was not Again.
+					</span>
+				</div>
+
+				<label class="toggle-row" for="voice-enabled">
+					<span class="toggle-copy">
+						<span class="label">Voice</span>
+						<span class="hint">
+							Read replies aloud and show the push-to-talk button. Requires the voice services.
+						</span>
+					</span>
+					<input id="voice-enabled" type="checkbox" bind:checked={voiceEnabled} />
+				</label>
+
+				<div class="field">
+					<label for="stt-provider">Speech-to-text provider</label>
+					<select id="stt-provider" class="select" bind:value={sttProvider}>
+						{#each sttProviders as provider (provider)}
+							<option value={provider}>
+								{provider === 'local'
+									? 'Local (faster-whisper)'
+									: provider === 'cloud'
+										? 'Cloud (OpenAI-compatible)'
+										: provider}
+							</option>
+						{/each}
+					</select>
+				</div>
+
+				<div class="field">
+					<label for="tts-provider">Text-to-speech provider</label>
+					<select id="tts-provider" class="select" bind:value={ttsProvider} onchange={onTtsProviderChange}>
+						{#each providers as provider (provider)}
+							<option value={provider}>{provider === 'local' ? 'Local (Kokoro)' : provider === 'edge' ? 'Cloud (edge-tts)' : provider}</option>
+						{/each}
+					</select>
+					<span class="hint">
+						Try the same mixed sentence on each voice before choosing. Local runs on the homelab
+						CPU.
+					</span>
+				</div>
+
+				{#if appError}<p class="error-box" role="alert">{appError}</p>{/if}
+				{#if appMessage}<p class="saved-msg" role="status">{appMessage}</p>{/if}
+
+				<div class="form-actions">
+					<button class="btn btn-primary" type="submit" disabled={savingApp}>
+						{savingApp ? 'Saving…' : 'Save settings'}
+					</button>
+				</div>
+			</form>
+		</div>
+
+		<section id="account" class="account-card card">
+			<div>
+				<p class="section-kicker">Account</p>
+				<h2 class="section-title">One owner, one study room</h2>
+				<p class="muted small">
+					Signed in as <strong>{appState.me.user.email ?? 'owner'}</strong>. Accounts are created
+					by the owner in Supabase; there is no sign-up page.
+				</p>
+			</div>
+			<div class="row wrap">
+				<button class="btn btn-ghost" type="button" onclick={reloadFromServer}>
+					<Icon name="revise" size={18} /> Reload from server
+				</button>
+				<button class="btn btn-danger" type="button" onclick={signOut}>
+					<Icon name="arrow-left" size={18} /> Sign out
+				</button>
+			</div>
+		</section>
+	{/if}
+</main>
+
+<style>
+	.customize {
+		max-width: 1100px;
+	}
+
+	.settings-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+		gap: 20px;
+		align-items: start;
+	}
+
+	.settings-card {
+		display: grid;
+		gap: 16px;
+		padding: clamp(18px, 3vw, 28px);
+	}
+
+	.card-heading {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 14px;
+	}
+
+	.section-kicker {
+		font-family: var(--font-display);
+		font-style: italic;
+		font-size: var(--text-sm);
+		color: var(--cinnabar-deep);
+		margin-bottom: 2px;
+	}
+
+	.mini-preview {
+		width: 86px;
+		flex: 0 0 auto;
+		align-self: flex-start;
+		margin-top: -12px;
+	}
+
+	.presets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	.preset {
+		min-height: 44px;
+		padding: 0 12px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--card-bright);
+		color: var(--ink-soft);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.preset:hover {
+		border-color: var(--line-strong);
+	}
+
+	.preset.active {
+		background: var(--ink);
+		border-color: var(--ink);
+		color: var(--white);
+	}
+
+	.style-fields {
+		display: grid;
+		gap: 14px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.style-fields legend {
+		padding: 0;
+		margin-bottom: 2px;
+	}
+
+	.style-block {
+		display: grid;
+		gap: 6px;
+	}
+
+	.style-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.style-label {
+		font-weight: 700;
+		font-size: var(--text-sm);
+		color: var(--ink-soft);
+	}
+
+	output {
+		font-family: var(--font-display);
+		font-size: 1rem;
+		color: var(--cinnabar-deep);
+		font-variant-numeric: tabular-nums;
+	}
+
+	input[type='range'] {
+		width: 100%;
+		accent-color: var(--cinnabar);
+		min-height: 32px;
+	}
+
+	.segmented {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--radius-sm);
+		overflow: hidden;
+	}
+
+	.segmented button {
+		min-height: 46px;
+		padding: 0 12px;
+		border: 0;
+		background: var(--card-bright);
+		color: var(--ink-soft);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	.segmented button + button {
+		border-left: 1px solid var(--line);
+	}
+
+	.segmented button.active {
+		background: var(--ink);
+		color: var(--white);
+	}
+
+	.voice-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.error-text {
+		color: var(--cinnabar-deep);
+	}
+
+	.saved-msg {
+		padding: 9px 12px;
+		border-radius: var(--radius-sm);
+		background: var(--jade-wash);
+		color: var(--jade-deep);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	.form-actions {
+		display: flex;
+		justify-content: flex-start;
+		padding-top: 2px;
+	}
+
+	.toggle-row {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 14px;
+		padding: 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-sm);
+		background: rgba(255, 250, 241, 0.5);
+		cursor: pointer;
+	}
+
+	.toggle-copy {
+		display: grid;
+		gap: 3px;
+	}
+
+	.toggle-row input {
+		width: 22px;
+		height: 22px;
+		flex: 0 0 auto;
+		accent-color: var(--cinnabar);
+	}
+
+	code {
+		font-size: 0.9em;
+		padding: 1px 4px;
+		border-radius: 4px;
+		background: rgba(34, 38, 31, 0.07);
+	}
+
+	.account-card {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 18px;
+		flex-wrap: wrap;
+		margin-top: 20px;
+		padding: clamp(18px, 3vw, 28px);
+		scroll-margin-top: 16px;
+	}
+
+	.account-card > div:first-child {
+		display: grid;
+		gap: 6px;
+		max-width: 60ch;
+	}
+
+	@media (max-width: 860px) {
+		.settings-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (max-width: 520px) {
+		.mini-preview {
+			width: 70px;
+		}
+
+		.segmented {
+			grid-template-columns: 1fr;
+		}
+
+		.segmented button + button {
+			border-left: 0;
+			border-top: 1px solid var(--line);
+		}
+	}
+</style>

@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.svelte text eol=lf
+*.ts text eol=lf
+*.sql text eol=lf
+*.png binary
+*.jpg binary
+*.wav binary
+*.gz binary

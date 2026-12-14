@@ -6,7 +6,11 @@ laoshi is a Mandarin learning app for one user. The center of the app is a custo
 
 laoshi is a learning app, not a chatbot. Every chat feature must serve study: review, practice, or level progress.
 
-Status: nothing is built. This file is the source of truth for the build.
+Status: phases 0–4 are implemented in code. Phase 4 is an experimental local path (Whisper word
+timings + parselmouth), not the MFA-vs-cloud comparison this plan calls for; that spike and
+real-recording validation remain open. The acceptance gates have not been met yet: those need
+the owner's Supabase/Cloudflare deployment and real use. This file remains the source of truth
+for the build.
 
 ## 2. Locked decisions
 

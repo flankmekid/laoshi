@@ -1,0 +1,176 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { auth } from '$lib/auth.svelte';
+	import { appState } from '$lib/app.svelte';
+	import Icon from './Icon.svelte';
+
+	let open = $state(false);
+	let details = $state<HTMLDetailsElement | null>(null);
+
+	let user = $derived(appState.me?.user);
+	let displayName = $derived(user?.display_name || user?.email?.split('@')[0] || 'You');
+
+	function close() {
+		open = false;
+		if (details) details.open = false;
+	}
+
+	async function signOut() {
+		close();
+		await auth.signOut();
+		appState.clear();
+		await goto('/login', { replaceState: true });
+	}
+
+	function toggle(event: Event) {
+		const target = event.currentTarget as HTMLDetailsElement;
+		open = target.open;
+	}
+</script>
+
+<details class="user-menu" bind:this={details} ontoggle={toggle}>
+	<summary class="trigger" aria-label="Your profile menu">
+		<span class="face" aria-hidden="true"><Icon name="user" size={18} /></span>
+		<span class="name">{displayName}</span>
+		<Icon name="chevron-right" size={15} />
+	</summary>
+	<div class="menu" role="menu">
+		<p class="signed">Signed in as<br /><strong>{user?.email ?? 'owner'}</strong></p>
+		<hr class="rule" />
+		<a role="menuitem" href="/customize" onclick={close}>
+			<Icon name="user" size={18} /> Profile
+		</a>
+		<a role="menuitem" href="/customize#account" onclick={close}>
+			<Icon name="clock" size={18} /> Account
+		</a>
+		<button role="menuitem" type="button" onclick={signOut}>
+			<Icon name="arrow-left" size={18} /> Sign out
+		</button>
+	</div>
+</details>
+
+<style>
+	.user-menu {
+		position: relative;
+	}
+
+	.trigger {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 46px;
+		padding: 4px 10px 4px 4px;
+		border-radius: 999px;
+		border: 1px solid var(--line);
+		background: rgba(251, 245, 234, 0.7);
+		cursor: pointer;
+		list-style: none;
+		font-weight: 700;
+		font-size: var(--text-sm);
+	}
+
+	.trigger::-webkit-details-marker {
+		display: none;
+	}
+
+	.trigger:hover {
+		background: var(--card-bright);
+	}
+
+	.trigger :global(svg) {
+		transform: rotate(90deg);
+		color: var(--muted);
+	}
+
+	details[open] .trigger {
+		background: var(--card-bright);
+		border-color: var(--line-strong);
+	}
+
+	.face {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: 50%;
+		background: var(--ink);
+		color: var(--white);
+		font-family: var(--font-body);
+		font-size: 0.95rem;
+		font-weight: 700;
+	}
+
+	.name {
+		max-width: 120px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.menu {
+		position: absolute;
+		z-index: 50;
+		top: calc(100% + 8px);
+		left: 0;
+		width: 252px;
+		padding: 10px;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		box-shadow: var(--shadow);
+	}
+
+	.signed {
+		padding: 4px 8px 8px;
+		font-size: var(--text-xs);
+		color: var(--muted);
+		line-height: 1.45;
+		overflow-wrap: anywhere;
+	}
+
+	.signed strong {
+		color: var(--ink);
+		font-weight: 700;
+	}
+
+	.menu .rule {
+		margin-bottom: 6px;
+	}
+
+	.menu a,
+	.menu button {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		min-height: 44px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--ink);
+		text-align: left;
+		text-decoration: none;
+		font-weight: 600;
+		font-size: var(--text-sm);
+	}
+
+	.menu a:hover,
+	.menu button:hover {
+		background: rgba(34, 38, 31, 0.06);
+	}
+
+	.menu button {
+		color: var(--cinnabar-deep);
+	}
+
+	@media (max-width: 480px) {
+		.name {
+			display: none;
+		}
+
+		.trigger {
+			padding: 4px 8px 4px 4px;
+		}
+	}
+</style>

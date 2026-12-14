@@ -1,0 +1,6 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+kokoro>=0.9
+misaki[zh]>=0.9
+edge-tts>=7
+numpy>=1.26
