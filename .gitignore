@@ -1,23 +1,28 @@
-# secrets
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / SvelteKit
+node_modules/
+web/.svelte-kit/
+web/build/
+web/static/sw.js.map
+
+# Secrets and local env
 .env
 .env.*
 !.env.example
 
-# runtime data: database, audio, model weights, backups
-data/
-*.db
-*.db-wal
-*.db-shm
-*.sqlite*
-audio/
-models/
-backups/
-*.wav
-*.webm
-*.ogg
+# Runtime data (audio cache, uploads, local models)
+api/var/
+web/var/
+data/audio/
+data/models/
 
-# python
-__pycache__/
-*.pyc
-.venv/
-.pytest_cache/
+# OS / editor
+.DS_Store
+Thumbs.db

@@ -1,9 +1,0 @@
-# Local testing only: publish on localhost and turn off the Cloudflare Access check.
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
-# Browsers allow the microphone on http://localhost, so voice works here too.
-services:
-  laoshi:
-    ports:
-      - "127.0.0.1:8000:8000"
-    environment:
-      LAOSHI_ACCESS_CHECK: "off"
