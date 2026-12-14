@@ -6,11 +6,15 @@ services:
       context: .
       dockerfile: api/Dockerfile
     restart: unless-stopped
+    mem_limit: 1536m
+    memswap_limit: 1536m
     env_file: .env
     environment:
       HF_HOME: /models/huggingface
       TZ: ${TZ:-Europe/Bucharest}
       LAOSHI_TZ: ${TZ:-Europe/Bucharest}
+      # Unused by the app; keep the secret key out of the container.
+      SUPABASE_SERVICE_ROLE_KEY: ""
       AUTO_MIGRATE: "false"
       SEED_ON_START: "false"
       STT_SERVICE_URL: http://stt:8001
@@ -36,6 +40,8 @@ services:
     build:
       context: ./web
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
     environment:
       PUBLIC_SUPABASE_URL: ${SUPABASE_URL}
       PUBLIC_SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
@@ -43,11 +49,9 @@ services:
       ORIGIN: ${ORIGIN:-https://laoshi.apocrypha.ro}
     depends_on:
       - api
-    networks:
-      default: {}
-      cloudflared:
-        aliases:
-          - laoshi-web
+    # cloudflared uses host networking, so it reaches the app on localhost.
+    ports:
+      - "127.0.0.1:3100:3000"
     healthcheck:
       test:
         - CMD
@@ -63,6 +67,8 @@ services:
     build:
       context: ./services/stt
     restart: unless-stopped
+    mem_limit: 1024m
+    memswap_limit: 1024m
     environment:
       TZ: ${TZ:-Europe/Bucharest}
       HF_HOME: /models/huggingface
@@ -88,6 +94,8 @@ services:
     build:
       context: ./services/tts
     restart: unless-stopped
+    mem_limit: 3g
+    memswap_limit: 3g
     environment:
       TZ: ${TZ:-Europe/Bucharest}
       HF_HOME: /models/huggingface
@@ -110,9 +118,3 @@ volumes:
   laoshi-models:
   laoshi-stt-models:
   laoshi-tts-models:
-
-networks:
-  default: {}
-  cloudflared:
-    external: true
-    name: ${CLOUDFLARED_NETWORK:-cloudflared}

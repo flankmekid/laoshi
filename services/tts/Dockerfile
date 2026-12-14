@@ -16,6 +16,10 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchaudio \
     && pip install --no-cache-dir -r requirements.txt
 
+# Kokoro's English G2P needs this spaCy model. Without it, the package downloads it at runtime
+# into a user directory that the running process cannot import, and English speech fails.
+RUN pip install --no-cache-dir https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+
 COPY app.py providers.py mix.py benchmark.py ./
 
 RUN useradd --uid 1000 --create-home laoshi \
