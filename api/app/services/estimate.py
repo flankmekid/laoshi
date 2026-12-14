@@ -16,6 +16,7 @@ class BandStat:
     band: int
     total: int
     known: int
+    learning: int = 0
 
     @property
     def coverage(self) -> float:
@@ -87,9 +88,16 @@ def compute_estimate(
     totals: dict[int, int],
     known: dict[int, int],
     tests: list[TestSignal] | None = None,
+    learning: dict[int, int] | None = None,
 ) -> Estimate:
+    learning = learning or {}
     bands = [
-        BandStat(band=band, total=int(totals.get(band, 0)), known=int(known.get(band, 0)))
+        BandStat(
+            band=band,
+            total=int(totals.get(band, 0)),
+            known=int(known.get(band, 0)),
+            learning=int(learning.get(band, 0)),
+        )
         for band in range(1, MAX_BAND + 1)
     ]
     base = base_level(bands)

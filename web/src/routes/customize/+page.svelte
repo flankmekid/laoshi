@@ -6,9 +6,13 @@
 	import { auth } from '$lib/auth.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
-	import type { Voice } from '$lib/types';
+	import { setThemePreference } from '$lib/theme';
+	import type { ThemePreference, Voice } from '$lib/types';
+	import { PROFILE_ICONS, profileIconId, profileIconValue } from '$lib/profileIcons';
+	import type { ProfileIconId } from '$lib/profileIcons';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import ProfileIcon from '$lib/components/ProfileIcon.svelte';
 
 	const personalityPresets = [
 		{
@@ -28,6 +32,7 @@
 			text: 'A curious friend who asks follow-up questions and keeps the conversation on useful words.'
 		}
 	];
+	const themeOptions: ThemePreference[] = ['light', 'dark', 'system'];
 
 	let hydrated = $state(false);
 	let charName = $state('');
@@ -43,6 +48,10 @@
 	let voiceEnabled = $state(false);
 	let sttProvider = $state('local');
 	let ttsProvider = $state('local');
+	let autoplayWord = $state(true);
+	let themePreference = $state<ThemePreference>('system');
+	let displayName = $state('');
+	let profileIcon = $state<ProfileIconId>('seal');
 
 	let voices = $state<Voice[]>([]);
 	let providers = $state<string[]>(['local']);
@@ -57,6 +66,9 @@
 	let testingVoice = $state(false);
 	let voiceMessage = $state<string | null>(null);
 	let voiceError = $state<string | null>(null);
+	let savingProfile = $state(false);
+	let profileMessage = $state<string | null>(null);
+	let profileError = $state<string | null>(null);
 
 	let filteredVoices = $derived(
 		voices.filter((voice) => !voice.provider || voice.provider === ttsProvider)
@@ -81,6 +93,10 @@
 		voiceEnabled = me.settings.voice_enabled;
 		sttProvider = me.settings.stt_provider;
 		ttsProvider = me.settings.tts_provider;
+		autoplayWord = me.settings.autoplay_word_on_reveal !== false;
+		themePreference = me.settings.theme ?? 'system';
+		displayName = me.user.display_name ?? '';
+		profileIcon = profileIconId(me.user.avatar_url);
 		hydrated = true;
 	});
 
@@ -167,6 +183,32 @@
 		}
 	}
 
+	async function saveProfile(event?: SubmitEvent) {
+		event?.preventDefault();
+		if (savingProfile || !appState.me) return;
+		const name = displayName.trim();
+		if (name.length > 32) {
+			profileError = 'Display name must be 32 characters or fewer.';
+			return;
+		}
+		savingProfile = true;
+		profileMessage = null;
+		profileError = null;
+		try {
+			await patchJson('/api/me', {
+				display_name: name || null,
+				avatar_url: profileIconValue(profileIcon)
+			});
+			await appState.load();
+			profileMessage = 'Profile saved.';
+		} catch (cause) {
+			profileError =
+				cause instanceof ApiError ? cause.message : 'Could not save your profile.';
+		} finally {
+			savingProfile = false;
+		}
+	}
+
 	async function saveApp(event?: SubmitEvent) {
 		event?.preventDefault();
 		if (savingApp || !appState.me) return;
@@ -184,7 +226,9 @@
 					known_stability_days: nextKnown,
 					voice_enabled: voiceEnabled,
 					stt_provider: sttProvider,
-					tts_provider: ttsProvider
+					tts_provider: ttsProvider,
+					autoplay_word_on_reveal: autoplayWord,
+					theme: themePreference
 				}
 			});
 			await appState.load();
@@ -217,6 +261,11 @@
 		} finally {
 			testingVoice = false;
 		}
+	}
+
+	function chooseTheme(next: ThemePreference) {
+		themePreference = next;
+		setThemePreference(next);
 	}
 
 	async function signOut() {
@@ -260,6 +309,67 @@
 		</div>
 	{:else}
 		<div class="settings-grid">
+			<form class="settings-card card profile-card" onsubmit={saveProfile}>
+				<div class="card-heading">
+					<div>
+						<p class="section-kicker">You</p>
+						<h2 class="section-title">Profile</h2>
+					</div>
+					<div class="profile-preview" aria-hidden="true">
+						<span class="profile-pill">
+							<span class="profile-face"><ProfileIcon name={profileIcon} size={24} /></span>
+							<span class="profile-name">{displayName.trim() || 'You'}</span>
+						</span>
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="display-name">Display name</label>
+					<input
+						id="display-name"
+						class="input"
+						bind:value={displayName}
+						maxlength="32"
+						placeholder="Your name"
+						autocomplete="nickname"
+					/>
+					<span class="hint">
+						Shown in the top-left profile pill. Up to 32 characters; leave empty to use the
+						start of your email.
+					</span>
+				</div>
+
+				<div class="field">
+					<span class="label">Profile icon</span>
+					<div class="icon-picker" role="group" aria-label="Choose a profile icon">
+						{#each PROFILE_ICONS as icon (icon.id)}
+							<button
+								type="button"
+								class="icon-choice"
+								class:active={profileIcon === icon.id}
+								aria-pressed={profileIcon === icon.id}
+								aria-label={icon.label}
+								title={icon.label}
+								onclick={() => (profileIcon = icon.id)}
+							>
+								<ProfileIcon name={icon.id} size={26} />
+								<span>{icon.label}</span>
+							</button>
+						{/each}
+					</div>
+					<span class="hint">Twelve presets, drawn in the app's theme colors. No uploads.</span>
+				</div>
+
+				{#if profileError}<p class="error-box" role="alert">{profileError}</p>{/if}
+				{#if profileMessage}<p class="saved-msg" role="status">{profileMessage}</p>{/if}
+
+				<div class="form-actions">
+					<button class="btn btn-primary" type="submit" disabled={savingProfile}>
+						{savingProfile ? 'Saving…' : 'Save profile'}
+					</button>
+				</div>
+			</form>
+
 			<form class="settings-card card character-card" onsubmit={saveCharacter}>
 				<div class="card-heading">
 					<div>
@@ -421,6 +531,25 @@
 				</div>
 
 				<div class="field">
+					<span class="label" id="theme-label">Appearance</span>
+					<div class="segmented theme-segmented" role="group" aria-labelledby="theme-label">
+						{#each themeOptions as option (option)}
+							<button
+								type="button"
+								class:active={themePreference === option}
+								aria-pressed={themePreference === option}
+								onclick={() => chooseTheme(option)}
+							>
+								{option === 'light' ? 'Light' : option === 'dark' ? 'Dark' : 'System'}
+							</button>
+						{/each}
+					</div>
+					<span class="hint">
+						System follows your device's light or dark preference. Saved with your settings.
+					</span>
+				</div>
+
+				<div class="field">
 					<label for="new-words">New words per day</label>
 					<input
 						id="new-words"
@@ -457,10 +586,22 @@
 					<span class="toggle-copy">
 						<span class="label">Voice</span>
 						<span class="hint">
-							Read replies aloud and show the push-to-talk button. Requires the voice services.
+							Chat voice only: read replies aloud and show the push-to-talk button. Word and
+							example audio on cards still works when this is off.
 						</span>
 					</span>
 					<input id="voice-enabled" type="checkbox" bind:checked={voiceEnabled} />
+				</label>
+
+				<label class="toggle-row" for="autoplay-word">
+					<span class="toggle-copy">
+						<span class="label">Autoplay word on reveal</span>
+						<span class="hint">
+							Play the word's pronunciation as soon as you reveal a card. Card audio works even
+							when chat voice is off.
+						</span>
+					</span>
+					<input id="autoplay-word" type="checkbox" bind:checked={autoplayWord} />
 				</label>
 
 				<div class="field">
@@ -541,6 +682,77 @@
 		padding: clamp(18px, 3vw, 28px);
 	}
 
+	.profile-card {
+		grid-column: 1 / -1;
+	}
+
+	.profile-preview {
+		padding-top: 4px;
+	}
+
+	.profile-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 46px;
+		padding: 4px 12px 4px 4px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--card) 70%, transparent);
+		font-weight: 700;
+		font-size: var(--text-sm);
+	}
+
+	.profile-face {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		flex: 0 0 auto;
+		border-radius: 50%;
+		background: var(--solid);
+		color: var(--on-solid);
+	}
+
+	.profile-name {
+		max-width: 180px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.icon-picker {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+		gap: 8px;
+	}
+
+	.icon-choice {
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		min-height: 82px;
+		padding: 10px 6px 8px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-sm);
+		background: var(--card-bright);
+		color: var(--ink-soft);
+		font-size: 0.68rem;
+		font-weight: 700;
+		line-height: 1.2;
+	}
+
+	.icon-choice:hover {
+		border-color: var(--line-strong);
+		color: var(--ink);
+	}
+
+	.icon-choice.active {
+		background: var(--jade-wash);
+		border-color: var(--jade);
+		color: var(--jade-deep);
+	}
+
 	.card-heading {
 		display: flex;
 		align-items: flex-start;
@@ -585,9 +797,9 @@
 	}
 
 	.preset.active {
-		background: var(--ink);
-		border-color: var(--ink);
-		color: var(--white);
+		background: var(--solid);
+		border-color: var(--solid);
+		color: var(--on-solid);
 	}
 
 	.style-fields {
@@ -642,6 +854,10 @@
 		overflow: hidden;
 	}
 
+	.segmented.theme-segmented {
+		grid-template-columns: repeat(3, 1fr);
+	}
+
 	.segmented button {
 		min-height: 46px;
 		padding: 0 12px;
@@ -657,8 +873,8 @@
 	}
 
 	.segmented button.active {
-		background: var(--ink);
-		color: var(--white);
+		background: var(--solid);
+		color: var(--on-solid);
 	}
 
 	.voice-row {
@@ -695,7 +911,7 @@
 		padding: 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
-		background: rgba(255, 250, 241, 0.5);
+		background: color-mix(in srgb, var(--card-bright) 50%, transparent);
 		cursor: pointer;
 	}
 
@@ -715,7 +931,7 @@
 		font-size: 0.9em;
 		padding: 1px 4px;
 		border-radius: 4px;
-		background: rgba(34, 38, 31, 0.07);
+		background: color-mix(in srgb, var(--ink) 7%, transparent);
 	}
 
 	.account-card {

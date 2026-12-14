@@ -33,7 +33,7 @@
 				a short, focused lesson: review, practice, or level progress.
 			</p>
 			<div class="portrait">
-				<img src="/avatar/preview.png" alt="laoshi, a friendly illustrated Mandarin tutor" />
+				<img src="/avatar/fallback.png" alt="laoshi, a friendly illustrated Mandarin tutor" />
 				<div class="aside-note">
 					<span class="note-label">Today's first words</span>
 					<span class="cjk-display note-hanzi">你好</span>
@@ -128,8 +128,16 @@
 		padding: clamp(28px, 6vw, 84px);
 		border-right: 1px solid var(--line);
 		background:
-			radial-gradient(circle at 78% 22%, rgba(216, 181, 119, 0.24), transparent 42%),
-			linear-gradient(160deg, rgba(255, 250, 241, 0.35), rgba(232, 217, 193, 0.5));
+			radial-gradient(
+				circle at 78% 22%,
+				color-mix(in srgb, var(--sand) 24%, transparent),
+				transparent 42%
+			),
+			linear-gradient(
+				160deg,
+				color-mix(in srgb, var(--card-bright) 35%, transparent),
+				color-mix(in srgb, var(--paper-deep) 50%, transparent)
+			);
 	}
 
 	.room::before {
@@ -140,7 +148,7 @@
 		font-family: var(--font-cjk-display);
 		font-size: clamp(240px, 34vw, 520px);
 		line-height: 1;
-		color: rgba(178, 58, 38, 0.07);
+		color: color-mix(in srgb, var(--cinnabar) 7%, transparent);
 		pointer-events: none;
 		user-select: none;
 	}
@@ -258,7 +266,7 @@
 		align-items: center;
 		justify-content: center;
 		padding: clamp(24px, 6vw, 64px);
-		background: rgba(251, 245, 234, 0.34);
+		background: color-mix(in srgb, var(--card) 34%, transparent);
 	}
 
 	.signin {

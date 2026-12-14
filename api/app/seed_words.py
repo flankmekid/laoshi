@@ -55,6 +55,29 @@ def load_hsk(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def load_frequency(path: Path) -> dict[str, int]:
+    """Load SUBTLEX-CH words in frequency order; the line number is the rank."""
+    ranks: dict[str, int] = {}
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        for rank, line in enumerate(handle, start=1):
+            word = line.strip()
+            if word and word not in ranks:
+                ranks[word] = rank
+    return ranks
+
+
+def apply_frequency(
+    rows: list[tuple[Any, ...]], ranks: dict[str, int], after_last: int
+) -> list[tuple[Any, ...]]:
+    """Set column 7 (frequency_rank); words absent from the list come after it."""
+    ranked = []
+    for row in rows:
+        values = list(row)
+        values[7] = ranks.get(values[0], after_last)
+        ranked.append(tuple(values))
+    return ranked
+
+
 def iter_cedict(path: Path) -> Iterator[tuple[str, ...]]:
     """Yield rows for CC-CEDICT entries whose simplified form is not in HSK."""
     with gzip.open(path, "rt", encoding="utf-8") as handle:
@@ -98,12 +121,16 @@ def _copy_rows(conn: psycopg.Connection, rows: list[tuple[Any, ...]]) -> None:
 def seed(dsn: str, data_dir: Path) -> dict[str, int]:
     hsk_path = data_dir / "hsk3_words.json"
     cedict_path = data_dir / "cedict_1_0_ts_utf-8_mdbg.txt.gz"
-    if not hsk_path.exists() or not cedict_path.exists():
+    frequency_path = data_dir / "subtlex_ch_words.txt.gz"
+    if not hsk_path.exists() or not cedict_path.exists() or not frequency_path.exists():
         raise RuntimeError(
-            f"seed data missing in {data_dir}; expected hsk3_words.json and the CC-CEDICT .gz"
+            f"seed data missing in {data_dir}; expected hsk3_words.json, "
+            "subtlex_ch_words.txt.gz and the CC-CEDICT .gz"
         )
 
-    hsk_rows = load_hsk(hsk_path)
+    ranks = load_frequency(frequency_path)
+    after_last = max(ranks.values(), default=0) + 1
+    hsk_rows = apply_frequency(load_hsk(hsk_path), ranks, after_last)
     hsk_hanzi = {row[0] for row in hsk_rows}
     seen = {(row[0], row[2]) for row in hsk_rows}
 
@@ -115,6 +142,7 @@ def seed(dsn: str, data_dir: Path) -> dict[str, int]:
             continue
         seen.add((row[0], row[2]))
         cedict_rows.append(row)
+    cedict_rows = apply_frequency(cedict_rows, ranks, after_last)
 
     with psycopg.connect(dsn, autocommit=False) as conn:
         existing = conn.execute("select count(*) from public.words").fetchone()[0]

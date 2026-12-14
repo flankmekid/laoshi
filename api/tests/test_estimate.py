@@ -78,3 +78,19 @@ def test_empty_bands_do_not_count_as_known():
 def test_only_chinese_when_almost_all_of_level_band_is_known():
     assert compute_estimate(TOTALS, {1: 90}).only_chinese is True
     assert compute_estimate(TOTALS, {1: 89}).only_chinese is False
+
+
+def test_learning_words_are_reported_without_changing_the_level():
+    estimate = compute_estimate(TOTALS, {1: 100, 2: 12}, learning={2: 40})
+    assert estimate.level == 1
+    assert estimate.progress == 0.12
+    next_band = next(b for b in estimate.bands if b.band == 2)
+    assert next_band.known == 12
+    assert next_band.learning == 40
+
+    from app.services.progress import estimate_payload
+
+    payload = estimate_payload(estimate)
+    band_two = next(item for item in payload["bands"] if item["band"] == 2)
+    assert band_two["known"] == 12
+    assert band_two["learning"] == 40

@@ -1,0 +1,7 @@
+SUBTLEX-CH word frequencies
+Cai, Q., & Brysbaert, M. (2010). SUBTLEX-CH: Chinese Word and Character Frequencies
+Based on Film Subtitles. PLOS ONE, 5(6), e10729.
+
+The source dataset is published under the Creative Commons Attribution 4.0
+International licence (CC BY 4.0). See CC-BY-4.0-legalcode.txt and
+SOURCES-subtlex-ch.md in this directory.

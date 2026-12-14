@@ -4,6 +4,7 @@
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
+	import { hskBar } from '$lib/hskProgress';
 	import type { IdleLine } from '$lib/types';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -20,6 +21,7 @@
 	let label = $derived(me?.estimate.label ?? 'HSK —');
 	let pct = $derived(me ? Math.round(me.estimate.progress * 100) : 0);
 	let nextBand = $derived(me ? me.estimate.level + 1 : null);
+	let bar = $derived(hskBar(me?.estimate));
 
 	async function refreshIdle() {
 		if (!idle) idleLoading = true;
@@ -75,14 +77,21 @@
 
 	<header class="home-top">
 		<UserMenu />
-		<a class="hsk" href="/study" aria-label={`${label}, ${pct} percent of the next band`}>
+		<a
+			class="hsk"
+			href="/study"
+			aria-label={`${label}, ${bar?.label ?? 'no progress yet'} in the next band`}
+			title={bar?.label ?? 'No progress yet'}
+		>
 			<span class="hsk-label">{label}</span>
 			<span class="hsk-meter">
 				<span class="hsk-track" aria-hidden="true">
-					<span class="hsk-fill" style={`width: ${pct}%`}></span>
+					<span class="hsk-fill hsk-known" style={`width: ${bar?.knownWidth ?? 0}%`}></span>
+					<span class="hsk-fill hsk-learning" style={`width: ${bar?.learningWidth ?? 0}%`}></span>
 				</span>
 				<span class="hsk-pct">{pct}%</span>
 			</span>
+			<span class="hsk-counts">{bar?.label ?? 'No progress yet'}</span>
 			<span class="hsk-note">{nextBand && nextBand <= 7 ? 'to the next band' : 'top band'}</span>
 		</a>
 	</header>
@@ -137,7 +146,7 @@
 		font-family: var(--font-cjk-display);
 		font-size: clamp(230px, 37vw, 520px);
 		line-height: 1;
-		color: rgba(178, 58, 38, 0.07);
+		color: color-mix(in srgb, var(--cinnabar) 7%, transparent);
 		pointer-events: none;
 		user-select: none;
 	}
@@ -150,8 +159,6 @@
 		justify-content: space-between;
 		gap: 16px;
 		width: 100%;
-		max-width: 1180px;
-		margin: 0 auto;
 		padding-top: calc(14px + var(--safe-top));
 	}
 
@@ -182,26 +189,38 @@
 	}
 
 	.hsk-track {
-		display: block;
+		display: flex;
 		width: 96px;
 		height: 5px;
 		border-radius: 999px;
-		background: rgba(34, 38, 31, 0.14);
+		background: color-mix(in srgb, var(--ink) 14%, transparent);
 		overflow: hidden;
 	}
 
 	.hsk-fill {
 		display: block;
+		flex: 0 0 auto;
 		height: 100%;
-		border-radius: inherit;
 		background: var(--jade);
 		transition: width 500ms ease;
+	}
+
+	.hsk-learning {
+		background: var(--jade);
+		opacity: 0.38;
 	}
 
 	.hsk-pct {
 		font-size: var(--text-sm);
 		font-weight: 700;
 		color: var(--jade-deep);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.hsk-counts {
+		font-size: 0.68rem;
+		font-weight: 600;
+		color: var(--muted);
 		font-variant-numeric: tabular-nums;
 	}
 

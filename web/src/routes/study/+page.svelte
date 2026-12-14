@@ -290,7 +290,7 @@
 		padding: 10px 10px 9px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
-		background: rgba(251, 245, 234, 0.55);
+		background: color-mix(in srgb, var(--card) 55%, transparent);
 		color: var(--ink);
 		text-align: left;
 		transition:
@@ -335,7 +335,7 @@
 		display: block;
 		height: 5px;
 		border-radius: 999px;
-		background: rgba(34, 38, 31, 0.12);
+		background: color-mix(in srgb, var(--ink) 12%, transparent);
 		overflow: hidden;
 	}
 
@@ -407,7 +407,7 @@
 	.search-input:focus {
 		outline: none;
 		border-color: var(--jade);
-		box-shadow: 0 0 0 3px rgba(46, 107, 91, 0.16);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--jade) 16%, transparent);
 	}
 
 	.error-row {
@@ -444,7 +444,7 @@
 		padding: 12px 12px 12px 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
-		background: rgba(251, 245, 234, 0.64);
+		background: color-mix(in srgb, var(--card) 64%, transparent);
 		color: var(--ink);
 		text-decoration: none;
 		transition:
@@ -546,9 +546,9 @@
 
 	.test-card {
 		background:
-			linear-gradient(150deg, rgba(178, 58, 38, 0.1), transparent 46%),
+			linear-gradient(150deg, color-mix(in srgb, var(--cinnabar) 10%, transparent), transparent 46%),
 			var(--card);
-		border-color: rgba(178, 58, 38, 0.28);
+		border-color: color-mix(in srgb, var(--cinnabar) 28%, transparent);
 	}
 
 	.link-card:hover {

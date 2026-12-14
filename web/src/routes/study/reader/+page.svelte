@@ -173,8 +173,8 @@
 	}
 
 	.length-btn.active {
-		background: var(--ink);
-		color: var(--white);
+		background: var(--solid);
+		color: var(--on-solid);
 	}
 
 	.quick-topics {

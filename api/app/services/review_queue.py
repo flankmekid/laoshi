@@ -9,8 +9,6 @@ from typing import Any
 
 from psycopg import AsyncConnection
 
-from app.schemas import MAX_BAND
-from app.services.progress import compute_user_estimate
 from app.services.serializers import word_public
 from app.timeutil import study_day_start
 
@@ -86,20 +84,19 @@ async def build_queue(
 
     to_introduce = max(0, remaining_new - new_on_deck)
     if to_introduce > 0:
-        estimate = await compute_user_estimate(conn, user_id)
-        # Start at the current band; when it runs out the next bands follow.
-        target_band = max(1, min(MAX_BAND, estimate.level))
+        # New cards always run band first, then most frequent first inside a band:
+        # HSK 1 from the top, then HSK 2, and so on.
         async with conn.transaction():
             await conn.execute(
                 "insert into public.user_words (user_id, word_id, added_from) "
                 "select %s, w.id, 'review' from public.words w "
-                "where w.hsk_band is not null and w.hsk_band >= %s "
+                "where w.hsk_band is not null "
                 "and not exists (select 1 from public.user_words uw "
                 "                where uw.user_id = %s and uw.word_id = w.id) "
                 "order by w.hsk_band, w.frequency_rank nulls last, w.id "
                 "limit %s "
                 "on conflict (user_id, word_id) do nothing",
-                (user_id, target_band, user_id, to_introduce),
+                (user_id, user_id, to_introduce),
             )
         cur = await conn.execute(
             "select count(*) as n from public.user_words where user_id = %s and reps = 0",

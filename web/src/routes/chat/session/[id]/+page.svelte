@@ -438,7 +438,7 @@
 		flex-direction: column;
 		height: 100dvh;
 		min-height: 0;
-		background: rgba(251, 245, 234, 0.34);
+		background: color-mix(in srgb, var(--card) 34%, transparent);
 	}
 
 	.chat-head {
@@ -448,7 +448,7 @@
 		gap: 12px;
 		padding: calc(8px + var(--safe-top)) max(var(--gutter), calc((100% - 920px) / 2)) 10px;
 		border-bottom: 1px solid var(--line);
-		background: rgba(243, 234, 219, 0.86);
+		background: color-mix(in srgb, var(--paper) 86%, transparent);
 		backdrop-filter: blur(10px);
 	}
 
@@ -558,7 +558,7 @@
 		height: 32px;
 		flex: 0 0 auto;
 		border-radius: 50%;
-		background: var(--cinnabar);
+		background: var(--cinnabar-fill);
 		color: var(--white);
 		font-family: var(--font-cjk-display);
 		font-size: 0.92rem;
@@ -670,7 +670,7 @@
 		gap: 8px;
 		padding: 10px max(var(--gutter), calc((100% - 920px) / 2)) calc(10px + var(--safe-bottom));
 		border-top: 1px solid var(--line);
-		background: rgba(251, 245, 234, 0.92);
+		background: color-mix(in srgb, var(--card) 92%, transparent);
 		backdrop-filter: blur(10px);
 	}
 
@@ -822,7 +822,7 @@
 		padding: 12px 14px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
-		background: rgba(251, 245, 234, 0.75);
+		background: color-mix(in srgb, var(--card) 75%, transparent);
 		font-size: var(--text-sm);
 	}
 

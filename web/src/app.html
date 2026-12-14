@@ -7,6 +7,32 @@
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="theme-color" content="#f3eadb" />
+		<script>
+			(function () {
+				var pref = null;
+				try {
+					pref = localStorage.getItem('laoshi-theme');
+				} catch (e) {}
+				if (pref !== 'light' && pref !== 'dark' && pref !== 'system') {
+					pref = null;
+					try {
+						var match = document.cookie.match(/(?:^|; )laoshi-theme=(light|dark|system)/);
+						if (match) pref = match[1];
+					} catch (e) {}
+				}
+				if (!pref) pref = 'system';
+				var dark =
+					pref === 'dark' ||
+					(pref === 'system' &&
+						window.matchMedia &&
+						window.matchMedia('(prefers-color-scheme: dark)').matches);
+				var root = document.documentElement;
+				root.dataset.theme = dark ? 'dark' : 'light';
+				root.style.colorScheme = dark ? 'dark' : 'light';
+				var meta = document.querySelector('meta[name="theme-color"]');
+				if (meta) meta.setAttribute('content', dark ? '#18140f' : '#f3eadb');
+			})();
+		</script>
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 		%sveltekit.head%

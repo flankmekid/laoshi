@@ -254,7 +254,7 @@
 		width: 7px;
 		height: 7px;
 		border-radius: 50%;
-		background: var(--cinnabar);
+		background: var(--cinnabar-fill);
 		opacity: 0.75;
 	}
 
@@ -264,7 +264,7 @@
 		margin: 0;
 		padding: 16px 18px;
 		border-left: 3px solid var(--sand);
-		background: rgba(242, 229, 202, 0.38);
+		background: color-mix(in srgb, var(--sand-wash) 38%, transparent);
 		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 	}
 

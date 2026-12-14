@@ -173,13 +173,10 @@ The chat entry screen shows two choices:
 1. Review with laoshi: a daily study session (section 6.3).
 2. Chat with laoshi: a topic chat (section 6.4).
 
-### 6.3 Review with laoshi
+### 6.3 Review
 
-1. Show the FSRS due cards, then up to N new words (default 10, in settings).
-2. The character reacts to each answer with a short line and an expression.
-3. After the cards, the character gives 3 to 5 practice prompts that use today's words. The user answers in text (or voice in phase 2).
-4. The LLM grades each answer as JSON: correct, corrected sentence, mistake category, short note.
-5. Practice results feed `mistakes` and add a review signal to the related words.
+1. The Revise tab is the review flow: show the FSRS due cards, then up to N new words (default 10, in settings).
+2. The "Review with laoshi" card on the chat entry screen opens `/revise`. The old `/chat/review` URL redirects there so old links keep working.
 
 ### 6.4 Chat with laoshi
 

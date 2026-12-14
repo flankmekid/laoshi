@@ -243,7 +243,7 @@
 		padding: 30px 18px;
 		border: 1px dashed var(--line-strong);
 		border-radius: var(--radius-lg);
-		background: rgba(255, 250, 241, 0.55);
+		background: color-mix(in srgb, var(--card-bright) 55%, transparent);
 		text-align: center;
 		cursor: pointer;
 		transition:
@@ -363,7 +363,7 @@
 		padding: 10px 12px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-sm);
-		background: rgba(251, 245, 234, 0.7);
+		background: color-mix(in srgb, var(--card) 70%, transparent);
 	}
 
 	.extracted-check {

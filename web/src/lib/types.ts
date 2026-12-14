@@ -28,7 +28,11 @@ export interface UserSettings {
 	stt_provider: string;
 	tts_provider: string;
 	llm_model: string | null;
+	autoplay_word_on_reveal: boolean;
+	theme: ThemePreference;
 }
+
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface Character {
 	id: string;
@@ -53,6 +57,7 @@ export interface BandStat {
 	label: string;
 	total: number;
 	known: number;
+	learning: number;
 	coverage: number;
 }
 
@@ -145,7 +150,6 @@ export interface Message {
 	extra?: {
 		type?: string;
 		corrections?: Correction[];
-		grade?: PracticeGrade;
 		[index: string]: unknown;
 	};
 	created_at?: string;
@@ -159,21 +163,6 @@ export interface SessionInfo {
 	ended_at?: string | null;
 	summary?: string | null;
 	meta?: Record<string, unknown>;
-}
-
-export interface PracticePrompt {
-	index: number;
-	message_id?: number;
-	text: string;
-	tokens: Token[];
-	target_word_ids: number[];
-}
-
-export interface PracticeGrade {
-	correct: boolean;
-	corrected_sentence?: string | null;
-	mistake_category?: string | null;
-	note?: string;
 }
 
 export interface EndPayload {

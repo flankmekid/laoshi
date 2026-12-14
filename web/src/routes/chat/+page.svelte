@@ -30,7 +30,7 @@
 		</section>
 
 		<section class="choices" aria-label="Chat options">
-			<a class="choice review" href="/chat/review">
+			<a class="choice review" href="/revise">
 				<span class="choice-icon"><Icon name="revise" size={26} /></span>
 				<span class="choice-copy">
 					<span class="choice-kicker">Recap first</span>
@@ -135,13 +135,13 @@
 
 	.choice.review {
 		background:
-			linear-gradient(90deg, rgba(178, 58, 38, 0.1), transparent 36%),
+			linear-gradient(90deg, color-mix(in srgb, var(--cinnabar) 10%, transparent), transparent 36%),
 			var(--card-bright);
 		border-left: 4px solid var(--cinnabar);
 	}
 
 	.choice.talk {
-		background: rgba(251, 245, 234, 0.72);
+		background: color-mix(in srgb, var(--card) 72%, transparent);
 	}
 
 	.choice-icon {

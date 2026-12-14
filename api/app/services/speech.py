@@ -14,6 +14,14 @@ log = logging.getLogger("laoshi.speech")
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
 
 
+def audio_cache_name(text: str, voice_id: str | None = None, provider: str = "local") -> str:
+    """Cache name for a text/voice/provider combination (text hash + voice id)."""
+    key = hashlib.sha256(
+        f"{provider}\x00{voice_id or ''}\x00{text}".encode("utf-8")
+    ).hexdigest()[:32]
+    return f"tts-{key}.wav"
+
+
 class SpeechError(RuntimeError):
     pass
 
@@ -192,10 +200,7 @@ class SpeechService:
         text = text.strip()
         if not text:
             raise SpeechError("no text to speak")
-        key = hashlib.sha256(
-            f"{provider}\x00{voice_id or ''}\x00{text}".encode("utf-8")
-        ).hexdigest()[:32]
-        name = f"tts-{key}.wav"
+        name = audio_cache_name(text, voice_id, provider)
         if self.store.read(name) is not None:
             return name
         try:

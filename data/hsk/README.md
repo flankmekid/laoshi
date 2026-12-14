@@ -1,6 +1,6 @@
 # Seed data
 
-Two open datasets are committed here. Both licences were checked before committing.
+Three open datasets are committed here. All licences were checked before committing.
 
 ## HSK 3.0 vocabulary: `hsk3_words.json`
 
@@ -26,6 +26,17 @@ curl -L -o data/hsk/raw/hsk3_words.json \
   https://raw.githubusercontent.com/itsyujay/hsk3-vocabulary/main/data/hsk3_words.json
 python data/hsk/tools/build_hsk3.py
 ```
+
+## SUBTLEX-CH word frequencies: `subtlex_ch_words.txt.gz`
+
+- Source: [SUBTLEX-CH](https://doi.org/10.1371/journal.pone.0010729) by Cai & Brysbaert
+  (2010), downloaded from the PLOS Figshare record. See
+  [`SOURCES-subtlex-ch.md`](SOURCES-subtlex-ch.md) for the exact file and attribution.
+- Licence: CC BY 4.0 (`CC-BY-4.0-legalcode.txt`).
+- Transformations: the word column of `SUBTLEX-CH-WF` in frequency order, converted from
+  GB18030 to UTF-8 and gzip-compressed. The line number is `frequency_rank`; rank 1 is the
+  most frequent word. The seed and the `0002_frequency_rank.sql` migration assign every
+  word not on the list a rank after the last listed word (99,122).
 
 ## CC-CEDICT: `cedict_1_0_ts_utf-8_mdbg.txt.gz`
 

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api, postJson, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
+	import { audioPlayer } from '$lib/audio.svelte';
 	import type { QueueItem } from '$lib/types';
 	import { bandName } from '$lib/format';
 	import Icon from '$lib/components/Icon.svelte';
@@ -36,10 +37,13 @@
 	let answering = $state(false);
 	let shownAt = Date.now();
 	let stats = $state({ again: 0, hard: 0, good: 0, easy: 0 });
+	let speaking = $state<string | null>(null);
+	let audioError = $state<string | null>(null);
 
 	let current = $derived(index < cards.length ? cards[index] : null);
 	let remaining = $derived(Math.max(0, cards.length - index));
 	let answeredTotal = $derived(stats.again + stats.hard + stats.good + stats.easy);
+	let autoplayWord = $derived(appState.me?.settings.autoplay_word_on_reveal !== false);
 
 	function applyQueue(data: QueueResponse) {
 		cards = [...data.due, ...data.new];
@@ -95,6 +99,9 @@
 			index += 1;
 			revealed = false;
 			shownAt = Date.now();
+			// Keep the HSK bar current as cards are rated; the home screen uses
+			// this same app state, so it reflects the session without a reload.
+			void appState.load();
 			if (index >= cards.length) await fetchMore();
 		} catch (cause) {
 			error = cause instanceof ApiError ? cause.message : 'Could not save that answer. Try again.';
@@ -104,7 +111,28 @@
 	}
 
 	function reveal() {
-		if (phase === 'cards' && current && !revealed) revealed = true;
+		if (phase === 'cards' && current && !revealed) {
+			revealed = true;
+			if (autoplayWord) void speak(current.word.hanzi, 'word');
+		}
+	}
+
+	async function speak(text: string, tag: string) {
+		const spoken = text.trim();
+		if (!spoken || speaking) return;
+		speaking = tag;
+		audioError = null;
+		try {
+			await audioPlayer.unlock();
+			const result = await postJson<{ audio_url: string }>('/api/voice/tts', { text: spoken });
+			const ok = await audioPlayer.play(result.audio_url);
+			if (!ok) audioError = audioPlayer.error ?? 'Audio could not be played.';
+		} catch (cause) {
+			audioError =
+				cause instanceof ApiError ? cause.message : 'Voice is not available right now.';
+		} finally {
+			speaking = null;
+		}
 	}
 
 	function onKeydown(event: KeyboardEvent) {
@@ -123,7 +151,10 @@
 	onMount(() => {
 		void loadInitial();
 		window.addEventListener('keydown', onKeydown);
-		return () => window.removeEventListener('keydown', onKeydown);
+		return () => {
+			window.removeEventListener('keydown', onKeydown);
+			audioPlayer.stop();
+		};
 	});
 </script>
 
@@ -202,7 +233,18 @@
 			</div>
 
 			<div class="face">
-				<span class="hanzi cjk-display">{current.word.hanzi}</span>
+				<div class="word-line">
+					<span class="hanzi cjk-display">{current.word.hanzi}</span>
+					<button
+						class="speak-btn"
+						type="button"
+						onclick={() => speak(current.word.hanzi, 'word')}
+						disabled={speaking !== null}
+						aria-label={`Play the word ${current.word.hanzi}`}
+					>
+						<Icon name={speaking === 'word' ? 'clock' : 'volume'} size={18} />
+					</button>
+				</div>
 				{#if !revealed}
 					<button
 						class="face-cover"
@@ -223,7 +265,18 @@
 					</ul>
 					{#if current.word.example_zh}
 						<blockquote>
-							<span class="cjk example-zh">{current.word.example_zh}</span>
+							<div class="example-row">
+								<span class="cjk example-zh">{current.word.example_zh}</span>
+								<button
+									class="speak-btn"
+									type="button"
+									onclick={() => speak(current.word.example_zh ?? '', 'example')}
+									disabled={speaking !== null}
+									aria-label="Play the example sentence"
+								>
+									<Icon name={speaking === 'example' ? 'clock' : 'volume'} size={17} />
+								</button>
+							</div>
 							{#if current.word.example_en}<span class="example-en">{current.word.example_en}</span>{/if}
 						</blockquote>
 					{/if}
@@ -234,6 +287,9 @@
 
 			{#if error}
 				<p class="error-box card-error" role="alert">{error}</p>
+			{/if}
+			{#if audioError}
+				<p class="error-box card-error" role="alert">{audioError}</p>
 			{/if}
 
 			<div class="actions">
@@ -282,7 +338,7 @@
 		gap: 5px;
 		padding: 6px 10px;
 		border-radius: var(--radius-sm);
-		background: rgba(251, 245, 234, 0.7);
+		background: color-mix(in srgb, var(--card) 70%, transparent);
 		border: 1px solid var(--line);
 		font-size: var(--text-xs);
 		color: var(--muted);
@@ -336,6 +392,38 @@
 		letter-spacing: 0.04em;
 	}
 
+	.word-line {
+		position: relative;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+	}
+
+	.speak-btn {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		flex: 0 0 auto;
+		border: 1px solid var(--line);
+		border-radius: 50%;
+		background: var(--card);
+		color: var(--jade-deep);
+	}
+
+	.speak-btn:hover:not(:disabled) {
+		background: var(--jade-wash);
+	}
+
+	.example-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
 	.face-cover {
 		position: absolute;
 		inset: -12px;
@@ -346,7 +434,7 @@
 	}
 
 	.face-cover:hover {
-		background: rgba(46, 107, 91, 0.045);
+		background: color-mix(in srgb, var(--jade) 4.5%, transparent);
 	}
 
 	.prompt {
@@ -390,7 +478,7 @@
 		padding: 10px 14px;
 		max-width: 48ch;
 		border-left: 2px solid var(--sand);
-		background: rgba(242, 229, 202, 0.4);
+		background: color-mix(in srgb, var(--sand-wash) 40%, transparent);
 		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 		text-align: left;
 		display: grid;
@@ -457,25 +545,25 @@
 	}
 
 	.rating.good small {
-		color: rgba(255, 255, 255, 0.75);
-	}
-
-	.rating.good:hover:not(:disabled) {
-		background: var(--jade-deep);
-	}
-
-	.rating.easy {
-		background: var(--ink);
-		border-color: var(--ink);
 		color: var(--white);
 	}
 
+	.rating.good:hover:not(:disabled) {
+		background: var(--jade-fill-hover);
+	}
+
+	.rating.easy {
+		background: var(--solid);
+		border-color: var(--solid);
+		color: var(--on-solid);
+	}
+
 	.rating.easy small {
-		color: rgba(255, 255, 255, 0.72);
+		color: var(--on-solid);
 	}
 
 	.rating.easy:hover:not(:disabled) {
-		background: #14170f;
+		background: var(--solid-hover);
 	}
 
 	.rating-label {

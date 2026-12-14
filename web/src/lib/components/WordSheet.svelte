@@ -122,7 +122,7 @@
 		position: fixed;
 		inset: 0;
 		z-index: 60;
-		background: rgba(34, 38, 31, 0.38);
+		background: var(--overlay);
 	}
 
 	.sheet {
@@ -169,7 +169,7 @@
 	}
 
 	.close:hover {
-		background: rgba(34, 38, 31, 0.07);
+		background: color-mix(in srgb, var(--ink) 7%, transparent);
 	}
 
 	.top {

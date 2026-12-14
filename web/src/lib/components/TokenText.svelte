@@ -52,7 +52,7 @@
 	}
 
 	button.tok:hover {
-		background: rgba(46, 107, 91, 0.12);
+		background: color-mix(in srgb, var(--jade) 12%, transparent);
 	}
 
 	.tok.is-new {

@@ -44,7 +44,7 @@
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 		align-items: end;
 		padding: 8px 8px 6px;
-		background: rgba(251, 245, 234, 0.96);
+		background: color-mix(in srgb, var(--card) 96%, transparent);
 		border: 1px solid var(--line);
 		border-radius: var(--radius-lg);
 		box-shadow: var(--shadow);
@@ -67,12 +67,12 @@
 
 	a:hover {
 		color: var(--ink);
-		background: rgba(34, 38, 31, 0.04);
+		background: color-mix(in srgb, var(--ink) 4%, transparent);
 	}
 
 	a.active {
 		color: var(--cinnabar-deep);
-		background: rgba(178, 58, 38, 0.08);
+		background: color-mix(in srgb, var(--cinnabar) 8%, transparent);
 	}
 
 	a.active .hanzi {
@@ -103,10 +103,10 @@
 		height: 46px;
 		margin-top: -20px;
 		border-radius: 50%;
-		background: var(--ink);
-		color: var(--white);
+		background: var(--solid);
+		color: var(--on-solid);
 		border: 3px solid var(--card);
-		box-shadow: 0 8px 18px -12px rgba(139, 44, 28, 0.9);
+		box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--cinnabar-fill) 90%, transparent);
 	}
 
 	a.center .label {
@@ -114,7 +114,7 @@
 	}
 
 	a.center.active .icon {
-		background: var(--cinnabar);
+		background: var(--cinnabar-fill);
 	}
 
 	@media (max-width: 360px) {

@@ -388,14 +388,14 @@
 	.test-progress {
 		height: 4px;
 		border-radius: 999px;
-		background: rgba(34, 38, 31, 0.12);
+		background: color-mix(in srgb, var(--ink) 12%, transparent);
 		overflow: hidden;
 	}
 
 	.test-progress span {
 		display: block;
 		height: 100%;
-		background: var(--cinnabar);
+		background: var(--cinnabar-fill);
 		transition: width 260ms ease;
 	}
 
@@ -467,7 +467,7 @@
 	}
 
 	.listen-big:hover:not(:disabled) {
-		background: var(--jade-deep);
+		background: var(--jade-fill-hover);
 	}
 
 	.word-order {
@@ -490,7 +490,7 @@
 		padding: 10px;
 		border: 1px dashed var(--line-strong);
 		border-radius: var(--radius-sm);
-		background: rgba(255, 250, 241, 0.6);
+		background: color-mix(in srgb, var(--card-bright) 60%, transparent);
 		align-items: center;
 	}
 
@@ -565,18 +565,18 @@
 		display: grid;
 		gap: 14px;
 		padding: clamp(22px, 4vw, 34px);
-		border: 1px solid rgba(178, 58, 38, 0.32);
+		border: 1px solid color-mix(in srgb, var(--cinnabar) 32%, transparent);
 		border-radius: var(--radius-lg);
 		background:
-			linear-gradient(150deg, rgba(178, 58, 38, 0.09), transparent 52%),
+			linear-gradient(150deg, color-mix(in srgb, var(--cinnabar) 9%, transparent), transparent 52%),
 			var(--card-bright);
 		box-shadow: var(--shadow);
 	}
 
 	.result-hero.passed {
-		border-color: rgba(46, 107, 91, 0.35);
+		border-color: color-mix(in srgb, var(--jade) 35%, transparent);
 		background:
-			linear-gradient(150deg, rgba(46, 107, 91, 0.11), transparent 52%),
+			linear-gradient(150deg, color-mix(in srgb, var(--jade) 11%, transparent), transparent 52%),
 			var(--card-bright);
 	}
 
@@ -597,7 +597,7 @@
 	}
 
 	.passed .score {
-		color: var(--jade);
+		color: var(--jade-deep);
 	}
 
 	.score-unit {
@@ -651,7 +651,7 @@
 		border: 1px solid var(--line);
 		border-left: 3px solid var(--cinnabar);
 		border-radius: var(--radius-sm);
-		background: rgba(251, 245, 234, 0.7);
+		background: color-mix(in srgb, var(--card) 70%, transparent);
 	}
 
 	.result-item.correct {
@@ -672,7 +672,7 @@
 		width: 22px;
 		height: 22px;
 		border-radius: 50%;
-		background: var(--cinnabar);
+		background: var(--cinnabar-fill);
 		color: var(--white);
 		font-size: 0.7rem;
 	}

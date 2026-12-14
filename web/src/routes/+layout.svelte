@@ -5,13 +5,14 @@
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
 	import { appState } from '$lib/app.svelte';
+	import { initTheme, setThemePreference } from '$lib/theme';
 	import { wordPopup } from '$lib/wordpopup.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import WordSheet from '$lib/components/WordSheet.svelte';
 
 	let { children } = $props();
 
-	const hideTabsOn = ['/chat/review', '/chat/session', '/study/test'];
+	const hideTabsOn = ['/chat/session', '/study/test'];
 	let path = $derived(page.url.pathname);
 	let isLogin = $derived(path === '/login');
 	let showTabs = $derived(
@@ -19,6 +20,7 @@
 	);
 
 	onMount(() => {
+		initTheme();
 		void auth.init();
 		if ('serviceWorker' in navigator && import.meta.env.PROD) {
 			navigator.serviceWorker.register('/sw.js').catch(() => {
@@ -34,6 +36,11 @@
 		} else if (auth.session && path === '/login') {
 			void goto('/', { replaceState: true });
 		}
+	});
+
+	$effect(() => {
+		const theme = appState.me?.settings.theme;
+		if (theme) setThemePreference(theme);
 	});
 
 	$effect(() => {

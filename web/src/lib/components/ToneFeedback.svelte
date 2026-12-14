@@ -192,21 +192,21 @@
 
 	.tone-cell.correct {
 		background: var(--jade-wash);
-		border-color: rgba(46, 107, 91, 0.28);
+		border-color: color-mix(in srgb, var(--jade) 28%, transparent);
 	}
 
 	.tone-cell.close {
 		background: var(--sand-wash);
-		border-color: rgba(184, 138, 54, 0.32);
+		border-color: color-mix(in srgb, var(--amber) 32%, transparent);
 	}
 
 	.tone-cell.wrong {
 		background: var(--cinnabar-wash);
-		border-color: rgba(178, 58, 38, 0.26);
+		border-color: color-mix(in srgb, var(--cinnabar) 26%, transparent);
 	}
 
 	.tone-cell.unclear {
-		background: rgba(34, 38, 31, 0.035);
+		background: color-mix(in srgb, var(--ink) 3.5%, transparent);
 	}
 
 	.tone-word {
@@ -236,13 +236,13 @@
 	}
 
 	.tone-zero {
-		stroke: rgba(34, 38, 31, 0.12);
+		stroke: color-mix(in srgb, var(--ink) 12%, transparent);
 		stroke-width: 1;
 	}
 
 	.tone-reference {
 		fill: none;
-		stroke: rgba(34, 38, 31, 0.38);
+		stroke: color-mix(in srgb, var(--ink) 38%, transparent);
 		stroke-width: 1.2;
 		stroke-dasharray: 3 3;
 	}
@@ -259,7 +259,7 @@
 	}
 
 	.tone-cell.close .tone-user {
-		stroke: #a8782b;
+		stroke: var(--amber);
 	}
 
 	.tone-cell.wrong .tone-user {
@@ -295,11 +295,11 @@
 	}
 
 	.tone-cell.close .tone-dot {
-		background: #a8782b;
+		background: var(--amber);
 	}
 
 	.tone-cell.wrong .tone-dot {
-		background: var(--cinnabar);
+		background: var(--cinnabar-fill);
 	}
 
 	.tone-heard {

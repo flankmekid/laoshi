@@ -225,8 +225,8 @@
 	}
 
 	.ptt.live {
-		background: var(--cinnabar);
-		border-color: var(--cinnabar);
+		background: var(--cinnabar-fill);
+		border-color: var(--cinnabar-fill);
 		color: var(--white);
 	}
 

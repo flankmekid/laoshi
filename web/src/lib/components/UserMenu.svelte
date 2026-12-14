@@ -2,13 +2,16 @@
 	import { goto } from '$app/navigation';
 	import { auth } from '$lib/auth.svelte';
 	import { appState } from '$lib/app.svelte';
+	import { profileIconId } from '$lib/profileIcons';
 	import Icon from './Icon.svelte';
+	import ProfileIcon from './ProfileIcon.svelte';
 
 	let open = $state(false);
 	let details = $state<HTMLDetailsElement | null>(null);
 
 	let user = $derived(appState.me?.user);
 	let displayName = $derived(user?.display_name || user?.email?.split('@')[0] || 'You');
+	let icon = $derived(profileIconId(user?.avatar_url));
 
 	function close() {
 		open = false;
@@ -30,7 +33,7 @@
 
 <details class="user-menu" bind:this={details} ontoggle={toggle}>
 	<summary class="trigger" aria-label="Your profile menu">
-		<span class="face" aria-hidden="true"><Icon name="user" size={18} /></span>
+		<span class="face" aria-hidden="true"><ProfileIcon name={icon} size={22} /></span>
 		<span class="name">{displayName}</span>
 		<Icon name="chevron-right" size={15} />
 	</summary>
@@ -62,7 +65,7 @@
 		padding: 4px 10px 4px 4px;
 		border-radius: 999px;
 		border: 1px solid var(--line);
-		background: rgba(251, 245, 234, 0.7);
+		background: color-mix(in srgb, var(--card) 70%, transparent);
 		cursor: pointer;
 		list-style: none;
 		font-weight: 700;
@@ -77,7 +80,7 @@
 		background: var(--card-bright);
 	}
 
-	.trigger :global(svg) {
+	.trigger > :global(svg) {
 		transform: rotate(90deg);
 		color: var(--muted);
 	}
@@ -93,8 +96,8 @@
 		width: 36px;
 		height: 36px;
 		border-radius: 50%;
-		background: var(--ink);
-		color: var(--white);
+		background: var(--solid);
+		color: var(--on-solid);
 		font-family: var(--font-body);
 		font-size: 0.95rem;
 		font-weight: 700;
@@ -157,7 +160,7 @@
 
 	.menu a:hover,
 	.menu button:hover {
-		background: rgba(34, 38, 31, 0.06);
+		background: color-mix(in srgb, var(--ink) 6%, transparent);
 	}
 
 	.menu button {

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Expression = Literal[
     "neutral", "happy", "thinking", "surprised", "proud", "gentle_disappointed"
@@ -14,6 +14,7 @@ MemoryKind = Literal["fact", "preference", "mistake_pattern", "event"]
 SessionKind = Literal["review", "chat", "reader", "test"]
 AddedFrom = Literal["review", "chat", "reader", "pdf"]
 CorrectionStrictness = Literal["inline", "summary"]
+ThemePreference = Literal["light", "dark", "system"]
 
 EXPRESSIONS: tuple[str, ...] = (
     "neutral", "happy", "thinking", "surprised", "proud", "gentle_disappointed"
@@ -22,6 +23,10 @@ MISTAKE_CATEGORIES: tuple[str, ...] = (
     "tone", "measure_word", "word_order", "vocab", "grammar"
 )
 MEMORY_KINDS: tuple[str, ...] = ("fact", "preference", "mistake_pattern", "event")
+PROFILE_ICON_IDS: tuple[str, ...] = (
+    "seal", "panda", "bamboo", "tea", "lantern", "crane",
+    "koi", "moon", "cloud", "peak", "plum", "orchid",
+)
 
 # hsk_band 7 means the HSK 7-9 list (the syllabus does not split it).
 MAX_BAND = 7
@@ -43,6 +48,8 @@ class UserSettings(BaseModel):
     stt_provider: str = "local"
     tts_provider: str = "local"
     llm_model: str | None = None
+    autoplay_word_on_reveal: bool = True
+    theme: ThemePreference = "system"
 
 
 DEFAULT_SETTINGS = UserSettings().model_dump()
@@ -69,9 +76,18 @@ class CharacterPatch(BaseModel):
 
 
 class ProfilePatch(BaseModel):
-    display_name: str | None = Field(default=None, max_length=80)
+    display_name: str | None = Field(default=None, max_length=32)
     avatar_url: str | None = Field(default=None, max_length=500)
     settings: dict[str, Any] | None = None
+
+    @field_validator("avatar_url")
+    @classmethod
+    def valid_profile_icon(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        if not value.startswith("preset:") or value[7:] not in PROFILE_ICON_IDS:
+            raise ValueError("avatar_url must be one of the preset profile icons")
+        return value
 
 
 class ReviewAnswerIn(BaseModel):
