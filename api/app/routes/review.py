@@ -31,8 +31,13 @@ async def review_queue(
     profile = await ensure_user(conn, user.id, user.email)
     settings = settings_from_profile(profile)
     now = utcnow()
+    tz = request.app.state.settings.laoshi_tz
     queue = await build_queue(
-        conn, user.id, settings, now, request.app.state.settings.laoshi_tz
+        conn, user.id, settings, now, tz
+    )
+    next_due = queue.learning_later_next_due
+    next_in_seconds = (
+        max(0, round((next_due - now).total_seconds())) if next_due is not None else None
     )
     return {
         "due": queue.due,
@@ -44,6 +49,11 @@ async def review_queue(
             "new_returned": len(queue.new),
             "remaining_new": queue.remaining_new,
             "new_per_day": queue.new_per_day,
+        },
+        "learning_later": {
+            "count": queue.learning_later_count,
+            "next_due": next_due,
+            "next_in_seconds": next_in_seconds,
         },
         "server_time": now,
     }
@@ -84,9 +94,11 @@ async def review_answer(
     if row is None:
         raise HTTPException(status_code=404, detail="card not found")
 
-    outcome = apply_review(row, body.rating, now, duration_ms=body.duration_ms)
+    outcome = apply_review(
+        row, body.rating, now, duration_ms=body.duration_ms, settings=settings
+    )
     async with conn.transaction():
-        await conn.execute(
+        updated = await conn.execute(
             "update public.user_words set state = %s, step = %s, stability = %s, "
             "difficulty = %s, due = %s, last_review = %s, reps = %s, lapses = %s, "
             "last_rating = %s where id = %s and user_id = %s",
@@ -104,7 +116,12 @@ async def review_answer(
                 user.id,
             ),
         )
-        await conn.execute(
+        if updated.rowcount != 1:
+            raise HTTPException(
+                status_code=409,
+                detail="the card changed before it could be saved; reload and try again",
+            )
+        inserted = await conn.execute(
             "insert into public.review_logs "
             "(user_id, user_word_id, rating, reviewed_at, elapsed_days, scheduled_days, duration_ms) "
             "values (%s, %s, %s, %s, %s, %s, %s)",
@@ -118,6 +135,8 @@ async def review_answer(
                 body.duration_ms,
             ),
         )
+        if inserted.rowcount != 1:
+            raise HTTPException(status_code=500, detail="the review log could not be saved")
 
     cur = await conn.execute(
         "select known from public.user_words where id = %s and user_id = %s",
@@ -153,6 +172,7 @@ async def review_answer(
         "elapsed_days": outcome.elapsed_days,
         "scheduled_days": outcome.scheduled_days,
         "reaction": reaction,
+        "server_time": now,
     }
 
 

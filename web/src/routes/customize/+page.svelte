@@ -7,32 +7,16 @@
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
 	import { setThemePreference } from '$lib/theme';
-	import type { ThemePreference, Voice } from '$lib/types';
+	import type { ThemePreference, TranslationPreference, Voice } from '$lib/types';
 	import { PROFILE_ICONS, profileIconId, profileIconValue } from '$lib/profileIcons';
 	import type { ProfileIconId } from '$lib/profileIcons';
+	import { PERSONALITY_PRESETS as personalityPresets } from '$lib/personality';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import ProfileIcon from '$lib/components/ProfileIcon.svelte';
 
-	const personalityPresets = [
-		{
-			label: 'Warm & playful',
-			text: 'Warm, patient and playful. Loves small jokes and celebrates effort. Keeps replies short.'
-		},
-		{
-			label: 'Calm & precise',
-			text: 'Calm and precise. Gives clear explanations and one correction at a time, without fuss.'
-		},
-		{
-			label: 'Strict coach',
-			text: 'A firm, encouraging coach. Notices sloppy tones and word order, and pushes for a little more each day.'
-		},
-		{
-			label: 'Curious friend',
-			text: 'A curious friend who asks follow-up questions and keeps the conversation on useful words.'
-		}
-	];
 	const themeOptions: ThemePreference[] = ['light', 'dark', 'system'];
+	const translationOptions: TranslationPreference[] = ['auto', 'always', 'tap', 'off'];
 
 	let hydrated = $state(false);
 	let charName = $state('');
@@ -49,7 +33,9 @@
 	let sttProvider = $state('local');
 	let ttsProvider = $state('local');
 	let autoplayWord = $state(true);
+	let learningSteps = $state('1m 10m');
 	let themePreference = $state<ThemePreference>('system');
+	let translationPreference = $state<TranslationPreference>('auto');
 	let displayName = $state('');
 	let profileIcon = $state<ProfileIconId>('seal');
 
@@ -94,7 +80,9 @@
 		sttProvider = me.settings.stt_provider;
 		ttsProvider = me.settings.tts_provider;
 		autoplayWord = me.settings.autoplay_word_on_reveal !== false;
+		learningSteps = me.settings.learning_steps ?? '1m 10m';
 		themePreference = me.settings.theme ?? 'system';
+		translationPreference = me.settings.translations ?? 'auto';
 		displayName = me.user.display_name ?? '';
 		profileIcon = profileIconId(me.user.avatar_url);
 		hydrated = true;
@@ -217,8 +205,10 @@
 		appError = null;
 		const nextNew = Math.max(0, Math.min(100, Math.round(Number(newWords) || 0)));
 		const nextKnown = Math.max(1, Math.min(3650, Math.round(Number(knownDays) || 21)));
+		const nextLearningSteps = learningSteps.trim();
 		newWords = nextNew;
 		knownDays = nextKnown;
+		learningSteps = nextLearningSteps;
 		try {
 			await patchJson('/api/me', {
 				settings: {
@@ -228,7 +218,9 @@
 					stt_provider: sttProvider,
 					tts_provider: ttsProvider,
 					autoplay_word_on_reveal: autoplayWord,
-					theme: themePreference
+					theme: themePreference,
+					translations: translationPreference,
+					learning_steps: nextLearningSteps
 				}
 			});
 			await appState.load();
@@ -272,6 +264,19 @@
 		await auth.signOut();
 		appState.clear();
 		await goto('/login', { replaceState: true });
+	}
+
+	async function runSetupAgain() {
+		if (savingApp || savingCharacter || savingProfile) return;
+		try {
+			await patchJson('/api/me', {
+				settings: { onboarding_completed: false, onboarding_step: 'theme' }
+			});
+			await appState.load();
+			await goto('/onboarding');
+		} catch (cause) {
+			appError = cause instanceof ApiError ? cause.message : 'Could not restart setup.';
+		}
 	}
 
 	async function reloadFromServer() {
@@ -550,6 +555,32 @@
 				</div>
 
 				<div class="field">
+					<span class="label" id="translations-label">Translations</span>
+					<div class="segmented translations-segmented" role="group" aria-labelledby="translations-label">
+						{#each translationOptions as option (option)}
+							<button
+								type="button"
+								class:active={translationPreference === option}
+								aria-pressed={translationPreference === option}
+								onclick={() => (translationPreference = option)}
+							>
+								{option === 'auto'
+									? 'Auto'
+									: option === 'always'
+										? 'Always'
+										: option === 'tap'
+											? 'Tap to reveal'
+											: 'Off'}
+							</button>
+						{/each}
+					</div>
+					<span class="hint">
+						Auto shows English under laoshi's lines up to HSK 2, lets you tap to reveal at HSK
+						3 and 4, and turns translations off from HSK 5.
+					</span>
+				</div>
+
+				<div class="field">
 					<label for="new-words">New words per day</label>
 					<input
 						id="new-words"
@@ -632,6 +663,27 @@
 					</span>
 				</div>
 
+				<details class="advanced">
+					<summary>Advanced</summary>
+					<div class="field">
+						<label for="learning-steps">Learning steps</label>
+						<input
+							id="learning-steps"
+							class="input"
+							bind:value={learningSteps}
+							placeholder="1m 10m"
+							spellcheck="false"
+							autocomplete="off"
+							disabled={savingApp}
+						/>
+						<span class="hint">
+							Short FSRS intervals for new cards, in the order they are shown. Use seconds,
+							minutes, hours or days, e.g. <code>1m 10m</code>. Leave empty to graduate new
+							cards after the first rating. Default: 1m 10m.
+						</span>
+					</div>
+				</details>
+
 				{#if appError}<p class="error-box" role="alert">{appError}</p>{/if}
 				{#if appMessage}<p class="saved-msg" role="status">{appMessage}</p>{/if}
 
@@ -653,6 +705,9 @@
 				</p>
 			</div>
 			<div class="row wrap">
+				<button class="btn btn-ghost" type="button" onclick={runSetupAgain}>
+					<Icon name="revise" size={18} /> Run setup again
+				</button>
 				<button class="btn btn-ghost" type="button" onclick={reloadFromServer}>
 					<Icon name="revise" size={18} /> Reload from server
 				</button>
@@ -858,6 +913,10 @@
 		grid-template-columns: repeat(3, 1fr);
 	}
 
+	.segmented.translations-segmented {
+		grid-template-columns: repeat(4, 1fr);
+	}
+
 	.segmented button {
 		min-height: 46px;
 		padding: 0 12px;
@@ -901,6 +960,29 @@
 		display: flex;
 		justify-content: flex-start;
 		padding-top: 2px;
+	}
+
+	.advanced {
+		border: 1px solid var(--line);
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--card-bright) 50%, transparent);
+		padding: 0 14px;
+	}
+
+	.advanced summary {
+		padding: 14px 0;
+		cursor: pointer;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		color: var(--ink-soft);
+	}
+
+	.advanced[open] summary {
+		border-bottom: 1px solid var(--line);
+	}
+
+	.advanced .field {
+		padding: 14px 0;
 	}
 
 	.toggle-row {
@@ -967,6 +1049,15 @@
 		}
 
 		.segmented button + button {
+			border-left: 0;
+			border-top: 1px solid var(--line);
+		}
+
+		.segmented.translations-segmented {
+			grid-template-columns: 1fr 1fr;
+		}
+
+		.segmented.translations-segmented button + button {
 			border-left: 0;
 			border-top: 1px solid var(--line);
 		}

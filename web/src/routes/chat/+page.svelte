@@ -1,15 +1,93 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { api, patchJson, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
+	import { shortDate } from '$lib/format';
+	import type { ChatHistoryItem } from '$lib/types';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
 	let me = $derived(appState.me);
 	let name = $derived(me?.character.name || 'laoshi');
+	let chats = $state<ChatHistoryItem[]>([]);
+	let historyLoading = $state(true);
+	let historyError = $state<string | null>(null);
+	let renamingId = $state<string | null>(null);
+	let renameDraft = $state('');
+	let renaming = $state(false);
+	let deleteTarget = $state<ChatHistoryItem | null>(null);
+	let deleting = $state(false);
+
+	async function loadChats() {
+		historyLoading = true;
+		historyError = null;
+		try {
+			const data = await api<{ chats: ChatHistoryItem[] }>('/api/chats');
+			chats = data.chats ?? [];
+		} catch (cause) {
+			historyError =
+				cause instanceof ApiError ? cause.message : 'Could not load your chat history.';
+		} finally {
+			historyLoading = false;
+		}
+	}
+
+	function startRename(chat: ChatHistoryItem) {
+		renamingId = chat.id;
+		renameDraft = chat.title || chat.topic || '';
+		historyError = null;
+	}
+
+	function cancelRename() {
+		renamingId = null;
+		renameDraft = '';
+	}
+
+	async function saveRename(event: SubmitEvent) {
+		event.preventDefault();
+		const title = renameDraft.trim();
+		if (!renamingId || !title || renaming) return;
+		renaming = true;
+		historyError = null;
+		try {
+			const response = await patchJson<{ session: { title?: string | null } }>(
+				`/api/sessions/${renamingId}`,
+				{ title }
+			);
+			const savedTitle = response.session.title || title;
+			chats = chats.map((chat) =>
+				chat.id === renamingId ? { ...chat, title: savedTitle } : chat
+			);
+			cancelRename();
+		} catch (cause) {
+			historyError =
+				cause instanceof ApiError ? cause.message : 'Could not rename that chat.';
+		} finally {
+			renaming = false;
+		}
+	}
+
+	async function confirmDelete() {
+		if (!deleteTarget || deleting) return;
+		deleting = true;
+		historyError = null;
+		try {
+			await api(`/api/sessions/${deleteTarget.id}`, { method: 'DELETE' });
+			chats = chats.filter((chat) => chat.id !== deleteTarget?.id);
+			deleteTarget = null;
+		} catch (cause) {
+			historyError =
+				cause instanceof ApiError ? cause.message : 'Could not delete that chat.';
+		} finally {
+			deleting = false;
+		}
+	}
 
 	onMount(() => {
 		avatarState.set('happy', 9000);
+		void loadChats();
 		return () => avatarState.set('neutral');
 	});
 </script>
@@ -59,7 +137,95 @@
 			</a>
 		</section>
 	</div>
+
+	<section class="history" aria-label="Chat history">
+		<div class="history-head">
+			<div>
+				<p class="page-kicker">Pick up where you left off</p>
+				<h2 class="section-title">Chat history</h2>
+			</div>
+			{#if !historyLoading && chats.length}
+				<span class="history-count">{chats.length} {chats.length === 1 ? 'chat' : 'chats'}</span>
+			{/if}
+		</div>
+
+		{#if historyError}
+			<p class="error-box" role="alert">{historyError}</p>
+		{/if}
+
+		{#if historyLoading}
+			<div class="history-empty">
+				<span class="spinner"></span>
+				<span class="muted small">Loading your chats…</span>
+			</div>
+		{:else if !chats.length}
+			<div class="history-empty">
+				<Icon name="chat" size={24} />
+				<span class="muted small">No chats yet. Start one above and it will stay here.</span>
+			</div>
+		{:else}
+			<ul class="history-list">
+				{#each chats as chat (chat.id)}
+					<li class="history-item">
+						<a class="history-main" href={`/chat/session/${chat.id}`}>
+							<span class="history-title-row">
+								<span class="history-title">{chat.title || chat.topic || 'New chat'}</span>
+								{#if chat.ended_at}<span class="chip ended-chip">Ended</span>{/if}
+							</span>
+							<span class="history-topic">{chat.topic || 'Chat with laoshi'}</span>
+							<span class="history-preview">
+								{chat.last_message || 'No messages yet.'}
+							</span>
+						</a>
+						<div class="history-side">
+							<span class="history-date">
+								{shortDate(chat.last_message_at ?? chat.started_at)}
+							</span>
+							{#if renamingId === chat.id}
+								<form class="rename-form" onsubmit={saveRename}>
+									<label class="sr-only" for={`rename-${chat.id}`}>Chat title</label>
+									<input
+										id={`rename-${chat.id}`}
+										class="input rename-input"
+										maxlength="120"
+										bind:value={renameDraft}
+										disabled={renaming}
+									/>
+									<button class="btn btn-primary btn-sm" type="submit" disabled={renaming}>
+										Save
+									</button>
+									<button class="btn btn-quiet btn-sm" type="button" onclick={cancelRename}>
+										Cancel
+									</button>
+								</form>
+							{:else}
+								<div class="history-actions">
+									<button type="button" onclick={() => startRename(chat)}>Rename</button>
+									<button type="button" class="danger-link" onclick={() => (deleteTarget = chat)}>
+										Delete
+									</button>
+								</div>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
 </main>
+
+{#if deleteTarget}
+	<ConfirmDialog
+		title="Delete this chat?"
+		message="This removes the chat and its messages. Your long-term memories stay."
+		confirmLabel="Delete"
+		cancelLabel="Cancel"
+		busy={deleting}
+		danger
+		onconfirm={confirmDelete}
+		oncancel={() => (deleteTarget = null)}
+	/>
+{/if}
 
 <style>
 	.entry-grid {
@@ -68,6 +234,148 @@
 		gap: clamp(24px, 5vw, 64px);
 		align-items: center;
 		min-height: calc(100dvh - 210px);
+	}
+
+	.history {
+		display: grid;
+		gap: 12px;
+		margin-top: clamp(28px, 5vw, 54px);
+		padding-top: 22px;
+		border-top: 1px solid var(--line);
+	}
+
+	.history-head {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.history-count {
+		font-size: var(--text-xs);
+		font-weight: 700;
+		color: var(--muted);
+	}
+
+	.history-empty {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 20px;
+		border: 1px dashed var(--line-strong);
+		border-radius: var(--radius-sm);
+		color: var(--muted);
+	}
+
+	.history-list {
+		display: grid;
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.history-item {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(150px, auto);
+		align-items: center;
+		gap: 16px;
+		padding: 12px 14px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-sm);
+		background: color-mix(in srgb, var(--card) 78%, transparent);
+	}
+
+	.history-item:hover {
+		border-color: var(--line-strong);
+		background: var(--card-bright);
+	}
+
+	.history-main {
+		display: grid;
+		gap: 3px;
+		min-width: 0;
+		color: var(--ink);
+		text-decoration: none;
+	}
+
+	.history-title-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.history-title {
+		font-family: var(--font-display);
+		font-size: 1.1rem;
+		font-weight: 600;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.ended-chip {
+		color: var(--muted);
+		background: var(--sand-wash);
+	}
+
+	.history-topic {
+		font-size: var(--text-xs);
+		color: var(--jade-deep);
+		font-weight: 700;
+	}
+
+	.history-preview {
+		font-size: var(--text-sm);
+		color: var(--muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.history-side {
+		display: grid;
+		justify-items: end;
+		gap: 6px;
+		min-width: 0;
+	}
+
+	.history-date {
+		font-size: var(--text-xs);
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.history-actions {
+		display: flex;
+		gap: 10px;
+	}
+
+	.history-actions button {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--jade-deep);
+		font-size: var(--text-xs);
+		font-weight: 700;
+	}
+
+	.history-actions .danger-link {
+		color: var(--cinnabar-deep);
+	}
+
+	.rename-form {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 6px;
+		width: 100%;
+	}
+
+	.rename-input {
+		min-height: 40px;
+		width: min(220px, 100%);
 	}
 
 	.host {
@@ -238,6 +546,19 @@
 
 		.choice-text {
 			font-size: var(--text-xs);
+		}
+
+		.history-item {
+			grid-template-columns: 1fr;
+			gap: 8px;
+		}
+
+		.history-side {
+			justify-items: start;
+		}
+
+		.rename-form {
+			justify-content: flex-start;
 		}
 	}
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api, postJson, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
@@ -9,6 +9,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import TokenText from '$lib/components/TokenText.svelte';
+	import Translation from '$lib/components/Translation.svelte';
 	import UserMenu from '$lib/components/UserMenu.svelte';
 
 	let idle = $state<IdleLine | null>(null);
@@ -16,18 +17,29 @@
 	let idleError = $state<string | null>(null);
 	let stopped = false;
 	let timer: ReturnType<typeof setTimeout> | null = null;
+	let idleAudioId = $state<number | null>(null);
+	let idleAudioLoading = $state(false);
+	let idleAudioError = $state<string | null>(null);
+	let idleAudioUrls = $state<Record<number, string>>({});
 
 	let me = $derived(appState.me);
 	let label = $derived(me?.estimate.label ?? 'HSK —');
 	let pct = $derived(me ? Math.round(me.estimate.progress * 100) : 0);
 	let nextBand = $derived(me ? me.estimate.level + 1 : null);
 	let bar = $derived(hskBar(me?.estimate));
+	let translationMode = $derived(me?.translation_mode ?? 'off');
 
 	async function refreshIdle() {
 		if (!idle) idleLoading = true;
 		try {
 			const data = await api<{ line: IdleLine }>('/api/idle-lines/next');
 			if (stopped) return;
+			if (idle && idle.id !== data.line.id) {
+				audioPlayer.stop();
+				idleAudioId = null;
+				idleAudioLoading = false;
+				idleAudioError = null;
+			}
 			idle = data.line;
 			idleError = null;
 			avatarState.set(data.line.expression, 6000);
@@ -49,10 +61,41 @@
 		}, delay);
 	}
 
-	async function playIdle() {
-		if (!idle?.audio_url) return;
-		await audioPlayer.unlock();
-		await audioPlayer.play(idle.audio_url);
+	async function toggleIdleAudio() {
+		if (!idle) return;
+		const same = idleAudioId === idle.id;
+		if (same && (audioPlayer.playing || idleAudioLoading)) {
+			audioPlayer.stop();
+			idleAudioId = null;
+			idleAudioLoading = false;
+			return;
+		}
+		audioPlayer.stop();
+		idleAudioId = idle.id;
+		idleAudioError = null;
+		idleAudioLoading = true;
+		try {
+			let url = idleAudioUrls[idle.id] || idle.audio_url || '';
+			if (!url) {
+				const result = await postJson<{ audio_url: string }>('/api/voice/tts', {
+					text: idle.text
+				});
+				url = result.audio_url;
+				idleAudioUrls = { ...idleAudioUrls, [idle.id]: url };
+			}
+			if (idleAudioId !== idle.id) return;
+			await audioPlayer.unlock();
+			const ok = await audioPlayer.play(url);
+			if (!ok) {
+				idleAudioError = audioPlayer.error ?? 'Audio could not be played.';
+			}
+		} catch (error) {
+			if (idleAudioId !== idle.id) return;
+			idleAudioError =
+				error instanceof ApiError ? error.message : 'Audio could not be played.';
+		} finally {
+			if (idleAudioId === idle.id) idleAudioLoading = false;
+		}
 	}
 
 	onMount(() => {
@@ -101,12 +144,27 @@
 			<div class="bubble" aria-live="polite">
 				{#if idle}
 					<TokenText tokens={idle.tokens} source="chat" />
-					{#if idle.audio_url}
-						<button class="bubble-audio" type="button" onclick={playIdle} aria-label="Hear laoshi say this">
-							<Icon name={audioPlayer.loading ? 'clock' : audioPlayer.playing ? 'pause' : 'volume'} size={15} />
-							Listen
-						</button>
-					{/if}
+					{#key idle.id}
+						<Translation translation={idle.translation} mode={translationMode} />
+					{/key}
+					<button
+						class="bubble-audio"
+						class:audio-error={Boolean(idleAudioError)}
+						type="button"
+						onclick={toggleIdleAudio}
+						aria-label="Hear laoshi say this"
+						title={idleAudioError ?? undefined}
+					>
+						{#if idleAudioLoading}
+							<span class="idle-spinner spinner" aria-hidden="true"></span> Loading…
+						{:else if idleAudioError}
+							<Icon name="alert" size={15} /> Audio failed
+						{:else if audioPlayer.playing && idleAudioId === idle.id}
+							<Icon name="pause" size={15} /> Stop
+						{:else}
+							<Icon name="volume" size={15} /> Listen
+						{/if}
+					</button>
 				{:else if idleLoading}
 					<span class="skeleton bubble-skeleton" aria-hidden="true"></span>
 				{:else}
@@ -306,6 +364,17 @@
 
 	.bubble-audio:hover {
 		background: var(--jade-wash);
+	}
+
+	.bubble-audio.audio-error {
+		border-color: var(--cinnabar);
+		color: var(--cinnabar-deep);
+	}
+
+	.idle-spinner {
+		width: 14px;
+		height: 14px;
+		border-width: 2px;
 	}
 
 	.avatar-link {

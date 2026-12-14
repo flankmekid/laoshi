@@ -24,15 +24,31 @@ export interface TeachingStyle {
 export interface UserSettings {
 	new_words_per_day: number;
 	known_stability_days: number;
+	learning_steps: string;
 	voice_enabled: boolean;
 	stt_provider: string;
 	tts_provider: string;
 	llm_model: string | null;
 	autoplay_word_on_reveal: boolean;
 	theme: ThemePreference;
+	translations: TranslationPreference;
+	onboarding_step: OnboardingStep;
+	onboarding_completed: boolean;
+	placement_band: number;
 }
 
 export type ThemePreference = 'light' | 'dark' | 'system';
+export type TranslationPreference = 'auto' | 'always' | 'tap' | 'off';
+export type TranslationMode = 'always' | 'tap' | 'off';
+export type OnboardingStep =
+	| 'theme'
+	| 'profile'
+	| 'placement'
+	| 'style'
+	| 'laoshi'
+	| 'goal'
+	| 'finish'
+	| 'done';
 
 export interface Character {
 	id: string;
@@ -74,6 +90,7 @@ export interface Me {
 	settings: UserSettings;
 	character: Character;
 	estimate: Estimate;
+	translation_mode: TranslationMode;
 }
 
 export interface Token {
@@ -130,6 +147,7 @@ export interface QueueItem {
 	known: boolean;
 	last_rating?: number | null;
 	added_from: string;
+	intervals?: Record<string, number>;
 }
 
 export interface Correction {
@@ -144,6 +162,7 @@ export interface Message {
 	session_id?: string | null;
 	role: 'user' | 'assistant' | 'system' | string;
 	text: string;
+	translation?: string | null;
 	tokens: Token[];
 	audio_url?: string | null;
 	expression?: string | null;
@@ -159,10 +178,33 @@ export interface SessionInfo {
 	id: string;
 	kind: string;
 	topic?: string | null;
+	title?: string | null;
 	started_at?: string;
 	ended_at?: string | null;
 	summary?: string | null;
 	meta?: Record<string, unknown>;
+}
+
+export interface ChatHistoryItem {
+	id: string;
+	title?: string | null;
+	topic?: string | null;
+	last_message?: string | null;
+	last_message_at?: string | null;
+	started_at?: string | null;
+	ended_at?: string | null;
+}
+
+export interface ChatScenario {
+	id: string;
+	category: string;
+	setting: string;
+	laoshi_role: string;
+	user_role: string;
+	goal: string;
+	key_words: string[];
+	hsk_band: number;
+	source: string;
 }
 
 export interface EndPayload {
@@ -215,6 +257,44 @@ export interface TestResult {
 	created_at?: string;
 }
 
+export interface PlacementStart {
+	test_id: string;
+	item: TestItem;
+	band: number;
+	answered: number;
+}
+
+export interface PlacementAnswerResult {
+	correct: boolean;
+	finished: boolean;
+	answered?: number;
+	item?: TestItem;
+	band?: number;
+	band_label?: string;
+	result_band?: number;
+	label?: string;
+	starting_band?: number;
+	starting_label?: string;
+	words_added?: { inserted: number; updated: number; skipped: number };
+}
+
+export interface PlacementResultInfo {
+	result_band: number;
+	label: string;
+	starting_band: number;
+	starting_label: string;
+}
+
+export interface OnboardingGreeting {
+	reply: string;
+	translation?: string | null;
+	expression?: string | null;
+	tokens: Token[];
+	audio_url?: string | null;
+	level: number;
+	label: string;
+}
+
 export interface Voice {
 	id: string;
 	name?: string;
@@ -226,6 +306,7 @@ export interface Voice {
 export interface IdleLine {
 	id: number;
 	text: string;
+	translation?: string | null;
 	tokens: Token[];
 	expression: string;
 	band: number;

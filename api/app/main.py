@@ -1,5 +1,6 @@
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -9,9 +10,23 @@ from app.auth import build_verifier
 from app.config import Settings, get_settings
 from app.db import Database
 from app.migrate import apply_migrations
-from app.routes import characters, idle, me, pdf, reader, review, sessions, tests, voice, words
+from app.routes import (
+    characters,
+    idle,
+    me,
+    onboarding,
+    pdf,
+    placement,
+    reader,
+    review,
+    sessions,
+    tests,
+    voice,
+    words,
+)
 from app.seed_words import seed
 from app.services.embeddings import build_embedder
+from app.services.extraction import extraction_worker
 from app.services.llm import LLMClient, LLMError
 from app.services.speech import AudioStore, SpeechError, SpeechService
 
@@ -79,10 +94,17 @@ async def lifespan(app: FastAPI):
     )
     app.state.db = Database(settings.database_url)
     await app.state.db.open()
+    app.state.extraction_task = None
+    if app.state.llm is not None:
+        app.state.extraction_task = asyncio.create_task(extraction_worker(app))
 
     try:
         yield
     finally:
+        if app.state.extraction_task is not None:
+            app.state.extraction_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await app.state.extraction_task
         if app.state.llm is not None:
             await app.state.llm.aclose()
         if app.state.vision is not None:
@@ -141,6 +163,8 @@ def create_app() -> FastAPI:
         sessions.router,
         tests.router,
         idle.router,
+        placement.router,
+        onboarding.router,
         reader.router,
         pdf.router,
         voice.router,

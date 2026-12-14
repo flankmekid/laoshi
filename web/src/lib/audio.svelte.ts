@@ -87,6 +87,10 @@ class AudioPlayer {
 		this.error = null;
 		this.loading = true;
 		const id = ++this.playId;
+		// A new clip replaces the one that is playing now.
+		this.audio?.pause();
+		this.playing = false;
+		this.currentUrl = null;
 		try {
 			const blob = await fetchAudioBlob(url);
 			const objectUrl = URL.createObjectURL(blob);
@@ -121,6 +125,7 @@ class AudioPlayer {
 
 	stop(): void {
 		this.playId += 1;
+		this.loading = false;
 		this.audio?.pause();
 		this.playing = false;
 		this.currentUrl = null;

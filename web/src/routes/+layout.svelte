@@ -12,11 +12,19 @@
 
 	let { children } = $props();
 
-	const hideTabsOn = ['/chat/session', '/study/test'];
+	const hideTabsOn = ['/chat/session', '/study/test', '/onboarding'];
 	let path = $derived(page.url.pathname);
 	let isLogin = $derived(path === '/login');
 	let showTabs = $derived(
 		Boolean(auth.session) && !isLogin && !hideTabsOn.some((prefix) => path.startsWith(prefix))
+	);
+	let onboardingRedirect = $derived(
+		Boolean(
+			auth.session &&
+				appState.me &&
+				!appState.me.settings.onboarding_completed &&
+				path !== '/onboarding'
+		)
 	);
 
 	onMount(() => {
@@ -34,6 +42,17 @@
 		if (!auth.session && path !== '/login') {
 			void goto('/login', { replaceState: true });
 		} else if (auth.session && path === '/login') {
+			void goto('/', { replaceState: true });
+		}
+	});
+
+	$effect(() => {
+		if (!auth.ready || !auth.session) return;
+		const me = appState.me;
+		if (!me) return;
+		if (!me.settings.onboarding_completed && path !== '/onboarding') {
+			void goto('/onboarding', { replaceState: true });
+		} else if (me.settings.onboarding_completed && path === '/onboarding') {
 			void goto('/', { replaceState: true });
 		}
 	});
@@ -72,6 +91,13 @@
 		<p class="boot-name">laoshi</p>
 		<div class="spinner" aria-hidden="true"></div>
 		<p class="boot-text">{auth.ready ? 'Taking you to sign in…' : 'Opening your study room…'}</p>
+	</div>
+{:else if onboardingRedirect}
+	<div class="boot">
+		<div class="boot-mark cjk-display" aria-hidden="true">老师</div>
+		<p class="boot-name">laoshi</p>
+		<div class="spinner" aria-hidden="true"></div>
+		<p class="boot-text">Setting up your study room…</p>
 	</div>
 {:else}
 	<div class="app-shell" class:tabs-visible={showTabs}>

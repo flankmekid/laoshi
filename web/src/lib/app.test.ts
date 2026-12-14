@@ -16,12 +16,17 @@ function me(known: number, learning: number): Me {
 		settings: {
 			new_words_per_day: 10,
 			known_stability_days: 21,
+			learning_steps: '1m 10m',
 			voice_enabled: false,
 			stt_provider: 'local',
 			tts_provider: 'local',
 			llm_model: null,
 			autoplay_word_on_reveal: true,
-			theme: 'system'
+			theme: 'system',
+			translations: 'auto',
+			onboarding_step: 'done',
+			onboarding_completed: true,
+			placement_band: 0
 		},
 		character: {
 			id: 'c1',
@@ -32,6 +37,7 @@ function me(known: number, learning: number): Me {
 			avatar_parts: {},
 			active: true
 		},
+		translation_mode: 'always',
 		estimate: {
 			level: 1,
 			label: 'HSK 1',

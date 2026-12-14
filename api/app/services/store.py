@@ -71,6 +71,19 @@ async def get_profile(conn: AsyncConnection, user_id: str) -> dict[str, Any]:
     return await row.fetchone() or {}
 
 
+async def update_profile_settings(
+    conn: AsyncConnection, user_id: str, updates: dict[str, Any]
+) -> dict[str, Any]:
+    profile = await get_profile(conn, user_id)
+    merged = {**settings_from_profile(profile), **updates}
+    validated = UserSettings(**merged).model_dump()
+    await conn.execute(
+        "update public.profiles set settings = %s::jsonb where user_id = %s",
+        (json.dumps(validated, ensure_ascii=False), user_id),
+    )
+    return validated
+
+
 async def get_active_character(
     conn: AsyncConnection, user_id: str, character_id: str | None = None
 ) -> dict[str, Any]:

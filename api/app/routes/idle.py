@@ -10,6 +10,7 @@ from app.services.idle import IdleError, serve_line
 from app.services.progress import compute_user_estimate
 from app.services.speech import audio_url_or_none
 from app.services.store import ensure_user, get_active_character, settings_from_profile
+from app.services.translations import resolve_translation_mode
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("laoshi.idle")
@@ -39,4 +40,10 @@ async def idle_next(
         else None
     )
     line["audio_url"] = audio_url
-    return {"line": line, "band_label": "7-9" if band == 7 else str(band)}
+    return {
+        "line": line,
+        "band_label": "7-9" if band == 7 else str(band),
+        "translation_mode": resolve_translation_mode(
+            settings.get("translations"), estimate.level
+        ),
+    }

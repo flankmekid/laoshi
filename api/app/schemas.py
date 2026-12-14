@@ -1,20 +1,43 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
-Expression = Literal[
-    "neutral", "happy", "thinking", "surprised", "proud", "gentle_disappointed"
+from app.services.srs import DEFAULT_LEARNING_STEPS, normalize_learning_steps
+
+_EXPRESSION_ALIASES = {
+    "gentle": "gentle_disappointed",
+    "disappointed": "gentle_disappointed",
+    "gentle_disappoint": "gentle_disappointed",
+    "gentle_disapointed": "gentle_disappointed",
+}
+
+
+def _normalize_expression(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    cleaned = value.strip().lower().replace(" ", "_").replace("-", "_")
+    cleaned = cleaned.strip(".,!?:;\"'")
+    return _EXPRESSION_ALIASES.get(cleaned, cleaned)
+
+
+Expression = Annotated[
+    Literal["neutral", "happy", "thinking", "surprised", "proud", "gentle_disappointed"],
+    BeforeValidator(_normalize_expression),
 ]
 MistakeCategory = Literal["tone", "measure_word", "word_order", "vocab", "grammar"]
 MemoryKind = Literal["fact", "preference", "mistake_pattern", "event"]
 SessionKind = Literal["review", "chat", "reader", "test"]
-AddedFrom = Literal["review", "chat", "reader", "pdf"]
+AddedFrom = Literal["review", "chat", "reader", "pdf", "placement"]
 CorrectionStrictness = Literal["inline", "summary"]
 ThemePreference = Literal["light", "dark", "system"]
+TranslationPreference = Literal["auto", "always", "tap", "off"]
+OnboardingStep = Literal[
+    "theme", "profile", "placement", "style", "laoshi", "goal", "finish", "done"
+]
 
 EXPRESSIONS: tuple[str, ...] = (
     "neutral", "happy", "thinking", "surprised", "proud", "gentle_disappointed"
@@ -44,12 +67,25 @@ class UserSettings(BaseModel):
 
     new_words_per_day: int = Field(default=10, ge=0, le=100)
     known_stability_days: int = Field(default=21, ge=1, le=3650)
+    learning_steps: str = DEFAULT_LEARNING_STEPS
     voice_enabled: bool = False
     stt_provider: str = "local"
     tts_provider: str = "local"
     llm_model: str | None = None
     autoplay_word_on_reveal: bool = True
     theme: ThemePreference = "system"
+    translations: TranslationPreference = "auto"
+    onboarding_step: OnboardingStep = "theme"
+    onboarding_completed: bool = False
+    placement_band: int = Field(default=0, ge=0, le=MAX_BAND)
+
+    @field_validator("learning_steps")
+    @classmethod
+    def valid_learning_steps(cls, value: str) -> str:
+        try:
+            return normalize_learning_steps(value)
+        except ValueError as e:
+            raise ValueError(str(e)) from e
 
 
 DEFAULT_SETTINGS = UserSettings().model_dump()
@@ -112,7 +148,12 @@ class DeckAddIn(BaseModel):
 class SessionIn(BaseModel):
     kind: Literal["review", "chat"]
     topic: str | None = Field(default=None, max_length=300)
+    category: str | None = Field(default=None, max_length=40)
     character_id: UUID | None = None
+
+
+class SessionPatch(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
 
 
 class ChatMessageIn(BaseModel):
@@ -133,13 +174,17 @@ class TestSubmitIn(BaseModel):
     answers: list[int | str | None]
 
 
+class PlacementAnswerIn(BaseModel):
+    answer: int = Field(ge=0, le=20)
+
+
 class ReaderIn(BaseModel):
     topic: str = Field(default="daily life", min_length=1, max_length=200)
     length: Literal["short", "medium"] = "short"
 
 
 class TtsIn(BaseModel):
-    text: str = Field(min_length=1, max_length=2000)
+    text: str = Field(min_length=1, max_length=4000)
     voice_id: str | None = None
     provider: str | None = None
 
@@ -156,8 +201,26 @@ class Correction(BaseModel):
 
 class ChatReply(BaseModel):
     reply: str = Field(min_length=1)
+    translation: str = ""
     expression: Expression = "neutral"
     corrections: list[Correction] = Field(default_factory=list)
+
+
+class ChatTitle(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+
+
+class ScenarioDraft(BaseModel):
+    setting: str = Field(min_length=1, max_length=180)
+    laoshi_role: str = Field(min_length=1, max_length=80)
+    user_role: str = Field(min_length=1, max_length=80)
+    goal: str = Field(min_length=1, max_length=240)
+    key_words: list[str] = Field(default_factory=list, max_length=10)
+    hsk_band: int = Field(default=1, ge=1, le=MAX_BAND)
+
+
+class ScenarioBatch(BaseModel):
+    scenarios: list[ScenarioDraft] = Field(min_length=1, max_length=12)
 
 
 class Reaction(BaseModel):
@@ -201,6 +264,7 @@ class SessionExtraction(BaseModel):
 
 class IdleLineOut(BaseModel):
     text: str = Field(min_length=1)
+    translation: str = ""
     expression: Expression = "neutral"
 
 

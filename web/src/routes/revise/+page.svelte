@@ -4,7 +4,7 @@
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import type { QueueItem } from '$lib/types';
-	import { bandName } from '$lib/format';
+	import { bandName, formatCountdown, formatInterval } from '$lib/format';
 	import Icon from '$lib/components/Icon.svelte';
 
 	interface QueueCounts {
@@ -19,6 +19,18 @@
 		due: QueueItem[];
 		new: QueueItem[];
 		counts: QueueCounts;
+		learning_later: LearningLater;
+		server_time: string;
+	}
+	interface LearningLater {
+		count: number;
+		next_due: string | null;
+		next_in_seconds: number | null;
+	}
+	interface AnswerResponse {
+		state: number;
+		due: string;
+		server_time?: string;
 	}
 
 	const ratings = [
@@ -39,16 +51,52 @@
 	let stats = $state({ again: 0, hard: 0, good: 0, easy: 0 });
 	let speaking = $state<string | null>(null);
 	let audioError = $state<string | null>(null);
+	let learningLater = $state<LearningLater>({
+		count: 0,
+		next_due: null,
+		next_in_seconds: null
+	});
+	let laterDeadline = $state<number | null>(null);
+	let gradedLaterCount = $state(0);
+	let clock = $state(Date.now());
 
 	let current = $derived(index < cards.length ? cards[index] : null);
 	let remaining = $derived(Math.max(0, cards.length - index));
 	let answeredTotal = $derived(stats.again + stats.hard + stats.good + stats.easy);
 	let autoplayWord = $derived(appState.me?.settings.autoplay_word_on_reveal !== false);
+	let laterCount = $derived(learningLater.count + gradedLaterCount);
+	let laterSeconds = $derived(
+		laterDeadline !== null && laterCount > 0
+			? Math.max(0, Math.ceil((laterDeadline - clock) / 1000))
+			: null
+	);
+	let ratingButtons = $derived(
+		ratings.map((rating) => ({
+			...rating,
+			interval: formatInterval(current?.intervals?.[String(rating.value)])
+		}))
+	);
 
 	function applyQueue(data: QueueResponse) {
 		cards = [...data.due, ...data.new];
 		index = 0;
 		counts = data.counts;
+		error = null;
+		learningLater = data.learning_later ?? {
+			count: 0,
+			next_due: null,
+			next_in_seconds: null
+		};
+		gradedLaterCount = 0;
+		const nextSeconds =
+			learningLater.next_in_seconds ??
+			(learningLater.next_due
+				? (Date.parse(learningLater.next_due) - Date.now()) / 1000
+				: null);
+		laterDeadline =
+			learningLater.count > 0 && nextSeconds !== null && Number.isFinite(nextSeconds)
+				? Date.now() + Math.max(0, nextSeconds) * 1000
+				: null;
 		revealed = false;
 		shownAt = Date.now();
 		if (cards.length) {
@@ -89,11 +137,20 @@
 		answering = true;
 		error = null;
 		try {
-			await postJson('/api/review/answer', {
+			const saved = await postJson<AnswerResponse>('/api/review/answer', {
 				user_word_id: card.user_word_id,
 				rating,
 				duration_ms: Math.min(3_600_000, Date.now() - shownAt)
 			});
+			// The card was just graded into a short learning step still ahead.
+			// Count it with the server's due-later cards until the queue reloads.
+			if (saved.state === 1 || saved.state === 3) {
+				const due = Date.parse(saved.due);
+				const at = saved.server_time ? Date.parse(saved.server_time) : Date.now();
+				if (Number.isFinite(due) && due > at) {
+					gradedLaterCount += 1;
+				}
+			}
 			const label = ratings.find((item) => item.value === rating)?.stat;
 			if (label) stats[label] += 1;
 			index += 1;
@@ -151,7 +208,20 @@
 	onMount(() => {
 		void loadInitial();
 		window.addEventListener('keydown', onKeydown);
+		const ticker = window.setInterval(() => {
+			clock = Date.now();
+			if (
+				phase === 'done' &&
+				laterDeadline !== null &&
+				Date.now() >= laterDeadline &&
+				laterCount > 0
+			) {
+				laterDeadline = null;
+				void loadInitial();
+			}
+		}, 1000);
 		return () => {
+			window.clearInterval(ticker);
 			window.removeEventListener('keydown', onKeydown);
 			audioPlayer.stop();
 		};
@@ -172,10 +242,15 @@
 				grades.
 			</p>
 		</div>
-		{#if counts && phase !== 'done'}
+		{#if counts}
 			<div class="counts" aria-label="Queue counts">
 				<span class="count"><strong>{remaining}</strong> in queue</span>
 				<span class="count"><strong>{counts.remaining_new}</strong> new left today</span>
+				{#if laterCount > 0}
+					<span class="count count-later" title="Learning cards coming back later">
+						<strong>{laterCount}</strong> due later
+					</span>
+				{/if}
 			</div>
 		{/if}
 	</header>
@@ -199,16 +274,25 @@
 	{:else if phase === 'done'}
 		<section class="empty-state done">
 			<span class="done-mark" aria-hidden="true">✓</span>
-			<strong>{answeredTotal > 0 ? 'All caught up for now.' : 'Nothing is due right now.'}</strong>
-			<p>
-				{#if answeredTotal > 0}
-					You answered {answeredTotal} card{answeredTotal === 1 ? '' : 's'} in this sitting. The
-					next reviews will appear when their intervals end.
-				{:else}
+			<strong>{answeredTotal > 0 || laterCount > 0 ? 'All caught up.' : 'Nothing is due right now.'}</strong>
+			{#if laterCount > 0}
+				<p class="later-note">
+					{laterCount}
+					{laterCount === 1 ? 'card comes' : 'cards come'} back in
+					<span class="countdown">{formatCountdown(laterSeconds ?? 0)}</span>.
+				</p>
+			{/if}
+			{#if answeredTotal > 0}
+				<p>
+					You answered {answeredTotal} card{answeredTotal === 1 ? '' : 's'} in this sitting.
+					{#if laterCount === 0}The next reviews will appear when their intervals end.{/if}
+				</p>
+			{:else if laterCount === 0}
+				<p>
 					Your next reviews will appear here at their due times. You can browse words or start a
 					chat in the meantime.
-				{/if}
-			</p>
+				</p>
+			{/if}
 			{#if answeredTotal > 0}
 				<div class="stats" aria-label="Session summary">
 					<span><strong>{stats.again}</strong> Again</span>
@@ -299,14 +383,16 @@
 					</button>
 				{:else}
 					<div class="ratings">
-						{#each ratings as rating (rating.value)}
+						{#each ratingButtons as rating (rating.value)}
 							<button
 								class="rating {rating.cls}"
 								type="button"
 								onclick={() => rate(rating.value)}
 								disabled={answering}
 							>
-								<span class="rating-label">{rating.label}</span>
+								<span class="rating-label">
+									{rating.label}{rating.interval ? ` · ${rating.interval}` : ''}
+								</span>
 								<small>{rating.hint}</small>
 								<kbd>{rating.key}</kbd>
 							</button>
@@ -350,6 +436,15 @@
 		font-size: 1.05rem;
 		color: var(--ink);
 		font-variant-numeric: tabular-nums;
+	}
+
+	.count-later {
+		border-color: var(--cinnabar);
+		color: var(--cinnabar-deep);
+	}
+
+	.count-later strong {
+		color: var(--cinnabar-deep);
 	}
 
 	.review-card {
@@ -602,6 +697,16 @@
 		color: var(--white);
 		font-size: 1.7rem;
 		font-weight: 700;
+	}
+
+	.later-note {
+		color: var(--ink-soft);
+	}
+
+	.countdown {
+		font-weight: 700;
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
 	}
 
 	.stats {

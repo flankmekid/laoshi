@@ -62,13 +62,17 @@ All tables have `user_id uuid references auth.users` and an RLS policy `user_id 
 - `words`: hanzi, traditional, pinyin (tone numbers and tone marks), meanings (JSON), hsk_band, frequency_rank, source.
 - `user_words`: word_id, FSRS state (state, stability, difficulty, due, last_review, reps, lapses), known (generated: see section 5.2), added_from (review, chat, reader, pdf).
 - `review_logs`: user_word_id, rating, review time, elapsed days, scheduled days, duration_ms.
-- `sessions`: kind (review, chat, reader, test), topic, start, end, summary.
+- `sessions`: kind (review, chat, reader, test), topic, title, start, end, summary,
+  last_extracted_message_id.
 - `messages`: session_id, role, text, tokens (JSON: segmented words with word_id), audio_url, created.
 - `memories`: kind (fact, preference, mistake_pattern, event), content, importance (1 to 5), embedding (vector), last_used.
 - `mistakes`: category (tone, measure_word, word_order, vocab, grammar), example, correction, count, last_seen.
 - `tests`: hsk_band, kind, created.
 - `test_results`: test_id, score, item results (JSON).
 - `idle_lines`: hsk_band, character_id, text, tokens JSON, created, used_count.
+- `placement_tests`: user_id, adaptive state JSON, current item, result band, created, updated.
+- `chat_scenarios`: category, setting, laoshi_role, user_role, goal, key_words, hsk_band,
+  source, optional user_id (seed rows are shared).
 
 ## 5. Core systems
 
@@ -156,6 +160,84 @@ A band test has 20 items. The pass mark is 80%.
 3. The home screen shows a random line from the pool every 20 to 40 seconds, and on app open.
 4. Run the code-switching validator on idle lines too.
 
+### 5.9 Translation display
+
+1. Every laoshi chat reply and idle line carries a full English `translation` from the same LLM
+   call that produced the Chinese text. Never make a second call for translation.
+2. The Translations setting is Auto / Always / Tap to reveal / Off (default Auto).
+3. Auto shows the translation up to HSK 2, uses tap-to-reveal at HSK 3 and 4, and turns
+   translations off from HSK 5. Use the level estimate from section 5.6.
+4. Corrections keep their own English notes.
+5. Show the translation below the Chinese, in smaller gray text.
+
+### 5.10 Correction accuracy
+
+1. Correct only clear errors: wrong word, wrong word order, wrong measure word, or missing
+   required particle.
+2. A grammatical sentence is not corrected, even when another version is slightly more natural.
+   The more natural version may be mentioned in the reply as a tip, not as a correction.
+3. Never quote the user with words the user did not write. If an exact quote cannot be given,
+   leave the quote empty.
+
+### 5.11 Onboarding and placement
+
+1. Onboarding runs once, on the first sign-in. "Run setup again" in Customize restarts it.
+2. Steps: theme (live preview), profile (name and preset icon), placement, teaching style,
+   laoshi setup, daily goal, finish. Every step except placement has a Skip button.
+3. Save after each step; a closed tab resumes at the saved step.
+4. Placement starts at HSK 1 and generates meaning and reading items from the database, plus
+   listening items when TTS works (section 5.7). Three correct in a row moves up one band; two
+   wrong in a band stops. At most 25 items. The result is the highest band passed. A total
+   beginner may skip the test and start at HSK 1.
+5. Add every word of each passed band to the deck as seen, with a 7-day first stability. FSRS
+   corrects the interval if the user forgets a word. New words start at the first band not
+   passed. Never overwrite the FSRS state of a word that has a review log.
+6. Teaching style asks four short preference questions and maps the answers to a personality
+   preset, correction mode, and switch speed. Show the result and let the user change it.
+7. The finish screen greets the user by name, in the chosen style, at the placement level.
+
+### 5.12 Persistent chats
+
+1. Leaving the chat screen, switching tabs, or closing the app never ends a chat.
+2. The End button asks for confirmation and saves the lesson. Ended chats stay readable,
+   show an "Ended" label, and can be reopened with Continue.
+3. The chat entry screen lists chat history under the two cards: title, topic, last message
+   preview, date, newest first. Chats can be renamed, deleted with confirmation, and opened
+   at the bottom with full history.
+4. Generate a short English title (max 5 words) after the third message.
+5. Reopening sends only the last 10 messages plus retrieved memories, never the full history.
+
+### 5.13 Incremental memory extraction
+
+1. Extract memories when the user ends a chat, or from a background job after 30 minutes with
+   no new message.
+2. Store `sessions.last_extracted_message_id`. Each run processes only messages after it, so
+   a reopened chat never produces duplicate memories.
+
+### 5.14 Scenario roleplay
+
+1. Each topic category has at least 8 scenarios stored in `chat_scenarios`. A scenario has a
+   setting, laoshi role, user role, goal, key words, and HSK band.
+2. Generate extra scenarios with one batch LLM call per category when the eligible pool is
+   low; filter generated scenarios to the user's level.
+3. Pick a scenario not used in the last 5 chats of that category, matching the user's level,
+   preferring scenarios whose key words are due or new today.
+4. Laoshi opens in role, sets the scene in one or two easy sentences, and starts the roleplay.
+   Laoshi may step out with "quick tip:" and step back in.
+5. Show the scenario in a small chat banner with a "New scenario" button. Custom topics build
+   a scenario from the user's text with the same structure.
+
+### 5.15 Read-aloud
+
+1. Every laoshi chat message has a speaker button that reads the main reply only, not the
+   translation or corrections.
+2. A second tap stops playback; starting another message stops the current one. Loading and
+   failure states stay on the button and never block the chat.
+3. It works even when the voice chat setting is off; that setting only controls autoplay and
+   push-to-talk.
+4. Audio is cached by text hash plus voice id. Mixed English/Chinese text is split by
+   language, synthesized, and joined in order when needed.
+
 ## 6. UI
 
 ### 6.1 Home screen
@@ -181,9 +263,11 @@ The chat entry screen shows two choices:
 ### 6.4 Chat with laoshi
 
 1. The user picks a topic: daily vocabulary, technology, food, travel, school, or a custom topic.
-2. The character leads the conversation and keeps it on study goals.
+2. A scenario banner shows the roleplay setting; the player can request a new scenario.
 3. The correction strictness setting controls corrections: inline after each message, or a summary at the end.
-4. The end screen shows new words seen, mistakes, and an "add all to deck" button.
+4. Chats stay open until the user ends them; ended chats show their transcript, an "Ended"
+   label, a Continue button, and a "What you learned" summary.
+5. Chat history appears on the chat entry screen with rename and delete controls.
 
 ### 6.5 Revise and Study tabs
 
@@ -193,7 +277,9 @@ The chat entry screen shows two choices:
 ### 6.6 Customize/Settings
 
 - Character: name, personality (presets plus free text), teaching style sliders, voice picker, avatar parts.
-- App: new words per day, known threshold, voice on or off, STT and TTS provider.
+- App: new words per day, known threshold, voice on or off, STT and TTS provider, translations,
+  learning steps.
+- Setup: "Run setup again" restarts onboarding.
 
 ## 7. Avatar rig
 

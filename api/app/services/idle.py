@@ -80,6 +80,7 @@ async def _generate(
             valid.append(
                 {
                     "text": line.text.strip(),
+                    "translation": line.translation.strip(),
                     "expression": line.expression,
                     "tokens": tokens,
                 }
@@ -102,13 +103,14 @@ async def _insert_lines(
         for line in lines:
             await conn.execute(
                 "insert into public.idle_lines "
-                "(user_id, hsk_band, character_id, text, tokens, expression) "
-                "values (%s, %s, %s, %s, %s::jsonb, %s)",
+                "(user_id, hsk_band, character_id, text, translation, tokens, expression) "
+                "values (%s, %s, %s, %s, %s, %s::jsonb, %s)",
                 (
                     user_id,
                     band,
                     character_id,
                     line["text"],
+                    line["translation"],
                     _json(line["tokens"]),
                     line["expression"],
                 ),
@@ -164,15 +166,16 @@ async def ensure_pool(
         )
         for line in lines:
             await conn.execute(
-                "insert into public.idle_lines "
-                "(user_id, hsk_band, character_id, text, tokens, expression) "
-                "values (%s, %s, %s, %s, %s::jsonb, %s)",
-                (
-                    user_id,
-                    band,
-                    str(character["id"]),
-                    line["text"],
-                    _json(line["tokens"]),
+                    "insert into public.idle_lines "
+                    "(user_id, hsk_band, character_id, text, translation, tokens, expression) "
+                    "values (%s, %s, %s, %s, %s, %s::jsonb, %s)",
+                    (
+                        user_id,
+                        band,
+                        str(character["id"]),
+                        line["text"],
+                        line["translation"],
+                        _json(line["tokens"]),
                     line["expression"],
                 ),
             )
@@ -188,7 +191,7 @@ async def serve_line(
 ) -> dict[str, Any]:
     await ensure_pool(request, conn, user_id, band, character, settings)
     cur = await conn.execute(
-        "select id, text, tokens, expression, used_count from public.idle_lines "
+        "select id, text, translation, tokens, expression, used_count from public.idle_lines "
         "where user_id = %s and hsk_band = %s and character_id = %s "
         "order by used_count asc, random() limit 1",
         (user_id, band, str(character["id"])),
@@ -204,6 +207,7 @@ async def serve_line(
     return {
         "id": row["id"],
         "text": row["text"],
+        "translation": row.get("translation") or "",
         "tokens": row["tokens"] or [],
         "expression": row["expression"],
         "band": band,

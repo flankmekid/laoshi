@@ -14,6 +14,7 @@ from app.services.store import (
     get_profile,
     settings_from_profile,
 )
+from app.services.translations import resolve_translation_mode
 
 router = APIRouter(prefix="/api")
 
@@ -35,11 +36,15 @@ async def me(
     profile = await ensure_user(conn, user.id, user.email)
     character = await get_active_character(conn, user.id)
     estimate = await compute_user_estimate(conn, user.id)
+    settings = settings_from_profile(profile)
     return {
         "user": user_payload(user, profile),
-        "settings": settings_from_profile(profile),
+        "settings": settings,
         "character": character_out(character),
         "estimate": estimate_payload(estimate),
+        "translation_mode": resolve_translation_mode(
+            settings.get("translations"), estimate.level
+        ),
     }
 
 

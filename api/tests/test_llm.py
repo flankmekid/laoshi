@@ -17,6 +17,13 @@ def test_parse_json_object_rejects_non_object():
         parse_json_object("[1, 2, 3]")
 
 
+def test_expression_aliases_are_normalized():
+    from app.schemas import ChatReply
+
+    assert ChatReply(reply="你好", expression="gentle").expression == "gentle_disappointed"
+    assert ChatReply(reply="你好", expression="Happy.").expression == "happy"
+
+
 def make_client(handler):
     return LLMClient(
         base_url="https://api.example.test",

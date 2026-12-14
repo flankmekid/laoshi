@@ -2,7 +2,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from fsrs import State
+from pydantic import ValidationError
 
+from app.schemas import UserSettings
 from app.services import srs
 
 NOW = datetime(2026, 12, 14, 10, 0, tzinfo=timezone.utc)
@@ -83,3 +85,41 @@ def test_elapsed_days_uses_last_review():
 def test_invalid_rating_is_rejected():
     with pytest.raises(ValueError):
         srs.apply_review(new_row(), 5, NOW)
+
+
+def test_preview_intervals_are_computed_by_the_scheduler():
+    preview = srs.preview_intervals(new_row(), NOW)
+    assert preview["1"] == 60
+    assert preview["3"] == 600
+    assert preview["1"] < preview["2"] < preview["3"] < preview["4"]
+    for rating in (1, 2, 3, 4):
+        actual = srs.apply_review(new_row(), rating, NOW)
+        assert (actual.due - NOW).total_seconds() == preview[str(rating)]
+
+
+def test_custom_learning_steps_change_preview_and_saved_due():
+    settings = {"learning_steps": "2m 20m"}
+    preview = srs.preview_intervals(new_row(), NOW, settings)
+    assert preview["1"] == 120
+    assert preview["2"] == 660  # midpoint between the two steps
+    assert preview["3"] == 1200
+
+    again = srs.apply_review(new_row(), 1, NOW, settings=settings)
+    good = srs.apply_review(new_row(), 3, NOW, settings=settings)
+    assert again.due - NOW == timedelta(minutes=2)
+    assert good.due - NOW == timedelta(minutes=20)
+
+
+def test_empty_learning_steps_graduates_a_new_card_immediately():
+    out = srs.apply_review(new_row(), 3, NOW, settings={"learning_steps": ""})
+    assert out.state == State.Review
+    assert out.due > NOW
+
+
+def test_learning_steps_are_validated_and_normalized():
+    assert UserSettings(learning_steps="1m, 10m").learning_steps == "1m 10m"
+    assert UserSettings(learning_steps="90s").learning_steps == "90s"
+    with pytest.raises(ValidationError):
+        UserSettings(learning_steps="10x")
+    with pytest.raises(ValidationError):
+        UserSettings(learning_steps="0m")

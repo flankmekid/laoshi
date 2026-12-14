@@ -6,18 +6,23 @@
 	import type { SessionInfo } from '$lib/types';
 
 	const topics = [
-		{ name: 'Daily vocabulary', hanzi: '日常', hint: 'The words you meet most days' },
-		{ name: 'Technology', hanzi: '科技', hint: 'Phones, apps and computers' },
-		{ name: 'Food', hanzi: '食物', hint: 'Meals, tastes and ordering' },
-		{ name: 'Travel', hanzi: '旅行', hint: 'Stations, hotels and directions' },
-		{ name: 'School', hanzi: '学校', hint: 'Classes, teachers and study' }
+		{
+			name: 'Daily vocabulary',
+			category: 'daily',
+			hanzi: '日常',
+			hint: 'The words you meet most days'
+		},
+		{ name: 'Technology', category: 'technology', hanzi: '科技', hint: 'Phones, apps and computers' },
+		{ name: 'Food', category: 'food', hanzi: '食物', hint: 'Meals, tastes and ordering' },
+		{ name: 'Travel', category: 'travel', hanzi: '旅行', hint: 'Stations, hotels and directions' },
+		{ name: 'School', category: 'school', hanzi: '学校', hint: 'Classes, teachers and study' }
 	];
 
 	let custom = $state('');
 	let busy = $state<string | null>(null);
 	let error = $state<string | null>(null);
 
-	async function start(topic: string) {
+	async function start(topic: string, category: string) {
 		const chosen = topic.trim();
 		if (!chosen || busy) return;
 		busy = chosen;
@@ -25,7 +30,8 @@
 		try {
 			const response = await postJson<{ session: SessionInfo }>('/api/sessions', {
 				kind: 'chat',
-				topic: chosen
+				topic: chosen,
+				category
 			});
 			await goto(`/chat/session/${response.session.id}`);
 		} catch (cause) {
@@ -63,7 +69,7 @@
 			<button
 				type="button"
 				class="topic"
-				onclick={() => start(topic.name)}
+				onclick={() => start(topic.name, topic.category)}
 				disabled={busy !== null}
 			>
 				<span class="topic-hanzi cjk-display" aria-hidden="true">{topic.hanzi}</span>
@@ -85,7 +91,7 @@
 		class="custom-topic"
 		onsubmit={(event) => {
 			event.preventDefault();
-			start(custom);
+			start(custom, 'custom');
 		}}
 	>
 		<label for="custom-topic" class="label">Or give {name} your own topic</label>

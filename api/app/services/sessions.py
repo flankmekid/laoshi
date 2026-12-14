@@ -6,7 +6,9 @@ from typing import Any
 
 from psycopg import AsyncConnection
 
-_SESSION_COLUMNS = "id, kind, topic, started_at, ended_at, summary, meta"
+_SESSION_COLUMNS = (
+    "id, kind, topic, title, started_at, ended_at, summary, meta, last_extracted_message_id"
+)
 
 
 async def get_session(
@@ -47,19 +49,22 @@ async def insert_message(
     *,
     tokens: list[dict] | None = None,
     audio_url: str | None = None,
+    translation: str | None = None,
     expression: str | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     cur = await conn.execute(
         "insert into public.messages "
-        "(user_id, session_id, role, text, tokens, audio_url, expression, extra) "
-        "values (%s, %s, %s, %s, %s::jsonb, %s, %s, %s::jsonb) "
-        "returning id, role, text, tokens, audio_url, expression, extra, created_at, session_id",
+        "(user_id, session_id, role, text, translation, tokens, audio_url, expression, extra) "
+        "values (%s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s::jsonb) "
+        "returning id, role, text, translation, tokens, audio_url, expression, extra, "
+        "created_at, session_id",
         (
             user_id,
             session_id,
             role,
             text,
+            translation,
             _json(tokens or []),
             audio_url,
             expression,
@@ -81,6 +86,14 @@ async def history_for_prompt(
         (session_id, limit),
     )
     return [{"role": row["role"], "content": row["text"]} for row in await cur.fetchall()]
+
+
+async def message_count(conn: AsyncConnection, session_id: str) -> int:
+    cur = await conn.execute(
+        "select count(*) as n from public.messages where session_id = %s",
+        (session_id,),
+    )
+    return int((await cur.fetchone())["n"])
 
 
 async def transcript(
@@ -117,6 +130,7 @@ def message_public(row: dict[str, Any]) -> dict[str, Any]:
         "session_id": str(row.get("session_id")) if row.get("session_id") else None,
         "role": row["role"],
         "text": row["text"],
+        "translation": row.get("translation"),
         "tokens": row.get("tokens") or [],
         "audio_url": row.get("audio_url"),
         "expression": row.get("expression"),
