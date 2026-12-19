@@ -173,8 +173,11 @@ Q3 (which voice to keep) is still yours to decide after listening.
 
 ## 8. Operations
 
-- **Update**: `git pull && docker compose up -d --build`. New SQL migrations run before uvicorn
-  starts; seed is skipped when words already exist.
+- **Update from GitHub Actions** on an existing, seeded database: see [GHCR deployment](docs/ghcr.md).
+  Apply pending migrations manually before running `bash scripts/deploy-ghcr.sh`.
+- **Local build alternative**: `git pull --ff-only && docker compose up -d --build`. The API
+  image runs its migration and seed commands before uvicorn, even with AUTO_MIGRATE=false.
+  Avoid switching between these methods without checking the migration ledger.
 - **Backups**: Supabase holds all learning data. Use Supabase backups/PITR. The Docker volumes
   hold model downloads and cached audio only; they can be recreated. The `laoshi-api-var` volume
   also holds cached TTS audio, not user data.

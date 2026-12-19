@@ -1,0 +1,20 @@
+# Overlay for an existing, migrated database. Keep the project, ports, health
+# checks, env and volumes from docker-compose.yml. Never build on this path.
+services:
+  api:
+    build: !reset null
+    image: &api ghcr.io/flankmekid/laoshi-api:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}
+    # Bypass the image's unconditional migration + dictionary seeding commands.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+  prewarm:
+    build: !reset null
+    image: *api
+  web:
+    build: !reset null
+    image: ghcr.io/flankmekid/laoshi-web:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}
+  stt:
+    build: !reset null
+    image: ghcr.io/flankmekid/laoshi-stt:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}
+  tts:
+    build: !reset null
+    image: ghcr.io/flankmekid/laoshi-tts:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}
