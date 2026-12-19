@@ -15,7 +15,7 @@ jieba.setLogLevel(logging.WARNING)
 
 CJK = "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff"
 _CJK_RUN = re.compile(f"[{CJK}]+")
-_CJK_CHAR = re.compile(f"[{CJK}]")
+CJK_CHAR = re.compile(f"[{CJK}]")
 _NON_CJK = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)?|\d+(?:[.,]\d+)*|\s+|[^A-Za-z\d\s]+")
 _LATIN_WORD = re.compile(r"[A-Za-z]+(?:['’][A-Za-z]+)?")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
@@ -121,10 +121,35 @@ def candidate_words(text: str) -> list[str]:
     seen: set[str] = set()
     for match in _CJK_RUN.finditer(text):
         for piece in jieba.lcut(match.group(0)):
-            if piece and _CJK_CHAR.search(piece) and piece not in seen:
+            if piece and CJK_CHAR.search(piece) and piece not in seen:
                 seen.add(piece)
                 found.append(piece)
     return found
+
+
+def parts_of(piece: str) -> list[str]:
+    """Every shorter word that `piece` could be made of."""
+    size = len(piece)
+    return [
+        piece[start:end]
+        for start in range(size)
+        for end in range(start + 1, size + 1)
+        if end - start < size
+    ]
+
+
+def compose_traditional(piece: str, lookup: Lookup) -> str:
+    """Traditional form of a compound that has no dictionary entry, from its longest parts."""
+    out = ""
+    start = 0
+    while start < len(piece):
+        for end in range(len(piece), start, -1):
+            entry = lookup(piece[start:end])
+            if entry or end == start + 1:
+                out += (entry or {}).get("traditional") or piece[start:end]
+                start = end
+                break
+    return out
 
 
 def segment_text(
@@ -139,8 +164,8 @@ def segment_text(
     tokens: list[dict[str, Any]] = []
     pos = 0
 
-    def add_zh(piece: str) -> None:
-        if not _CJK_CHAR.search(piece):
+    def add_zh(piece: str, reading: str) -> None:
+        if not CJK_CHAR.search(piece):
             tokens.append(_plain(piece, "punct", "punct"))
             return
         entry = lookup(piece) or {}
@@ -153,7 +178,12 @@ def segment_text(
                 "lang": "zh",
                 "kind": "word",
                 "word_id": word_id,
-                "pinyin": entry.get("pinyin") or pinyin_for(piece),
+                # A lone character such as 还 or 长 is read by its sentence, not by
+                # whichever dictionary entry comes first.
+                "pinyin": reading
+                if len(piece) == 1
+                else entry.get("pinyin") or reading,
+                "traditional": entry.get("traditional") or compose_traditional(piece, lookup),
                 "meanings": list(entry.get("meanings") or []),
                 "hsk_band": entry.get("hsk_band"),
                 "known": known,
@@ -165,9 +195,11 @@ def segment_text(
     for match in _CJK_RUN.finditer(text):
         if match.start() > pos:
             tokens.extend(_latin_tokens(text[pos : match.start()]))
+        readings = lazy_pinyin(match.group(0), style=Style.TONE, errors=list)
+        start = 0
         for piece in jieba.lcut(match.group(0)):
-            if piece:
-                add_zh(piece)
+            add_zh(piece, " ".join(readings[start : start + len(piece)]))
+            start += len(piece)
         pos = match.end()
     if pos < len(text):
         tokens.extend(_latin_tokens(text[pos:]))

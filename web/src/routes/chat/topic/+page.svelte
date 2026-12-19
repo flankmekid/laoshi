@@ -28,14 +28,13 @@
 		busy = chosen;
 		error = null;
 		try {
-			const response = await postJson<{ session: SessionInfo }>('/api/sessions', {
-				kind: 'chat',
+			const response = await postJson<{ session: SessionInfo }>('/api/chats/roleplay', {
 				topic: chosen,
 				category
 			});
 			await goto(`/chat/session/${response.session.id}`);
 		} catch (cause) {
-			error = cause instanceof ApiError ? cause.message : 'Could not start that conversation.';
+			error = cause instanceof ApiError ? cause.message : 'The scene could not start.';
 			busy = null;
 		}
 	}
@@ -44,18 +43,16 @@
 </script>
 
 <svelte:head>
-	<title>Pick a topic · laoshi</title>
+	<title>Play a scene · laoshi</title>
 </svelte:head>
 
 <main class="page">
 	<a class="back-link" href="/chat"><Icon name="arrow-left" size={18} /> Chat</a>
 	<div class="page-head">
 		<div>
-			<p class="page-kicker">Chat with {name}</p>
-			<h1 class="page-title">Choose the ground we stand on.</h1>
+			<h1 class="page-title">Play a scene</h1>
 			<p class="page-sub">
-				{name} will open the conversation, keep it on useful words, and correct you depending on
-				your teaching style.
+				Pick a situation. {name} takes one part, you take the other, and {name} speaks first.
 			</p>
 		</div>
 	</div>
@@ -94,12 +91,12 @@
 			start(custom, 'custom');
 		}}
 	>
-		<label for="custom-topic" class="label">Or give {name} your own topic</label>
+		<label for="custom-topic" class="label">Or describe your own scene</label>
 		<div class="custom-row">
 			<input
 				id="custom-topic"
 				class="input"
-				placeholder="My weekend, buying tea, job interviews…"
+				placeholder="Returning a jacket that is too small"
 				bind:value={custom}
 				maxlength="120"
 				disabled={busy !== null}

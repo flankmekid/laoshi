@@ -6,11 +6,16 @@ import json
 import logging
 import re
 import time
+from collections.abc import AsyncIterator
+from decimal import Decimal
 from typing import Any, TypeVar
 
 import httpx
 from pydantic import BaseModel, ValidationError
 from pydantic import BaseModel as _BaseModel
+
+from app.services.usage import Meter, Reservation, actual_cost, worst_case
+from app.timeutil import utcnow
 
 log = logging.getLogger("laoshi.llm")
 
@@ -59,8 +64,10 @@ class LLMClient:
         extra_body: dict[str, Any] | None = None,
         timeout: float = 90.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        meter: Meter | None = None,
     ) -> None:
         self.name = name
+        self.meter = meter
         self.default_model = default_model
         self._extra = extra_body or {}
         self._client = httpx.AsyncClient(
@@ -73,6 +80,47 @@ class LLMClient:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    def _body(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str | None,
+        temperature: float,
+        max_tokens: int,
+        stream: bool,
+    ) -> dict[str, Any]:
+        return {
+            "model": model or self.default_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "stream": stream,
+            **self._extra,
+        }
+
+    async def _reserve(self, body: dict[str, Any]) -> Reservation | None:
+        if self.meter is None:
+            return None
+        amount = worst_case(
+            self.meter.price(body["model"]), body["messages"], body["max_tokens"]
+        )
+        return await self.meter.reserve(provider=self.name, model=body["model"], amount=amount)
+
+    async def _settle(
+        self, reservation: Reservation | None, model: str, usage: dict[str, Any] | None
+    ) -> None:
+        """Settle real usage. Without a usage report the worst case stands."""
+        if reservation is None or self.meter is None:
+            return
+        actual = (
+            actual_cost(self.meter.price(model), usage, utcnow()) if usage else reservation.amount
+        )
+        await self.meter.settle(reservation, actual, usage or {"usage": "unknown"})
+
+    async def _refund(self, reservation: Reservation | None, reason: str) -> None:
+        if reservation is not None and self.meter is not None:
+            await self.meter.settle(reservation, Decimal(0), {"rejected": reason})
+
     async def chat(
         self,
         messages: list[dict[str, Any]],
@@ -82,21 +130,14 @@ class LLMClient:
         max_tokens: int = 700,
         json_mode: bool = True,
     ) -> str:
-        body: dict[str, Any] = {
-            "model": model or self.default_model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-            "stream": False,
-            **self._extra,
-        }
+        body = self._body(
+            messages, model=model, temperature=temperature, max_tokens=max_tokens, stream=False
+        )
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        reservation = await self._reserve(body)
         started = time.perf_counter()
-        try:
-            response = await self._client.post("/chat/completions", json=body)
-        except httpx.HTTPError as e:
-            raise LLMError(f"{self.name}: request failed ({type(e).__name__})") from e
+        response = await self._post(body, reservation)
         if (
             response.status_code == 400
             and json_mode
@@ -104,19 +145,18 @@ class LLMClient:
         ):
             # Some OpenAI-compatible vision endpoints reject response_format.
             body.pop("response_format", None)
-            try:
-                response = await self._client.post("/chat/completions", json=body)
-            except httpx.HTTPError as e:
-                raise LLMError(f"{self.name}: request failed ({type(e).__name__})") from e
+            response = await self._post(body, reservation)
         if response.status_code >= 400:
-            detail = response.text[:300]
-            raise LLMError(f"{self.name}: HTTP {response.status_code}: {detail}")
+            await self._refund(reservation, f"HTTP {response.status_code}")
+            raise LLMError(f"{self.name}: HTTP {response.status_code}: {response.text[:300]}")
         try:
             data = response.json()
             text = data["choices"][0]["message"].get("content") or ""
         except (ValueError, KeyError, IndexError, TypeError) as e:
+            await self._settle(reservation, body["model"], None)
             raise LLMError(f"{self.name}: unexpected response shape") from e
         usage = data.get("usage") or {}
+        await self._settle(reservation, body["model"], usage)
         log.info(
             "llm %s model=%s in=%s out=%s %.0fms",
             self.name,
@@ -126,6 +166,60 @@ class LLMClient:
             (time.perf_counter() - started) * 1000,
         )
         return text
+
+    async def _post(
+        self, body: dict[str, Any], reservation: Reservation | None
+    ) -> httpx.Response:
+        try:
+            return await self._client.post("/chat/completions", json=body)
+        except httpx.HTTPError as e:
+            await self._settle(reservation, body["model"], None)
+            raise LLMError(f"{self.name}: request failed ({type(e).__name__})") from e
+
+    async def stream(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str | None = None,
+        temperature: float = 0.7,
+        max_tokens: int = 900,
+    ) -> AsyncIterator[str]:
+        """Yield text deltas. The reservation settles even when the caller stops early."""
+        body = self._body(
+            messages, model=model, temperature=temperature, max_tokens=max_tokens, stream=True
+        )
+        body["stream_options"] = {"include_usage": True}
+        reservation = await self._reserve(body)
+        usage: dict[str, Any] | None = None
+        rejected = False
+        try:
+            async with self._client.stream("POST", "/chat/completions", json=body) as response:
+                if response.status_code >= 400:
+                    rejected = True
+                    detail = (await response.aread()).decode("utf-8", "replace")[:300]
+                    raise LLMError(f"{self.name}: HTTP {response.status_code}: {detail}")
+                async for line in response.aiter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    payload = line[5:].strip()
+                    if payload == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(payload)
+                    except json.JSONDecodeError as e:
+                        raise LLMError(f"{self.name}: broken stream") from e
+                    usage = chunk.get("usage") or usage
+                    for choice in chunk.get("choices") or []:
+                        delta = (choice.get("delta") or {}).get("content")
+                        if delta:
+                            yield delta
+        except httpx.HTTPError as e:
+            raise LLMError(f"{self.name}: stream failed ({type(e).__name__})") from e
+        finally:
+            if rejected:
+                await self._refund(reservation, "HTTP error")
+            else:
+                await self._settle(reservation, body["model"], usage)
 
     async def complete_json(
         self,

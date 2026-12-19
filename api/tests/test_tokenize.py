@@ -1,5 +1,6 @@
 from app.services.tokenize import (
     candidate_words,
+    compose_traditional,
     numbered_to_marked,
     pinyin_for,
     plain_pinyin,
@@ -62,3 +63,9 @@ def test_pinyin_helpers():
     assert numbered_to_marked("lv4") == "lǜ"
     assert numbered_to_marked("ma5") == "ma"
     assert numbered_to_marked("xi1 an1") == "xī ān"
+
+
+def test_compounds_without_an_entry_get_a_traditional_form_from_their_parts():
+    words = {"慢慢": {"id": 1, "traditional": None}, "说": {"id": 2, "traditional": "說"}}
+    assert compose_traditional("慢慢说", words.get) == "慢慢說"
+    assert compose_traditional("喵", words.get) == "喵"

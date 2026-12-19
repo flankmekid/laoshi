@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.services.llm import LLMClient, LLMFormatError, parse_json_object
-from app.schemas import Reaction
+from app.schemas import IdleLineOut
 
 
 def test_parse_json_object_tolerates_fences_and_prose():
@@ -58,7 +58,7 @@ async def test_complete_json_retries_once_on_bad_json():
     client = make_client(handler)
     result = await client.complete_json(
         [{"role": "system", "content": "rules"}, {"role": "user", "content": "go"}],
-        Reaction,
+        IdleLineOut,
     )
     await client.aclose()
     assert result.text == "你好"
@@ -80,7 +80,7 @@ async def test_complete_json_fails_after_two_bad_outputs():
     with pytest.raises(LLMFormatError):
         await client.complete_json(
             [{"role": "system", "content": "rules"}, {"role": "user", "content": "go"}],
-            Reaction,
+            IdleLineOut,
         )
     await client.aclose()
     assert len(calls) == 2

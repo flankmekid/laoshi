@@ -1,5 +1,16 @@
-import type { Session } from '@supabase/supabase-js';
-import { supabase, supabaseConfigured } from './supabase';
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
+import { sync } from './offline/sync.svelte';
+import { sessionKey, supabase, supabaseConfigured } from './supabase';
+
+/** The last session on this device. Offline study needs to know whose data to open. */
+function savedSession(): Session | null {
+	try {
+		const saved = JSON.parse(localStorage.getItem(sessionKey) ?? 'null') as Session | null;
+		return saved?.user ? saved : null;
+	} catch {
+		return null;
+	}
+}
 
 class AuthState {
 	session = $state<Session | null>(null);
@@ -17,10 +28,12 @@ class AuthState {
 				return;
 			}
 			try {
-				const { data } = await supabase.auth.getSession();
-				this.session = data.session;
-				const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-					this.session = session;
+				const { data, error } = await supabase.auth.getSession();
+				// An expired token cannot be renewed offline. That is not a sign-out.
+				const offline = isAuthRetryableFetchError(error);
+				this.session = data.session ?? (offline ? savedSession() : null);
+				const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+					if (session || event === 'SIGNED_OUT') this.session = session;
 				});
 				this.unsubscribe = () => listener.subscription.unsubscribe();
 			} catch (error) {
@@ -49,15 +62,16 @@ class AuthState {
 
 	async signOut(): Promise<void> {
 		this.error = null;
-		if (supabaseConfigured) {
-			await supabase.auth.signOut();
-		}
+		const userId = this.session?.user.id;
+		if (supabaseConfigured) await supabase.auth.signOut();
 		this.session = null;
+		if (userId) await sync.erase();
 	}
 
 	async refresh(): Promise<Session | null> {
 		if (!supabaseConfigured) return null;
-		const { data } = await supabase.auth.refreshSession();
+		const { data, error } = await supabase.auth.refreshSession();
+		if (isAuthRetryableFetchError(error)) return null;
 		if (data.session) {
 			this.session = data.session;
 			return data.session;

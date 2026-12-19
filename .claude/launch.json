@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "laoshi-dev",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--directory", "api", "python", "-m", "scripts.dev_stack"],
+      "port": 5180
+    }
+  ]
+}

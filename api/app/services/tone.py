@@ -16,6 +16,7 @@ import logging
 import re
 import subprocess
 import tempfile
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -145,6 +146,12 @@ def _convert_to_wav(audio: bytes) -> tuple[tempfile.TemporaryDirectory, Path]:
         detail = (e.stderr or "").strip().splitlines()[-1:] or ["unknown ffmpeg error"]
         raise ToneError(f"could not decode the recording: {detail[0]}") from e
     return folder, target
+
+
+def recording_seconds(audio: bytes) -> float:
+    directory, path = _convert_to_wav(audio)
+    with directory, wave.open(str(path)) as recording:
+        return recording.getnframes() / recording.getframerate()
 
 
 def _features(values: np.ndarray, times: np.ndarray) -> dict[str, float] | None:

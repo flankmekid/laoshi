@@ -1,564 +1,290 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { api, patchJson, ApiError } from '$lib/api';
+	import { goto } from '$app/navigation';
+	import { api, patchJson } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
-	import { avatarState } from '$lib/avatar.svelte';
 	import { shortDate } from '$lib/format';
+	import { label } from '$lib/labels';
+	import { sync } from '$lib/offline/sync.svelte';
 	import type { ChatHistoryItem } from '$lib/types';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
-	let me = $derived(appState.me);
-	let name = $derived(me?.character.name || 'laoshi');
-	let chats = $state<ChatHistoryItem[]>([]);
-	let historyLoading = $state(true);
-	let historyError = $state<string | null>(null);
-	let renamingId = $state<string | null>(null);
-	let renameDraft = $state('');
-	let renaming = $state(false);
-	let deleteTarget = $state<ChatHistoryItem | null>(null);
-	let deleting = $state(false);
+	let chats = $state.raw<ChatHistoryItem[]>([]);
+	let query = $state('');
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+	let version = $state(0);
+	let renaming = $state<{ id: string; title: string } | null>(null);
+	let removing = $state<ChatHistoryItem | null>(null);
+	let dialog = $state<HTMLDialogElement>();
+	let busy = $state(false);
 
-	async function loadChats() {
-		historyLoading = true;
-		historyError = null;
-		try {
-			const data = await api<{ chats: ChatHistoryItem[] }>('/api/chats');
-			chats = data.chats ?? [];
-		} catch (cause) {
-			historyError =
-				cause instanceof ApiError ? cause.message : 'Could not load your chat history.';
-		} finally {
-			historyLoading = false;
-		}
-	}
+	let name = $derived(appState.me?.character.name ?? 'laoshi');
 
-	function startRename(chat: ChatHistoryItem) {
-		renamingId = chat.id;
-		renameDraft = chat.title || chat.topic || '';
-		historyError = null;
-	}
-
-	function cancelRename() {
-		renamingId = null;
-		renameDraft = '';
-	}
-
-	async function saveRename(event: SubmitEvent) {
-		event.preventDefault();
-		const title = renameDraft.trim();
-		if (!renamingId || !title || renaming) return;
-		renaming = true;
-		historyError = null;
-		try {
-			const response = await patchJson<{ session: { title?: string | null } }>(
-				`/api/sessions/${renamingId}`,
-				{ title }
-			);
-			const savedTitle = response.session.title || title;
-			chats = chats.map((chat) =>
-				chat.id === renamingId ? { ...chat, title: savedTitle } : chat
-			);
-			cancelRename();
-		} catch (cause) {
-			historyError =
-				cause instanceof ApiError ? cause.message : 'Could not rename that chat.';
-		} finally {
-			renaming = false;
-		}
-	}
-
-	async function confirmDelete() {
-		if (!deleteTarget || deleting) return;
-		deleting = true;
-		historyError = null;
-		try {
-			await api(`/api/sessions/${deleteTarget.id}`, { method: 'DELETE' });
-			chats = chats.filter((chat) => chat.id !== deleteTarget?.id);
-			deleteTarget = null;
-		} catch (cause) {
-			historyError =
-				cause instanceof ApiError ? cause.message : 'Could not delete that chat.';
-		} finally {
-			deleting = false;
-		}
-	}
-
-	onMount(() => {
-		avatarState.set('happy', 9000);
-		void loadChats();
-		return () => avatarState.set('neutral');
+	$effect(() => {
+		version;
+		const search = query.trim();
+		let stale = false;
+		const timer = setTimeout(
+			async () => {
+				try {
+					const path = search ? `/api/chats?q=${encodeURIComponent(search)}` : '/api/chats';
+					const { data } = await sync.read<{ chats: ChatHistoryItem[] }>(path);
+					if (!stale) [chats, error] = [data.chats, null];
+				} catch (cause) {
+					if (!stale) error = cause instanceof Error ? cause.message : 'Your chats did not load.';
+				} finally {
+					if (!stale) loading = false;
+				}
+			},
+			search ? 250 : 0
+		);
+		return () => {
+			stale = true;
+			clearTimeout(timer);
+		};
 	});
+
+	/** The chat gets its id here and is stored with its first message. */
+	const start = () => goto(`/chat/session/${crypto.randomUUID()}?new`);
+
+	async function rename(event: SubmitEvent) {
+		event.preventDefault();
+		if (!renaming?.title.trim() || busy) return;
+		busy = true;
+		try {
+			await patchJson(`/api/sessions/${renaming.id}`, { title: renaming.title.trim() });
+			renaming = null;
+			version += 1;
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'That name could not be saved.';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function remove(forget: boolean) {
+		const chat = removing;
+		if (!chat || busy) return;
+		busy = true;
+		try {
+			await api(`/api/sessions/${chat.id}?forget=${forget}`, { method: 'DELETE' });
+			chats = chats.filter((other) => other.id !== chat.id);
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'That chat could not be deleted.';
+		} finally {
+			busy = false;
+			dialog?.close();
+		}
+	}
 </script>
 
 <svelte:head>
-	<title>Chat with laoshi · laoshi</title>
+	<title>Chat · laoshi</title>
 </svelte:head>
 
-<main class="page">
-	<div class="entry-grid">
-		<section class="host" aria-label="laoshi">
-			<p class="page-kicker">Study with {name}</p>
-			<h1 class="page-title">Shall we review,<br />or talk about something?</h1>
-			<div class="host-avatar">
-				<div class="bubble">Pick what fits today. Both choices keep the lesson moving.</div>
-				<Avatar />
-			</div>
-		</section>
-
-		<section class="choices" aria-label="Chat options">
-			<a class="choice review" href="/revise">
-				<span class="choice-icon"><Icon name="revise" size={26} /></span>
-				<span class="choice-copy">
-					<span class="choice-kicker">Recap first</span>
-					<span class="choice-title">Review with laoshi</span>
-					<span class="choice-text">
-						Today's due cards, then three to five short prompts using the words you just saw.
-						{name} reacts to every answer.
-					</span>
-					<span class="choice-meta">FSRS cards · reactions · practice</span>
-				</span>
-				<span class="choice-arrow"><Icon name="chevron-right" size={22} /></span>
-			</a>
-
-			<a class="choice talk" href="/chat/topic">
-				<span class="choice-icon"><Icon name="chat" size={26} /></span>
-				<span class="choice-copy">
-					<span class="choice-kicker">Talk it through</span>
-					<span class="choice-title">Chat with laoshi</span>
-					<span class="choice-text">
-						Choose food, travel, technology, school, daily words, or a topic of your own. The
-						conversation stays on study goals.
-					</span>
-					<span class="choice-meta">Topic talk · corrections inline or at the end</span>
-				</span>
-				<span class="choice-arrow"><Icon name="chevron-right" size={22} /></span>
-			</a>
-		</section>
+<main class="page chats">
+	<header>
+		<h1 class="page-title">Chat</h1>
+		<button class="btn btn-primary" type="button" onclick={start}>
+			<Icon name="plus" size={19} />
+			{label('newChat', appState.me?.settings.ui_immersion).main}
+		</button>
+	</header>
+	<div class="ways">
+		<a href="/voice"><Icon name="mic" size={20} /> Talk out loud</a>
+		<a href="/chat/topic"><Icon name="lightbulb" size={20} /> Play a scene</a>
+		<a href="/memories"><Icon name="eye" size={20} /> What {name} remembers</a>
 	</div>
 
-	<section class="history" aria-label="Chat history">
-		<div class="history-head">
-			<div>
-				<p class="page-kicker">Pick up where you left off</p>
-				<h2 class="section-title">Chat history</h2>
-			</div>
-			{#if !historyLoading && chats.length}
-				<span class="history-count">{chats.length} {chats.length === 1 ? 'chat' : 'chats'}</span>
-			{/if}
+	<input
+		class="input"
+		type="search"
+		placeholder="Search your chats"
+		aria-label="Search your chats"
+		bind:value={query}
+	/>
+	{#if error}<p class="error-box" role="alert">{error}</p>{/if}
+
+	{#if loading}
+		<div class="skeleton" style="height: 240px"></div>
+	{:else if !chats.length && !error}
+		<div class="empty-state">
+			<strong>{query ? 'No chat mentions that' : 'No chats yet'}</strong>
+			{#if !query}<p>Write to {name} about anything. Chats stay here.</p>{/if}
 		</div>
-
-		{#if historyError}
-			<p class="error-box" role="alert">{historyError}</p>
-		{/if}
-
-		{#if historyLoading}
-			<div class="history-empty">
-				<span class="spinner"></span>
-				<span class="muted small">Loading your chats…</span>
-			</div>
-		{:else if !chats.length}
-			<div class="history-empty">
-				<Icon name="chat" size={24} />
-				<span class="muted small">No chats yet. Start one above and it will stay here.</span>
-			</div>
-		{:else}
-			<ul class="history-list">
-				{#each chats as chat (chat.id)}
-					<li class="history-item">
-						<a class="history-main" href={`/chat/session/${chat.id}`}>
-							<span class="history-title-row">
-								<span class="history-title">{chat.title || chat.topic || 'New chat'}</span>
-								{#if chat.ended_at}<span class="chip ended-chip">Ended</span>{/if}
+	{:else}
+		<ul>
+			{#each chats as chat (chat.id)}
+				<li>
+					{#if renaming?.id === chat.id}
+						<form onsubmit={rename}>
+							<input
+								class="input"
+								maxlength="120"
+								aria-label="Chat name"
+								bind:value={renaming.title}
+							/>
+							<button class="btn btn-primary btn-sm" type="submit" disabled={busy}>Save</button>
+							<button class="btn btn-quiet btn-sm" type="button" onclick={() => (renaming = null)}>
+								Cancel
+							</button>
+						</form>
+					{:else}
+						<a href={`/chat/session/${chat.id}`}>
+							<span class="title">
+								{#if chat.unread}<span class="dot" role="img" aria-label="Unread"></span>{/if}
+								<strong>{chat.title || chat.topic || 'New chat'}</strong>
+								{#if chat.mode === 'roleplay'}<span class="chip">Scene</span>{/if}
 							</span>
-							<span class="history-topic">{chat.topic || 'Chat with laoshi'}</span>
-							<span class="history-preview">
-								{chat.last_message || 'No messages yet.'}
-							</span>
+							<span class="preview">{chat.last_message}</span>
 						</a>
-						<div class="history-side">
-							<span class="history-date">
-								{shortDate(chat.last_message_at ?? chat.started_at)}
-							</span>
-							{#if renamingId === chat.id}
-								<form class="rename-form" onsubmit={saveRename}>
-									<label class="sr-only" for={`rename-${chat.id}`}>Chat title</label>
-									<input
-										id={`rename-${chat.id}`}
-										class="input rename-input"
-										maxlength="120"
-										bind:value={renameDraft}
-										disabled={renaming}
-									/>
-									<button class="btn btn-primary btn-sm" type="submit" disabled={renaming}>
-										Save
-									</button>
-									<button class="btn btn-quiet btn-sm" type="button" onclick={cancelRename}>
-										Cancel
-									</button>
-								</form>
-							{:else}
-								<div class="history-actions">
-									<button type="button" onclick={() => startRename(chat)}>Rename</button>
-									<button type="button" class="danger-link" onclick={() => (deleteTarget = chat)}>
-										Delete
-									</button>
-								</div>
-							{/if}
-						</div>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
+						<span class="small muted">{shortDate(chat.last_message_at ?? chat.started_at)}</span>
+						<button
+							class="btn btn-quiet btn-icon"
+							type="button"
+							aria-label={`Rename ${chat.title || 'chat'}`}
+							onclick={() => (renaming = { id: chat.id, title: chat.title || chat.topic || '' })}
+						>
+							<Icon name="pencil" size={18} />
+						</button>
+						<button
+							class="btn btn-quiet btn-icon"
+							type="button"
+							aria-label={`Delete ${chat.title || 'chat'}`}
+							onclick={() => {
+								removing = chat;
+								dialog?.showModal();
+							}}
+						>
+							<Icon name="trash" size={18} />
+						</button>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 </main>
 
-{#if deleteTarget}
-	<ConfirmDialog
-		title="Delete this chat?"
-		message="This removes the chat and its messages. Your long-term memories stay."
-		confirmLabel="Delete"
-		cancelLabel="Cancel"
-		busy={deleting}
-		danger
-		onconfirm={confirmDelete}
-		oncancel={() => (deleteTarget = null)}
-	/>
-{/if}
+<dialog bind:this={dialog} aria-labelledby="delete-title" onclose={() => (removing = null)}>
+	<h2 class="section-title" id="delete-title">Delete this chat?</h2>
+	<p>
+		{name} may also remember facts from it. You can keep those or have {name} forget them. Your
+		Notebook and cards stay either way.
+	</p>
+	<button class="btn btn-danger" type="button" disabled={busy} onclick={() => remove(true)}>
+		Delete and forget
+	</button>
+	<button class="btn btn-ghost" type="button" disabled={busy} onclick={() => remove(false)}>
+		Delete, but remember
+	</button>
+	<button class="btn btn-quiet" type="button" onclick={() => dialog?.close()}>Cancel</button>
+</dialog>
 
 <style>
-	.entry-grid {
+	.chats {
 		display: grid;
-		grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-		gap: clamp(24px, 5vw, 64px);
-		align-items: center;
-		min-height: calc(100dvh - 210px);
-	}
-
-	.history {
-		display: grid;
-		gap: 12px;
-		margin-top: clamp(28px, 5vw, 54px);
-		padding-top: 22px;
-		border-top: 1px solid var(--line);
-	}
-
-	.history-head {
-		display: flex;
-		align-items: flex-end;
-		justify-content: space-between;
 		gap: 16px;
+		max-width: 780px;
 	}
 
-	.history-count {
-		font-size: var(--text-xs);
-		font-weight: 700;
-		color: var(--muted);
-	}
-
-	.history-empty {
+	header {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 20px;
-		border: 1px dashed var(--line-strong);
-		border-radius: var(--radius-sm);
-		color: var(--muted);
+		justify-content: space-between;
 	}
 
-	.history-list {
-		display: grid;
+	.ways {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 22px;
+	}
+
+	.ways a {
+		display: inline-flex;
+		align-items: center;
 		gap: 8px;
+		min-height: 44px;
+		font-weight: 600;
+	}
+
+	ul {
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	.history-item {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(150px, auto);
+	li {
+		display: flex;
 		align-items: center;
-		gap: 16px;
-		padding: 12px 14px;
-		border: 1px solid var(--line);
-		border-radius: var(--radius-sm);
-		background: color-mix(in srgb, var(--card) 78%, transparent);
+		border-top: 1px solid var(--line);
 	}
 
-	.history-item:hover {
-		border-color: var(--line-strong);
-		background: var(--card-bright);
-	}
-
-	.history-main {
+	li > a {
+		flex: 1;
 		display: grid;
-		gap: 3px;
 		min-width: 0;
-		color: var(--ink);
+		padding: 14px 12px 14px 0;
 		text-decoration: none;
 	}
 
-	.history-title-row {
+	li > a:hover strong {
+		text-decoration: underline;
+	}
+
+	.title {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
 		gap: 8px;
 	}
 
-	.history-title {
-		font-family: var(--font-display);
-		font-size: 1.1rem;
-		font-weight: 600;
+	.title strong,
+	.preview {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
-	.ended-chip {
+	.preview {
 		color: var(--muted);
-		background: var(--sand-wash);
-	}
-
-	.history-topic {
-		font-size: var(--text-xs);
-		color: var(--jade-deep);
-		font-weight: 700;
-	}
-
-	.history-preview {
 		font-size: var(--text-sm);
-		color: var(--muted);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
-	.history-side {
-		display: grid;
-		justify-items: end;
-		gap: 6px;
-		min-width: 0;
+	.dot {
+		flex: none;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--cinnabar);
 	}
 
-	.history-date {
-		font-size: var(--text-xs);
-		color: var(--muted);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.history-actions {
+	li form {
 		display: flex;
-		gap: 10px;
-	}
-
-	.history-actions button {
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--jade-deep);
-		font-size: var(--text-xs);
-		font-weight: 700;
-	}
-
-	.history-actions .danger-link {
-		color: var(--cinnabar-deep);
-	}
-
-	.rename-form {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
+		flex: 1;
 		gap: 6px;
-		width: 100%;
+		padding: 10px 0;
 	}
 
-	.rename-input {
-		min-height: 40px;
-		width: min(220px, 100%);
-	}
-
-	.host {
-		align-self: start;
-		padding-top: clamp(0px, 5vw, 46px);
-	}
-
-	.host-avatar {
-		position: relative;
-		width: min(300px, 64vw);
-		margin: 30px auto 0;
-	}
-
-	.host-avatar :global(.avatar-root) {
-		width: 100%;
-	}
-
-	.bubble {
-		position: absolute;
-		z-index: 2;
-		top: -22px;
-		left: -30px;
-		width: min(230px, 58vw);
-		padding: 12px 14px;
-		background: var(--card-bright);
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		box-shadow: var(--shadow);
-		font-size: var(--text-sm);
-		line-height: 1.5;
-		transform: rotate(-2deg);
-	}
-
-	.choices {
-		display: grid;
-		gap: 16px;
-	}
-
-	.choice {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 16px;
-		min-height: 186px;
+	dialog {
+		width: min(440px, calc(100vw - 32px));
 		padding: 24px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-lg);
+		background: var(--card-bright);
 		color: var(--ink);
-		text-decoration: none;
-		box-shadow: var(--shadow);
-		transition:
-			transform 160ms ease,
-			border-color 160ms ease,
-			background-color 160ms ease;
 	}
 
-	.choice:hover {
-		transform: translateY(-2px);
-		border-color: var(--line-strong);
-	}
-
-	.choice:active {
-		transform: translateY(0);
-	}
-
-	.choice.review {
-		background:
-			linear-gradient(90deg, color-mix(in srgb, var(--cinnabar) 10%, transparent), transparent 36%),
-			var(--card-bright);
-		border-left: 4px solid var(--cinnabar);
-	}
-
-	.choice.talk {
-		background: color-mix(in srgb, var(--card) 72%, transparent);
-	}
-
-	.choice-icon {
+	dialog[open] {
 		display: grid;
-		place-items: center;
-		width: 58px;
-		height: 58px;
-		border-radius: 50%;
-		background: var(--card);
-		border: 1px solid var(--line);
-		color: var(--cinnabar-deep);
+		gap: 12px;
 	}
 
-	.talk .choice-icon {
-		color: var(--jade-deep);
+	dialog::backdrop {
+		background: var(--overlay);
 	}
 
-	.choice-copy {
-		display: grid;
-		gap: 5px;
-	}
-
-	.choice-kicker {
-		font-family: var(--font-display);
-		font-style: italic;
-		font-size: var(--text-sm);
-		color: var(--cinnabar-deep);
-	}
-
-	.talk .choice-kicker {
-		color: var(--jade-deep);
-	}
-
-	.choice-title {
-		font-family: var(--font-display);
-		font-size: clamp(1.55rem, 2.4vw, 2.05rem);
-		font-weight: 600;
-		line-height: 1.08;
-		letter-spacing: -0.02em;
-	}
-
-	.choice-text {
-		font-size: var(--text-sm);
-		color: var(--ink-soft);
-		max-width: 40ch;
-	}
-
-	.choice-meta {
-		margin-top: 4px;
-		font-size: 0.7rem;
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		color: var(--muted);
-	}
-
-	.choice-arrow {
-		color: var(--muted);
-	}
-
-	@media (max-width: 860px) {
-		.entry-grid {
-			grid-template-columns: 1fr;
-			min-height: 0;
-			gap: 26px;
-		}
-
-		.host {
-			padding-top: 0;
-		}
-
-		.host-avatar {
-			width: min(232px, 58vw);
-			margin-top: 26px;
-		}
-
-		.bubble {
-			left: 50%;
-			transform: translateX(-50%) rotate(-1deg);
-			top: -28px;
-			width: min(260px, 74vw);
-		}
-
-		.choice {
-			min-height: 0;
-			padding: 18px;
-			gap: 12px;
-		}
-
-		.choice-icon {
-			width: 46px;
-			height: 46px;
-		}
-
-		.choice-text {
-			font-size: var(--text-xs);
-		}
-
-		.history-item {
-			grid-template-columns: 1fr;
-			gap: 8px;
-		}
-
-		.history-side {
-			justify-items: start;
-		}
-
-		.rename-form {
-			justify-content: flex-start;
+	@media (max-width: 520px) {
+		li > .small {
+			display: none;
 		}
 	}
 </style>

@@ -10,6 +10,7 @@ from app.deps import current_user, require_vision
 from app.schemas import ExtractedWords
 from app.services.pdf import PdfError, render_pdf_pages
 from app.services.prompts import mode_pdf_ingest
+from app.services.usage import BudgetExceeded, PriceUnknown
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("laoshi.pdf")
@@ -57,6 +58,8 @@ async def extract_pdf(
             extracted: ExtractedWords = await vision.complete_json(
                 messages, ExtractedWords, temperature=0.1, max_tokens=1500
             )
+        except (BudgetExceeded, PriceUnknown):
+            raise
         except Exception as e:  # noqa: BLE001
             log.exception("Qwen extraction failed on page %s", page_number)
             raise HTTPException(

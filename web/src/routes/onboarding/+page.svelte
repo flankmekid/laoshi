@@ -28,6 +28,7 @@
 	} from '$lib/onboarding';
 	import type { MistakeTiming, StyleAnswers } from '$lib/onboarding';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import Teacher from '$lib/components/Teacher.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import ProfileIcon from '$lib/components/ProfileIcon.svelte';
 	import TokenText from '$lib/components/TokenText.svelte';
@@ -44,7 +45,7 @@
 		profile: {
 			kicker: 'You',
 			title: 'What should we call you?',
-			sub: 'Your name appears in the corner and in laoshi’s greeting.'
+			sub: 'Your teacher uses this name too.'
 		},
 		placement: {
 			kicker: 'Placement',
@@ -58,7 +59,7 @@
 		},
 		laoshi: {
 			kicker: 'Your tutor',
-			title: 'Meet laoshi.',
+			title: 'Meet your teacher.',
 			sub: 'Give your tutor a name and shape the look. You can change everything later.'
 		},
 		goal: {
@@ -69,7 +70,7 @@
 		finish: {
 			kicker: 'Ready',
 			title: 'Your study room is ready.',
-			sub: 'laoshi has something to say before you begin.'
+			sub: 'Your teacher has something to say before you begin.'
 		}
 	};
 
@@ -78,6 +79,8 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let me = $derived(appState.me);
+	let teacherName = $derived(me?.character.name ?? '林月');
+	let layered = $derived(me?.character.avatar_parts.renderer === 'rig');
 	let stepMeta = $derived(stepTitles[step] ?? stepTitles.theme);
 	let stepNumber = $derived(stepIndex(step) + 1);
 	let totalSteps = ONBOARDING_STEPS.length;
@@ -407,7 +410,7 @@
 			greeting = await postJson<OnboardingGreeting>('/api/onboarding/greeting');
 		} catch (cause) {
 			greetingError =
-				cause instanceof ApiError ? cause.message : 'laoshi could not say hello right now.';
+				cause instanceof ApiError ? cause.message : `${teacherName} could not say hello right now.`;
 		} finally {
 			greetingLoading = false;
 		}
@@ -689,7 +692,7 @@
 					<p class="style-result-line">
 						<strong>{PERSONALITY_PRESETS.find((preset) => preset.id === stylePreset)?.label}</strong>
 						<span>·</span>
-						<span>{styleStrictness === 'inline' ? 'Corrects at once' : 'Summarises at the end'}</span>
+						<span>{styleStrictness === 'inline' ? 'Corrects at once' : 'Lets you keep talking'}</span>
 						<span>·</span>
 						<span>{Math.round(styleSwitch * 100)}% new Chinese</span>
 					</p>
@@ -753,7 +756,7 @@
 			{:else if step === 'laoshi'}
 				<div class="laoshi-layout">
 					<div class="laoshi-preview" aria-hidden="true">
-						<Avatar parts={{ accessory }} />
+						{#if layered}<Avatar parts={{ accessory }} />{:else}<Teacher />{/if}
 					</div>
 					<div class="laoshi-fields">
 						<div class="field">
@@ -790,13 +793,15 @@
 							></textarea>
 							<span class="hint">Pick a preset, then edit it in your own words.</span>
 						</div>
-						<div class="field">
-							<label for="onb-accessory">Avatar part</label>
-							<select id="onb-accessory" class="select" bind:value={accessory}>
-								<option value="none">No accessory</option>
-								<option value="glasses">Round glasses</option>
-							</select>
-						</div>
+						{#if layered}
+							<div class="field">
+								<label for="onb-accessory">Glasses</label>
+								<select id="onb-accessory" class="select" bind:value={accessory}>
+									<option value="none">No accessory</option>
+									<option value="glasses">Round glasses</option>
+								</select>
+							</div>
+						{/if}
 					</div>
 				</div>
 				<div class="onb-actions">
@@ -878,7 +883,7 @@
 			{:else if step === 'finish'}
 				<div class="finish-layout">
 					<div class="finish-avatar">
-						<Avatar />
+						<Teacher activity="talking" />
 					</div>
 					<div class="finish-copy">
 						<div class="bubble finish-bubble">
@@ -1334,6 +1339,7 @@
 
 	.laoshi-preview {
 		width: 190px;
+		aspect-ratio: 3 / 4;
 	}
 
 	.laoshi-fields {
@@ -1386,6 +1392,7 @@
 
 	.finish-avatar {
 		width: 190px;
+		aspect-ratio: 3 / 4;
 	}
 
 	.finish-copy {

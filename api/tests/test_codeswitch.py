@@ -1,4 +1,4 @@
-from app.services.codeswitch import regeneration_feedback, target_ratio, validate
+from app.services.codeswitch import mandarin_share, target_ratio, validate, vocabulary_reach
 
 
 def tokens():
@@ -14,49 +14,44 @@ def tokens():
 
 def test_ratio_rises_with_level_and_switch_speed():
     low = target_ratio(1, 0.2)
-    high_level = target_ratio(4, 0.2)
-    fast = target_ratio(1, 0.9)
-    assert high_level > low
-    assert fast > low
-    assert 0.05 <= low <= 1.0
+    assert target_ratio(4, 0.2) > low
+    assert target_ratio(1, 0.9) > low
+    assert 0.05 <= low
+    assert target_ratio(7, 1.0) <= 0.6
 
 
-def test_ratio_is_capped_and_only_chinese_state_is_full_chinese():
-    assert target_ratio(7, 1.0) <= 1.0
-    assert target_ratio(2, 0.5, level_coverage=0.9) == 1.0
-    assert target_ratio(2, 0.5, speak_only_chinese=True) == 1.0
-    assert target_ratio(2, 0.5, level_coverage=0.89) < 1.0
+def test_immersion_grows_without_a_jump():
+    # Finishing a band used to switch the whole reply to Chinese. Now each word adds a little.
+    def share(known_in_band_two: float) -> float:
+        level = 2 if known_in_band_two >= 0.8 else 1
+        return mandarin_share(vocabulary_reach(level, [0.95, known_in_band_two]), 0.5)
+
+    steps = [share(percent / 100) for percent in range(101)]
+    assert steps == sorted(steps)
+    assert max(b - a for a, b in zip(steps, steps[1:])) < 0.005
+    assert mandarin_share(0, 0.5) == 0.2
+    assert mandarin_share(7, 0.5) == 0.95
 
 
-def test_known_and_target_words_are_free():
+def test_only_chinese_words_count():
     result = validate(tokens(), 0.1)
-    assert result.total_words == 4
-    assert result.unknown_count == 1  # 朋友 only; 你好 known, 老师 target, "hello" English
-    assert result.allowance == 1  # ceil(0.1 * 4)
+    assert result.chinese_words == 3
+    assert result.unknown_count == 1  # 朋友 only; 你好 is known and 老师 is a target
     assert result.passed is True
     assert result.extra_indexes == ()
 
+    english = [{"text": "word", "lang": "en"}] * 100
+    assert validate(tokens() + english, 0.1).allowance == result.allowance
+
 
 def test_over_allowance_marks_the_extra_indexes():
-    result = validate(tokens(), 0.01)
-    assert result.allowance == 1
-    assert result.unknown_count == 1
-    assert result.passed is True
-
-    extra = tokens() + [{"text": "苹果", "lang": "zh", "known": False, "is_target": False}]
+    new = {"lang": "zh", "known": False, "is_target": False}
+    extra = tokens() + [{"text": "苹果", **new}, {"text": "香蕉", **new}]
     result = validate(extra, 0.01)
-    assert result.total_words == 5
-    assert result.allowance == 1
-    assert result.unknown_count == 2
+    assert result.allowance == 2
+    assert result.unknown_count == 3
     assert result.passed is False
-    assert result.extra_indexes == (6,)
-
-
-def test_feedback_states_counts():
-    result = validate(tokens(), 0.01)
-    text = regeneration_feedback(result)
-    assert "1" in text
-    assert "allowance" in text
+    assert result.extra_indexes == (7,)
 
 
 def test_empty_reply_passes():

@@ -24,7 +24,7 @@ for the build.
 | LLM | DeepSeek API (OpenAI-compatible), called only from FastAPI |
 | Spaced repetition | FSRS-5 (use the `fsrs` Python package) |
 | Vision ingestion | Qwen vision model, for user PDFs only (phase 3) |
-| Avatar | Custom lightweight 2D layered rig with swappable textures. Not Live2D. |
+| Avatar | Lin Yue V2 uses individual transparent poses over the Hangzhou study. Keep the layered rig for legacy avatars and voice features. See 7.0. |
 | Voice | STT and TTS behind provider interfaces. Try local on the homelab first. Switch to cloud if too slow. |
 | Tone scoring | Per-syllable. Phase 4. |
 | Hosting | Docker Compose on the Proxmox homelab, exposed with the existing Cloudflare tunnel (suggested: laoshi.apocrypha.ro) |
@@ -283,6 +283,29 @@ The chat entry screen shows two choices:
 
 ## 7. Avatar rig
 
+### 7.0 V2 Home artwork and implementation handoff
+
+Use [the pose preview](docs/yue-poses.jpg), [asset manifest](web/static/yue/v1/manifest.json) and [approved art direction](docs/laoshi-experience.md#lin-yue-visual-direction) for the V2 Home rollout. This takes precedence over the placeholder artwork instructions below for Yue. The existing app still needs integration.
+
+1. Use 林月 (Lín Yuè) with jade eyes, bronze glasses, hair up, jade pin and ink-navy calligraphy outfit. Preserve user-selected names and custom characters. Default to the book pose. Moonlight is an optional unlock with [12 matching poses](docs/yue-moonlight.jpg), its own [animated proof](docs/yue-moonlight-blink.png) and [72 combinations](docs/yue-moonlight-face-check.png). Resolve outfits.moonlight from the root manifest. Resolve poses and faceAtlas from the selected outfit manifest. Keep backgrounds on the root manifest. Swap the pose and its matching atlas together.
+2. Load /yue/v1/manifest.json and resolve its filenames relative to that URL. Use a separate static-poses renderer with the optional face atlas below. Do not pass this manifest to the legacy layer loader. Keep the legacy rig available on failure and for custom avatars.
+3. Use the muted overcast study, portrait for tall screens and landscape for wide screens. Fit the backdrop with cover. Draw the pose with preserved aspect ratio, bottom center anchored above navigation, leaving the face and hair clear of the dialogue bubble. Keep the room and teacher independent. Do not flip the sprites.
+4. Start with one background and one pose. Load the next pose on demand, wait for decode, briefly crossfade and release the old texture. Switch instantly for reduced motion. Do not preload all poses or include the preview in the runtime bundle.
+5. Follow the six expression mappings in the manifest. Use welcome on return, book for the Home introduction, read during quiet study and explain when teaching. Reserve tease and wry for familiar banter. Never react to a learner error with mockery.
+6. Check a narrow phone, tablet and desktop for crop, loading failures, navigation overlap, alpha edges and stable alignment. Check rapid pose changes, stale loads and texture release. Glasses are baked into the default poses and overlays. Moonlight is glasses-free.
+
+#### Facial animation assets
+
+See [all 72 combinations](docs/yue-face-check.png) and the [day and rainy night preview](docs/yue-study.png). Each preview column is a separate phone-sized composition. Use backgrounds by default. See [all five rooms](docs/yue-environments.jpg) for backgroundVariants.morning, sunset, rainNight and winter. Only fetch the active orientation. The reading pose has 75 px high eye patches to keep the overlay rectangles separate. Read each frame's own dimensions. Verify alignment again in the live renderer.
+
+- See [animated proof](docs/yue-blink.png) and [frame coordinates](web/static/yue/v1/face.json). Resolve manifest.faceAtlas relative to the pose manifest, then image relative to that JSON. Share one 544 × 672 RGBA texture. Keep the preview out of runtime.
+- The eight supported poses are book, welcome, listen, explain, proud, concern, tease and read. Leave think, laugh, surprise and wry static. Clear old overlays immediately on pose changes. If loading fails, keep the original sprite.
+- Draw in the base 768 × 1024 canvas, before scaling or anchoring. Each part's at is its top-left destination [x,y]. Each frame is [sourceX,sourceY,width,height]. Draw at native size with source-over alpha. Replace each layer from the unchanged base on each update. Never accumulate overlays. Use no mipmaps for this atlas and prevent texture bleeding.
+- Open eyes use the base. Blink every 2–6 seconds, independent of speech. Show half for 50 ms, closed for 80 ms, half for 50 ms, then remove the eye patch. Pause timers on hidden tabs.
+- Always draw mouth.rest during silence, including for open-mouth base poses. Use smoothed playback level with a noise gate and hysteresis to select rest, parted or open at 8–12 updates per second. Reset on pause, stop, error and completion. These are speech apertures, not phoneme-specific visemes. Reduced motion keeps open eyes and rest. Test all nine combinations per pose including simultaneous blink and speech.
+
+### Legacy layer rig
+
 The goal is a 2D character that looks alive with few layers. It is not Live2D.
 
 ### 7.1 Layers (back to front)
@@ -405,7 +428,7 @@ Acceptance: a full review with laoshi session works by voice on the phone. The r
 
 ### Parallel art track (owner)
 
-The owner produces avatar parts that follow the template in section 7.2. This track does not block any phase.
+Use the supplied V2 Home art and rollout in section 7.0. Future layered assets can follow section 7.2 independently.
 
 ## 11. Out of scope
 

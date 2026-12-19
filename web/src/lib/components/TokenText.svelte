@@ -1,66 +1,78 @@
 <script lang="ts">
+	import { appState } from '$lib/app.svelte';
+	import { showsPinyin, writtenToken } from '$lib/script';
 	import type { Token } from '$lib/types';
 	import { wordPopup, type DeckSource } from '$lib/wordpopup.svelte';
 
 	let {
 		tokens = [],
 		source = 'review',
+		pinyin = true,
+		sessionId = null,
 		class: className = ''
-	}: { tokens?: Token[]; source?: DeckSource; class?: string } = $props();
+	}: {
+		tokens?: Token[];
+		source?: DeckSource;
+		/** False where the reading would give an answer away. */
+		pinyin?: boolean;
+		sessionId?: string | null;
+		class?: string;
+	} = $props();
+
+	let settings = $derived(appState.me?.settings);
+	let sentence = $derived(tokens.map((token) => token.text).join(''));
 </script>
 
-<span class="token-text {className}">
-	{#each tokens as token, index (index)}
-		{#if token.lang === 'zh'}
-			<button
+<!-- No line breaks between tokens: the text keeps its own spaces. -->
+<span class="token-text {className}"
+	>{#each tokens as token, index (index)}{#if token.lang === 'zh'}<button
 				type="button"
-				class="tok zh"
+				lang="zh"
+				class="tok"
 				class:is-new={token.is_new}
-				class:over-allowance={token.over_allowance}
-				onclick={() => wordPopup.show(token, source)}
-				>{token.text}</button
-			>
-		{:else if token.lang === 'space'}
-			<span class="tok space">{token.text}</span>
-		{:else}
-			<span class="tok {token.lang}">{token.text}</span>
-		{/if}
-	{/each}
-</span>
+				onclick={() => wordPopup.show(token, source, { sentence, sessionId })}
+				>{#if pinyin && showsPinyin(token, settings?.pinyin)}<ruby
+						>{writtenToken(token, settings?.script)}<rt>{token.pinyin}</rt></ruby
+					>{:else}{writtenToken(token, settings?.script)}{/if}</button
+			>{:else}<span lang={token.lang === 'en' ? 'en' : undefined}>{token.text}</span>{/if}{/each}</span
+>
 
 <style>
 	.token-text {
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
-		line-height: 1.85;
+		line-height: 1.7;
+	}
+
+	.token-text:has(ruby) {
+		line-height: 2.3;
 	}
 
 	.tok {
-		font: inherit;
-		color: inherit;
-	}
-
-	button.tok {
 		display: inline;
+		margin: 0;
+		padding: 6px 1px;
 		border: 0;
-		margin: 0 -2px;
-		padding: 6px 2px;
-		background: transparent;
 		border-radius: 5px;
+		background: transparent;
+		color: inherit;
+		font: inherit;
+		font-family: var(--font-cjk);
 		line-height: inherit;
-		cursor: pointer;
 	}
 
-	button.tok:hover {
+	.tok:hover {
 		background: color-mix(in srgb, var(--jade) 12%, transparent);
 	}
 
-	.tok.is-new {
-		background: var(--sand-wash);
+	.is-new {
 		box-shadow: inset 0 -2px 0 var(--sand);
 	}
 
-	.tok.over-allowance {
-		box-shadow: inset 0 -2px 0 var(--cinnabar);
+	rt {
+		font-family: var(--font-body);
+		font-size: 0.62em;
+		color: var(--muted);
+		user-select: none;
 	}
 </style>

@@ -5,7 +5,6 @@ from app.services.prompts import (
     mode_chat,
     mode_idle,
     mode_practice_prompts,
-    mode_review_reaction,
 )
 
 
@@ -87,8 +86,6 @@ def test_sections_are_capped():
 def test_modes_mention_the_right_contract_fields():
     chat = mode_chat(topic="food", inline_corrections=True)
     assert "food" in chat and "corrections" in chat and "expression" in chat
-    reaction = mode_review_reaction(word=word("你好", ["hello"]), rating=1)
-    assert "Again" in reaction and "text" in reaction
     practice = mode_practice_prompts(words=[word("你好", ["hello"])])
     assert "target_hanzi" in practice and "你好" in practice
     idle = mode_idle(band=1, known=[], due=[], count=6)

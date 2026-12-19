@@ -7,17 +7,25 @@
 	import { appState } from '$lib/app.svelte';
 	import { initTheme, setThemePreference } from '$lib/theme';
 	import { wordPopup } from '$lib/wordpopup.svelte';
-	import TabBar from '$lib/components/TabBar.svelte';
+	import { sync } from '$lib/offline/sync.svelte';
+	import AppHeader from '$lib/components/AppHeader.svelte';
+	import Nav from '$lib/components/Nav.svelte';
 	import WordSheet from '$lib/components/WordSheet.svelte';
 
 	let { children } = $props();
 
-	const hideTabsOn = ['/chat/session', '/study/test', '/onboarding'];
+	// Focused tasks use the whole screen and bring their own way out.
+	const FOCUSED = [
+		/^\/chat\/session\//,
+		/^\/study\/test\//,
+		/^\/learn\/./,
+		/^\/(onboarding|revise|voice|dev)(\/|$)/
+	];
+	/** The account whose device storage is ready. Pages read it as soon as they mount. */
+	let opened = $state<string | null>(null);
 	let path = $derived(page.url.pathname);
 	let isLogin = $derived(path === '/login');
-	let showTabs = $derived(
-		Boolean(auth.session) && !isLogin && !hideTabsOn.some((prefix) => path.startsWith(prefix))
-	);
+	let focused = $derived(FOCUSED.some((pattern) => pattern.test(path)));
 	let onboardingRedirect = $derived(
 		Boolean(
 			auth.session &&
@@ -30,11 +38,14 @@
 	onMount(() => {
 		initTheme();
 		void auth.init();
+		const resend = () => void sync.flush();
+		window.addEventListener('online', resend);
 		if ('serviceWorker' in navigator && import.meta.env.PROD) {
-			navigator.serviceWorker.register('/sw.js').catch(() => {
+			navigator.serviceWorker.register('/service-worker.js').catch(() => {
 				// The app works without offline caching.
 			});
 		}
+		return () => window.removeEventListener('online', resend);
 	});
 
 	$effect(() => {
@@ -65,7 +76,13 @@
 	$effect(() => {
 		if (!auth.ready) return;
 		if (auth.session) {
-			if (!appState.me && !appState.loading) void appState.load();
+			const id = auth.session.user.id;
+			// Without device storage the app still works online.
+			void sync
+				.open(id)
+				.catch(() => {})
+				.then(() => (opened = id));
+			if (!appState.me && !appState.loading && !appState.error) void appState.load();
 		} else {
 			appState.clear();
 			wordPopup.close();
@@ -85,12 +102,12 @@
 
 {#if isLogin}
 	{@render children()}
-{:else if !auth.ready || !auth.session}
+{:else if !auth.ready || !auth.session || opened !== auth.session.user.id}
 	<div class="boot">
 		<div class="boot-mark cjk-display" aria-hidden="true">老师</div>
 		<p class="boot-name">laoshi</p>
 		<div class="spinner" aria-hidden="true"></div>
-		<p class="boot-text">{auth.ready ? 'Taking you to sign in…' : 'Opening your study room…'}</p>
+		<p class="boot-text">{auth.ready && !auth.session ? 'Taking you to sign in…' : 'Opening your study room…'}</p>
 	</div>
 {:else if onboardingRedirect}
 	<div class="boot">
@@ -100,12 +117,20 @@
 		<p class="boot-text">Setting up your study room…</p>
 	</div>
 {:else}
-	<div class="app-shell" class:tabs-visible={showTabs}>
+	<div class="app-shell" class:focused class:writing={path === '/ink'} class:screen={path === '/' || path === '/voice'}>
+		{#if !focused}<div class="chrome"><AppHeader /></div>{/if}
+		{#if sync.conflicts > 0}
+			<p class="notice conflict" role="status">
+				{sync.conflicts === 1 ? 'One answer was' : `${sync.conflicts} answers were`} not counted,
+				because another device had already graded that card.
+				<button class="btn btn-quiet btn-sm" type="button" onclick={() => (sync.conflicts = 0)}>
+					OK
+				</button>
+			</p>
+		{/if}
 		{@render children()}
+		{#if !focused}<div class="chrome"><Nav /></div>{/if}
 	</div>
-	{#if showTabs}
-		<TabBar />
-	{/if}
 	<WordSheet />
 {/if}
 
@@ -116,8 +141,38 @@
 		flex-direction: column;
 	}
 
-	.app-shell.tabs-visible {
-		padding-bottom: calc(92px + var(--safe-bottom));
+	.app-shell:not(.focused) {
+		padding: 0 0 var(--dock) var(--rail);
+	}
+
+	/** Pages with her picture are exactly one screen high. */
+	.app-shell.screen:not(.focused) {
+		padding-bottom: 0;
+		--scene-dock: var(--dock);
+	}
+
+	.screen {
+		height: 100dvh;
+		overflow: hidden;
+	}
+
+	/* The writing square needs the height on small screens. Ink has its own way back. */
+	@media (max-width: 999px) {
+		.writing {
+			--dock: 0px;
+		}
+
+		.writing .chrome {
+			display: none;
+		}
+	}
+
+	.conflict {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin: 12px var(--gutter) 0;
 	}
 
 	.boot {

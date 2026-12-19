@@ -10,7 +10,7 @@ __pycache__/
 node_modules/
 web/.svelte-kit/
 web/build/
-web/static/sw.js.map
+web/static/ink/strokes/
 
 # Secrets and local env
 .env

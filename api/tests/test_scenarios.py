@@ -1,7 +1,7 @@
 import random
 
 from app.schemas import ScenarioDraft
-from app.services.prompts import mode_chat, mode_chat_opening, mode_scenario_custom, mode_scenario_pool
+from app.services.prompts import mode_chat, mode_roleplay_opening, mode_scenario_custom, mode_scenario_pool
 from app.services.scenarios import (
     clean_scenario_draft,
     eligible_scenarios,
@@ -89,7 +89,7 @@ def test_chat_prompts_include_the_roleplay_scene_and_quick_tip_rule():
     assert "You are: waiter" in chat
     assert "The student is: customer" in chat
     assert "quick tip:" in chat
-    opening = mode_chat_opening(topic="food", scenario=scene)
+    opening = mode_roleplay_opening(topic="food", scenario=scene)
     assert "Open in your role" in opening
     assert "one or two easy sentences" in opening
     assert "quick tip:" in opening

@@ -47,10 +47,10 @@ export interface StyleQuestion {
 export const STYLE_QUESTIONS: StyleQuestion[] = [
 	{
 		id: 'mistake',
-		prompt: 'When I make a mistake, I want laoshi to…',
+		prompt: 'When I make a mistake, I want my teacher to…',
 		options: [
 			{ value: 'inline', label: 'Fix it at once' },
-			{ value: 'summary', label: 'Tell me at the end' }
+			{ value: 'summary', label: 'Let me keep talking' }
 		]
 	},
 	{

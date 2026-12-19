@@ -1,0 +1,136 @@
+import type { InkPoint, InkStroke } from './strokes';
+
+export interface InkSettings {
+	brush: 'brush' | 'pen';
+	size: number;
+	color: 'ink' | 'cinnabar' | 'jade';
+	grid: 'rice' | 'cross' | 'none';
+	/** Moon paper is earned in the shop. */
+	paper: 'plain' | 'xuan' | 'night' | 'moon';
+}
+
+export const DEFAULT_INK: InkSettings = {
+	brush: 'brush',
+	size: 0.5,
+	color: 'ink',
+	grid: 'rice',
+	paper: 'xuan'
+};
+
+const COLORS = { ink: '#22261f', cinnabar: '#b23a26', jade: '#2e6b5b' };
+const PAPERS = {
+	plain: { fill: '#fffdf8', line: '#22261f' },
+	xuan: { fill: '#f3e6cb', line: '#8b2c1c' },
+	night: { fill: '#1d1a16', line: '#d8b577' },
+	moon: { fill: '#d5dfe6', line: '#4f6d84' }
+};
+
+/**
+ * Pressure for a pointer that does not report any. Mice and fingers send 0 or a flat
+ * 0.5, so the speed of the line stands in: slow is heavy, fast is light.
+ */
+export function pressureOf(
+	event: { pointerType: string; pressure: number },
+	speed: number
+): number {
+	if (event.pointerType === 'pen' && event.pressure > 0) return event.pressure;
+	return Math.max(0.25, Math.min(0.8, 0.8 - speed * 0.22));
+}
+
+function widthAt(point: InkPoint, settings: InkSettings, square: number): number {
+	const base = square * (0.016 + settings.size * 0.05);
+	return settings.brush === 'pen' ? base * 0.45 : base * (0.35 + point[2] * 1.1);
+}
+
+/** Draw in square pixels. The context must already be cleared. */
+export function drawStrokes(
+	context: CanvasRenderingContext2D,
+	strokes: InkStroke[],
+	settings: InkSettings,
+	square: number
+): void {
+	const color =
+		settings.paper === 'night' && settings.color === 'ink' ? '#f3eadc' : COLORS[settings.color];
+	context.fillStyle = context.strokeStyle = color;
+	context.lineCap = context.lineJoin = 'round';
+	for (const stroke of strokes) {
+		if (!stroke.length) continue;
+		const [x, y] = stroke[0];
+		context.beginPath();
+		context.arc(x * square, y * square, widthAt(stroke[0], settings, square) / 2, 0, Math.PI * 2);
+		context.fill();
+		let width = widthAt(stroke[0], settings, square);
+		for (let i = 1; i < stroke.length; i += 1) {
+			// Ease the width so a change of pressure does not leave a step.
+			width += (widthAt(stroke[i], settings, square) - width) * 0.4;
+			context.lineWidth = width;
+			context.beginPath();
+			context.moveTo(stroke[i - 1][0] * square, stroke[i - 1][1] * square);
+			context.lineTo(stroke[i][0] * square, stroke[i][1] * square);
+			context.stroke();
+		}
+	}
+}
+
+export function drawPaper(
+	context: CanvasRenderingContext2D,
+	settings: InkSettings,
+	square: number
+): void {
+	const paper = PAPERS[settings.paper];
+	context.fillStyle = paper.fill;
+	context.fillRect(0, 0, square, square);
+	if (settings.grid === 'none') return;
+	context.save();
+	context.strokeStyle = paper.line;
+	context.globalAlpha = 0.35;
+	context.lineWidth = Math.max(1, square / 400);
+	context.strokeRect(0, 0, square, square);
+	context.setLineDash([square / 60, square / 60]);
+	const lines = [
+		[0, 0.5, 1, 0.5],
+		[0.5, 0, 0.5, 1],
+		...(settings.grid === 'rice' ? [[0, 0, 1, 1], [1, 0, 0, 1]] : [])
+	];
+	for (const [x1, y1, x2, y2] of lines) {
+		context.beginPath();
+		context.moveTo(x1 * square, y1 * square);
+		context.lineTo(x2 * square, y2 * square);
+		context.stroke();
+	}
+	context.restore();
+}
+
+/** A carved red seal with 月 in the lower left corner. */
+function drawSeal(context: CanvasRenderingContext2D, square: number): void {
+	const side = square * 0.1;
+	const [x, y] = [square * 0.06, square * 0.84];
+	context.fillStyle = COLORS.cinnabar;
+	context.fillRect(x, y, side, side);
+	context.fillStyle = '#fffdf8';
+	context.font = `${side * 0.74}px "Songti SC", SimSun, serif`;
+	context.textAlign = 'center';
+	context.textBaseline = 'middle';
+	context.fillText('月', x + side / 2, y + side / 2);
+}
+
+export function exportPng(
+	strokes: InkStroke[],
+	settings: InkSettings,
+	seal: boolean,
+	square = 1080
+): Promise<Blob | null> {
+	const canvas = document.createElement('canvas');
+	canvas.width = canvas.height = square;
+	const context = canvas.getContext('2d')!;
+	drawPaper(context, { ...settings, grid: 'none' }, square);
+	drawStrokes(context, strokes, settings, square);
+	if (seal) drawSeal(context, square);
+	return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
+/** Smaller numbers for storage: 1/1000 of the square is finer than any screen shows. */
+export const compact = (strokes: InkStroke[]): InkStroke[] =>
+	strokes.map((stroke) =>
+		stroke.map((point) => point.map((n) => Math.round(n * 1000) / 1000) as InkPoint)
+	);

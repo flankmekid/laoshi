@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { auth } from '$lib/auth.svelte';
+	import { appear } from '$lib/enter';
 	import { appState } from '$lib/app.svelte';
 	import { profileIconId } from '$lib/profileIcons';
 	import Icon from './Icon.svelte';
 	import ProfileIcon from './ProfileIcon.svelte';
+	import SignOut from './SignOut.svelte';
 
 	let open = $state(false);
 	let details = $state<HTMLDetailsElement | null>(null);
@@ -18,16 +18,11 @@
 		if (details) details.open = false;
 	}
 
-	async function signOut() {
-		close();
-		await auth.signOut();
-		appState.clear();
-		await goto('/login', { replaceState: true });
-	}
-
 	function toggle(event: Event) {
 		const target = event.currentTarget as HTMLDetailsElement;
 		open = target.open;
+		const menu = target.querySelector<HTMLElement>('.menu');
+		if (open && menu) appear(menu, -6);
 	}
 </script>
 
@@ -40,15 +35,19 @@
 	<div class="menu" role="menu">
 		<p class="signed">Signed in as<br /><strong>{user?.email ?? 'owner'}</strong></p>
 		<hr class="rule" />
+		<a role="menuitem" href="/progress" onclick={close}>
+			<Icon name="star" size={18} /> Progress
+		</a>
+		<a role="menuitem" href="/memories" onclick={close}>
+			<Icon name="eye" size={18} /> What {appState.me?.character.name ?? 'Yue'} remembers
+		</a>
 		<a role="menuitem" href="/customize" onclick={close}>
-			<Icon name="user" size={18} /> Profile
+			<Icon name="sliders" size={18} /> Customize
 		</a>
 		<a role="menuitem" href="/customize#account" onclick={close}>
 			<Icon name="clock" size={18} /> Account
 		</a>
-		<button role="menuitem" type="button" onclick={signOut}>
-			<Icon name="arrow-left" size={18} /> Sign out
-		</button>
+		<SignOut role="menuitem"><Icon name="arrow-left" size={18} /> Sign out</SignOut>
 	</div>
 </details>
 
@@ -141,7 +140,7 @@
 	}
 
 	.menu a,
-	.menu button {
+	.menu :global(button) {
 		display: flex;
 		align-items: center;
 		gap: 10px;
@@ -159,11 +158,11 @@
 	}
 
 	.menu a:hover,
-	.menu button:hover {
+	.menu :global(button):hover {
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 	}
 
-	.menu button {
+	.menu :global(button) {
 		color: var(--cinnabar-deep);
 	}
 

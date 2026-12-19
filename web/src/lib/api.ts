@@ -1,12 +1,18 @@
 import { auth } from './auth.svelte';
 
 export class ApiError extends Error {
-	status: number;
-
-	constructor(status: number, message: string) {
+	constructor(
+		readonly status: number,
+		message: string,
+		readonly code: string | null = null
+	) {
 		super(message);
-		this.status = status;
 	}
+}
+
+/** The request never reached the API: no network, or the web server cannot see it. */
+export function isOffline(error: unknown): boolean {
+	return error instanceof ApiError && (error.status === 0 || error.status === 502);
 }
 
 function errorMessage(data: unknown, fallback: string): string {
@@ -28,6 +34,26 @@ function errorMessage(data: unknown, fallback: string): string {
 	return fallback;
 }
 
+/** Fetch with the session token, and once more after refreshing an expired one. */
+export async function request(path: string, options: RequestInit = {}): Promise<Response> {
+	const response = await rawFetch(path, options);
+	if (response.status !== 401) return response;
+	return (await auth.refresh()) ? rawFetch(path, options) : response;
+}
+
+async function failure(response: Response, fallback: string): Promise<ApiError> {
+	const type = response.headers.get('content-type') ?? '';
+	const data = type.includes('application/json') ? await response.json() : await response.text();
+	const code = data && typeof data === 'object' && 'code' in data ? String(data.code) : null;
+	return new ApiError(response.status, errorMessage(data, fallback), code);
+}
+
+/** Throw the API's own message unless the response is good. */
+export async function checked(response: Response, fallback?: string): Promise<Response> {
+	if (response.ok) return response;
+	throw await failure(response, fallback ?? `Request failed (${response.status}).`);
+}
+
 async function rawFetch(path: string, options: RequestInit): Promise<Response> {
 	const headers = new Headers(options.headers ?? {});
 	const token = auth.session?.access_token;
@@ -35,21 +61,19 @@ async function rawFetch(path: string, options: RequestInit): Promise<Response> {
 	const body = options.body;
 	const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
 	if (body && !isForm && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-	return fetch(path, { ...options, headers });
+	try {
+		return await fetch(path, { ...options, headers });
+	} catch (error) {
+		if (options.signal?.aborted) throw error;
+		throw new ApiError(0, 'You are offline.');
+	}
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-	let response = await rawFetch(path, options);
-	if (response.status === 401) {
-		const session = await auth.refresh();
-		if (session) response = await rawFetch(path, options);
-	}
+	const response = await checked(await request(path, options));
+	if (response.status === 204) return undefined as T;
 	const type = response.headers.get('content-type') ?? '';
-	const data = type.includes('application/json') ? await response.json() : await response.text();
-	if (!response.ok) {
-		throw new ApiError(response.status, errorMessage(data, `Request failed (${response.status}).`));
-	}
-	return data as T;
+	return (type.includes('application/json') ? response.json() : response.text()) as Promise<T>;
 }
 
 export function postJson<T>(path: string, body?: unknown): Promise<T> {
@@ -61,15 +85,6 @@ export function patchJson<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function fetchAudioBlob(url: string): Promise<Blob> {
-	let response = await rawFetch(url, {});
-	if (response.status === 401) {
-		const session = await auth.refresh();
-		if (session) response = await rawFetch(url, {});
-	}
-	if (!response.ok) {
-		const type = response.headers.get('content-type') ?? '';
-		const data = type.includes('application/json') ? await response.json() : await response.text();
-		throw new ApiError(response.status, errorMessage(data, 'Audio could not be loaded.'));
-	}
+	const response = await checked(await request(url), 'Audio could not be loaded.');
 	return response.blob();
 }

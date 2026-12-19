@@ -1,5 +1,5 @@
 from app.schemas import ChatReply, IdleLineOut, UserSettings
-from app.services.prompts import mode_chat, mode_chat_opening, mode_idle
+from app.services.prompts import CHAT_LINE_FORMAT, mode_idle
 from app.services.sessions import message_public
 from app.services.translations import resolve_translation_mode
 
@@ -37,12 +37,8 @@ def test_translation_is_part_of_the_same_reply_contract():
 
 
 def test_chat_and_idle_prompts_ask_for_a_full_translation():
-    chat = mode_chat(topic="food", inline_corrections=True)
-    assert '"translation"' in chat
-    assert "complete, natural English translation of the whole reply" in chat
-    assert "Corrections keep their own English notes" in chat
-    opening = mode_chat_opening(topic="food")
-    assert '"translation"' in opening
+    # Only phrases with Mandarin carry a translation, so English is never shown twice.
+    assert '"en" is needed only when "t" contains Mandarin' in CHAT_LINE_FORMAT
     idle = mode_idle(band=1, known=[], due=[], count=3)
     assert '"translation"' in idle
 

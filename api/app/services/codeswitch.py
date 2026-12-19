@@ -1,41 +1,48 @@
-"""Code-switching allowance (PLAN 5.3).
+"""Code-switching allowance.
 
-Known words and today's target words do not count against the budget. Every other
-Chinese word counts. The budget is a share of all words in the reply, so a longer
-reply may carry a few more new words.
+Known words and today's target words are free. Every other Chinese word is new, and
+new words are limited to a share of the Chinese in the reply. English words do not
+count, so a long English explanation cannot buy extra unknown hanzi.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from app.schemas import MAX_BAND
 
+# Even a short reply may introduce a phrase.
+MIN_NEW_WORDS = 2
 
-def target_ratio(
-    level: int,
-    switch_speed: float,
-    *,
-    level_coverage: float | None = None,
-    speak_only_chinese: bool = False,
-) -> float:
-    """Share of all words that may be unknown Chinese words (0.05-1.0)."""
-    if speak_only_chinese:
-        return 1.0
-    if level >= 1 and level_coverage is not None and level_coverage >= 0.9:
-        return 1.0
-    level = max(0, min(MAX_BAND, level))
+
+def vocabulary_reach(level: int, coverages: Iterable[float]) -> float:
+    """Progress through the bands as one number, 0 to MAX_BAND.
+
+    It is the sum of every band's coverage, so each learned word adds a little and
+    finishing a band changes nothing by itself. A passed test sets a lower bound.
+    """
+    return min(float(MAX_BAND), max(float(level - 1), sum(coverages), 0.0))
+
+
+def target_ratio(reach: float, switch_speed: float) -> float:
+    """Share of the Chinese words in a reply that may be new (0.05-0.6)."""
     speed = max(0.0, min(1.0, switch_speed))
-    ratio = 0.05 + 0.085 * level + 0.25 * speed
-    return round(max(0.05, min(1.0, ratio)), 4)
+    return round(max(0.05, min(0.6, 0.08 + 0.05 * reach + 0.15 * speed)), 4)
+
+
+def mandarin_share(reach: float, switch_speed: float) -> float:
+    """Share of the reply to write in Mandarin (0.1-0.95)."""
+    speed = max(0.0, min(1.0, switch_speed))
+    return round(max(0.1, min(0.95, 0.2 + 0.11 * reach + 0.3 * (speed - 0.5))), 4)
 
 
 @dataclass(frozen=True)
 class CodeSwitchResult:
     ratio: float
-    total_words: int
+    chinese_words: int
     unknown_count: int
     allowance: int
     passed: bool
@@ -43,29 +50,21 @@ class CodeSwitchResult:
 
 
 def validate(tokens: list[dict[str, Any]], ratio: float) -> CodeSwitchResult:
-    total_words = sum(1 for t in tokens if t.get("lang") in ("zh", "en"))
+    chinese_words = sum(1 for t in tokens if t.get("lang") == "zh")
     unknown = [
         i
         for i, t in enumerate(tokens)
         if t.get("lang") == "zh" and not t.get("known") and not t.get("is_target")
     ]
-    allowance = math.ceil(ratio * total_words - 1e-9) if total_words else 0
+    allowance = (
+        max(MIN_NEW_WORDS, math.ceil(ratio * chinese_words - 1e-9)) if chinese_words else 0
+    )
     extra = tuple(unknown[allowance:])
     return CodeSwitchResult(
         ratio=ratio,
-        total_words=total_words,
+        chinese_words=chinese_words,
         unknown_count=len(unknown),
         allowance=allowance,
         passed=len(unknown) <= allowance,
         extra_indexes=extra,
-    )
-
-
-def regeneration_feedback(result: CodeSwitchResult) -> str:
-    return (
-        "That reply used "
-        f"{result.unknown_count} Chinese words the student has not learned, but the "
-        f"allowance for a reply of {result.total_words} words is {result.allowance}. "
-        "Rewrite it. Use only known words and the target words in hanzi, plus English "
-        "for anything else. Keep the same meaning and keep it short."
     )

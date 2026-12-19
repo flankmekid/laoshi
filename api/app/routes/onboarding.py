@@ -9,7 +9,7 @@ from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user, require_llm
 from app.schemas import BAND_LABELS, ChatReply, MAX_BAND
-from app.services.codeswitch import target_ratio
+from app.services.codeswitch import mandarin_share, target_ratio, vocabulary_reach
 from app.services.context import (
     build_prompt_context,
     normalize_style,
@@ -23,6 +23,7 @@ from app.services.store import (
     get_active_character,
     settings_from_profile,
 )
+from app.services.usage import BudgetExceeded, PriceUnknown
 from app.timeutil import utcnow
 
 router = APIRouter(prefix="/api")
@@ -55,19 +56,12 @@ async def onboarding_greeting(
         now=now,
         tz=request.app.state.settings.laoshi_tz,
     )
-    style = normalize_style(character)
-    coverage = next(
-        (band.coverage for band in context.estimate.bands if band.band == level), 0.0
+    speed = float(normalize_style(character).get("switch_speed", 0.5))
+    reach = vocabulary_reach(level, (band.coverage for band in context.estimate.bands))
+    context.ratio = target_ratio(reach, speed)
+    context.document.update(
+        level=level, ratio=context.ratio, share=mandarin_share(reach, speed)
     )
-    ratio = target_ratio(
-        level,
-        float(style.get("switch_speed", 0.5)),
-        level_coverage=coverage,
-        speak_only_chinese=context.estimate.only_chinese,
-    )
-    context.document["level"] = level
-    context.document["ratio"] = ratio
-    context.ratio = ratio
     memories, mistakes = await prompt_materials(
         conn, user.id, request.app.state.embedder, "first lesson introduction"
     )
@@ -95,13 +89,15 @@ async def onboarding_greeting(
             max_tokens=450,
             model=settings.get("llm_model") or None,
         )
-    except HTTPException:
+    except (HTTPException, BudgetExceeded, PriceUnknown):
         raise
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=502, detail="laoshi could not say hello") from e
     speech = getattr(request.app.state, "speech", None)
     audio_url = (
-        await audio_url_or_none(speech, text=value.reply, character=character, settings=settings)
+        await audio_url_or_none(
+            speech, text=value.reply, character=character, settings=settings, owner=user.id
+        )
         if speech is not None
         else None
     )

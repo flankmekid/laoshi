@@ -7,13 +7,14 @@
 
 	let {
 		disabled = false,
+		recording = $bindable(false),
 		ontext
 	}: {
 		disabled?: boolean;
-		ontext: (text: string, tones?: ToneReport | null) => Promise<void> | void;
+		recording?: boolean;
+		ontext: (text: string, tones?: ToneReport | null) => void;
 	} = $props();
 
-	let recording = $state(false);
 	let starting = $state(false);
 	let transcribing = $state(false);
 	let error = $state<string | null>(null);
@@ -125,13 +126,8 @@
 				body: form
 			});
 			const text = (result.text ?? '').trim();
-			if (!text) {
-				error = "I didn't catch that. Try again.";
-				status = '';
-			} else {
-				status = `Heard: ${text}`;
-				await ontext(text, result.tones ?? null);
-			}
+			if (text) ontext(text, result.tones ?? null);
+			else error = "I didn't catch that. Try again.";
 		} catch (cause) {
 			error =
 				cause instanceof ApiError
@@ -139,8 +135,8 @@
 					: cause instanceof Error
 						? cause.message
 						: 'Could not transcribe that.';
-			status = '';
 		} finally {
+			status = '';
 			transcribing = false;
 			recorder = null;
 			chunks = [];

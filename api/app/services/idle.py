@@ -13,6 +13,7 @@ from app.services.context import build_prompt_context
 from app.services.generation import complete_validated_many
 from app.services.prompts import mode_idle
 from app.schemas import IdleBatch
+from app.services.usage import purpose
 from app.timeutil import study_day
 
 log = logging.getLogger("laoshi.idle")
@@ -59,21 +60,22 @@ async def _generate(
             count=count,
         ),
     )
-    value, token_lists, results = await complete_validated_many(
-        llm=llm,
-        conn=conn,
-        user_id=user_id,
-        context=context,
-        schema=IdleBatch,
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": "Write the lines now."},
-        ],
-        get_texts=lambda v: [line.text for line in v.lines],
-        temperature=0.8,
-        max_tokens=1200,
-        model=settings.get("llm_model") or None,
-    )
+    with purpose("idle"):
+        value, token_lists, results = await complete_validated_many(
+            llm=llm,
+            conn=conn,
+            user_id=user_id,
+            context=context,
+            schema=IdleBatch,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": "Write the lines now."},
+            ],
+            get_texts=lambda v: [line.text for line in v.lines],
+            temperature=0.8,
+            max_tokens=1200,
+            model=settings.get("llm_model") or None,
+        )
     valid: list[dict[str, Any]] = []
     for line, tokens, result in zip(value.lines, token_lists, results):
         if result.passed:

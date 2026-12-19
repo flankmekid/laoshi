@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "kind": "static-poses",
+  "faceAtlas": "face.json",
+  "canvas": {
+    "width": 768,
+    "height": 1024
+  },
+  "anchor": {
+    "y": 1,
+    "x": 0.5
+  },
+  "defaultPose": "book",
+  "poses": {
+    "book": "book.png",
+    "welcome": "welcome.png",
+    "listen": "listen.png",
+    "explain": "explain.png",
+    "think": "think.png",
+    "concern": "concern.png",
+    "laugh": "laugh.png",
+    "proud": "proud.png",
+    "read": "read.png",
+    "surprise": "surprise.png",
+    "tease": "tease.png",
+    "wry": "wry.png"
+  },
+  "backgrounds": {
+    "portrait": "study-portrait.jpg",
+    "landscape": "study-landscape.jpg"
+  },
+  "backgroundVariants": {
+    "rainNight": {
+      "portrait": "study-rain-portrait.jpg",
+      "landscape": "study-rain-landscape.jpg"
+    },
+    "morning": {
+      "portrait": "study-morning-portrait.jpg",
+      "landscape": "study-morning-landscape.jpg"
+    },
+    "sunset": {
+      "portrait": "study-sunset-portrait.jpg",
+      "landscape": "study-sunset-landscape.jpg"
+    },
+    "winter": {
+      "portrait": "study-winter-portrait.jpg",
+      "landscape": "study-winter-landscape.jpg"
+    }
+  },
+  "expressions": {
+    "neutral": "listen",
+    "happy": "laugh",
+    "thinking": "think",
+    "proud": "proud",
+    "gentle_disappointed": "concern",
+    "surprised": "surprise"
+  },
+  "outfits": {
+    "moonlight": "moonlight/manifest.json"
+  }
+}

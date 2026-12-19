@@ -1,4 +1,4 @@
-import { api } from './api';
+import { sync } from './offline/sync.svelte';
 import type { Me } from './types';
 
 class AppState {
@@ -13,7 +13,7 @@ class AppState {
 			this.loading = true;
 			this.error = null;
 			try {
-				this.me = await api<Me>('/api/me');
+				this.me = (await sync.read<Me>('/api/me')).data;
 			} catch (error) {
 				this.error = error instanceof Error ? error.message : 'Could not load your profile.';
 			} finally {

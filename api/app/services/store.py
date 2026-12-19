@@ -11,11 +11,9 @@ from psycopg import AsyncConnection
 
 from app.schemas import DEFAULT_SETTINGS, UserSettings
 from app.services.embeddings import Embedder
-from app.services.tokenize import candidate_words, segment_text
+from app.services.tokenize import candidate_words, parts_of, segment_text
 
-DEFAULT_PERSONALITY = (
-    "Warm, patient and playful. Loves small jokes and celebrates effort."
-)
+DEFAULT_NAME = "林月"
 DEFAULT_TEACHING_STYLE = {
     "correction_strictness": "inline",
     "pace": 0.5,
@@ -49,7 +47,7 @@ async def ensure_user(conn: AsyncConnection, user_id: str, email: str | None) ->
             "insert into public.characters (user_id, name, personality, teaching_style, active) "
             "select %s, %s, %s, %s::jsonb, true "
             "where not exists (select 1 from public.characters where user_id = %s)",
-            (user_id, "Laoshi", DEFAULT_PERSONALITY, json.dumps(DEFAULT_TEACHING_STYLE), user_id),
+            (user_id, DEFAULT_NAME, "", json.dumps(DEFAULT_TEACHING_STYLE), user_id),
         )
     row = await conn.execute(
         "select user_id, display_name, avatar_url, created_at, settings "
@@ -194,7 +192,12 @@ async def retrieve_memories(
     query_text: str,
     limit: int = 8,
 ) -> list[dict[str, Any]]:
-    """Top memories by vector similarity plus the most recent ones, de-duplicated."""
+    """Top memories by vector similarity plus the most recent ones, de-duplicated.
+
+    Nothing is returned while the learner has memory switched off.
+    """
+    if not settings_from_profile(await get_profile(conn, user_id))["memory_enabled"]:
+        return []
     found: dict[int, dict[str, Any]] = {}
 
     if query_text.strip():
@@ -202,7 +205,8 @@ async def retrieve_memories(
             vector = (await embedder.embed([query_text], query=True))[0]
             cur = await conn.execute(
                 "select id, kind, content, importance, created_at "
-                "from public.memories where user_id = %s and embedding is not null "
+                "from public.memories where user_id = %s and status = 'active' "
+                "and embedding is not null "
                 "order by embedding <=> %s::vector limit %s",
                 (user_id, vector_literal(vector), limit),
             )
@@ -214,7 +218,7 @@ async def retrieve_memories(
 
     cur = await conn.execute(
         "select id, kind, content, importance, created_at "
-        "from public.memories where user_id = %s "
+        "from public.memories where user_id = %s and status = 'active' "
         "order by created_at desc limit %s",
         (user_id, max(2, limit - 4)),
     )
@@ -248,26 +252,30 @@ async def record_mistake(
     category: str,
     example: str = "",
     correction: str = "",
+    session_id: str | None = None,
 ) -> None:
     example = (example or "").strip()[:1000]
     correction = (correction or "").strip()[:1000]
-    found = await conn.execute(
-        "select id from public.mistakes "
-        "where user_id = %s and category = %s and example = %s and correction = %s limit 1",
+    cur = await conn.execute(
+        "update public.mistakes set count = count + 1, last_seen = now() where id = ("
+        "  select id from public.mistakes "
+        "  where user_id = %s and category = %s and example = %s and correction = %s limit 1"
+        ") returning id",
         (user_id, category, example, correction),
     )
-    existing = await found.fetchone()
-    if existing:
-        await conn.execute(
-            "update public.mistakes set count = count + 1, last_seen = now() where id = %s",
-            (existing["id"],),
-        )
-    else:
-        await conn.execute(
+    row = await cur.fetchone()
+    if row is None:
+        cur = await conn.execute(
             "insert into public.mistakes (user_id, category, example, correction) "
-            "values (%s, %s, %s, %s)",
+            "values (%s, %s, %s, %s) returning id",
             (user_id, category, example, correction),
         )
+        row = await cur.fetchone()
+    # The link lets a forgotten chat take its mistakes with it.
+    await conn.execute(
+        "insert into public.mistake_events (user_id, mistake_id, session_id) values (%s, %s, %s)",
+        (user_id, row["id"], session_id),
+    )
 
 
 async def word_by_hanzi(
@@ -291,11 +299,12 @@ async def segment_with_status(
     known_ids: set[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Tokenize `text`, looking up jieba pieces in `words` and grading known/target."""
-    pieces = candidate_words(text)
+    words = candidate_words(text)
+    pieces = list({part for word in words for part in (word, *parts_of(word))})
     vocab: dict[str, dict[str, Any]] = {}
     if pieces:
         cur = await conn.execute(
-            "select distinct on (hanzi) id, hanzi, pinyin, meanings, hsk_band "
+            "select distinct on (hanzi) id, hanzi, traditional, pinyin, meanings, hsk_band "
             "from public.words where hanzi = any(%s) "
             "order by hanzi, (hsk_band is null), hsk_band nulls last, id",
             (pieces,),

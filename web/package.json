@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-strokes.mjs",
     "dev": "vite dev --host 0.0.0.0",
+    "prebuild": "node scripts/copy-strokes.mjs",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
@@ -14,13 +16,16 @@
     "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/karla": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
-    "pixi.js": "^8.23.0"
+    "pixi.js": "^8.23.0",
+    "gsap": "^3.15.1"
   },
   "devDependencies": {
     "@sveltejs/adapter-node": "^5.5.8",
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/node": "^24.0.0",
+    "fake-indexeddb": "^6.2.9",
+    "hanzi-writer-data": "^2.0.1",
     "svelte": "^5.61.0",
     "svelte-check": "^4.8.0",
     "typescript": "^5.9.3",

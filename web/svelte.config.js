@@ -5,7 +5,11 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 const config = {
 	preprocess: vitePreprocess(),
 	kit: {
-		adapter: adapter({ out: 'build' })
+		adapter: adapter({ out: 'build' }),
+		// The offline shell is one page for every address, so its links cannot be relative.
+		paths: { relative: false },
+		// The layout registers it, and only in production builds.
+		serviceWorker: { register: false }
 	}
 };
 

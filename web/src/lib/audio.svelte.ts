@@ -1,8 +1,19 @@
-import { fetchAudioBlob } from './api';
+import { fetchAudioBlob, postJson } from './api';
+import { sync } from './offline/sync.svelte';
 
 // 0.1s of silence, used once per page to unlock HTMLAudioElement playback on iOS.
 const SILENT_WAV =
 	'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+/** Address of the recording for a text. Known addresses also work offline. */
+export async function speechUrl(text: string): Promise<string> {
+	const key = `speech:${text}`;
+	const known = await sync.recall<string>(key);
+	if (known) return known;
+	const { audio_url } = await postJson<{ audio_url: string }>('/api/voice/tts', { text });
+	await sync.remember(key, audio_url);
+	return audio_url;
+}
 
 class AudioPlayer {
 	playing = $state(false);
@@ -92,7 +103,7 @@ class AudioPlayer {
 		this.playing = false;
 		this.currentUrl = null;
 		try {
-			const blob = await fetchAudioBlob(url);
+			const blob = (await sync.savedAudio(url)) ?? (await fetchAudioBlob(url));
 			const objectUrl = URL.createObjectURL(blob);
 			if (id !== this.playId) {
 				URL.revokeObjectURL(objectUrl);
@@ -120,6 +131,16 @@ class AudioPlayer {
 			return false;
 		} finally {
 			if (id === this.playId) this.loading = false;
+		}
+	}
+
+	/** Say a word or sentence. Returns false with `error` set when it cannot be heard. */
+	async say(text: string): Promise<boolean> {
+		try {
+			return await this.play(await speechUrl(text));
+		} catch (error) {
+			this.error = error instanceof Error ? error.message : 'Voice is not available right now.';
+			return false;
 		}
 	}
 

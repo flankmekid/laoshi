@@ -1,157 +1,210 @@
 <script lang="ts">
-	import { wordPopup } from '$lib/wordpopup.svelte';
-	import { postJson, ApiError } from '$lib/api';
+	import { appear } from '$lib/enter';
+	import { goto } from '$app/navigation';
+	import { api } from '$lib/api';
+	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
+	import { hanziIn } from '$lib/ink/strokes';
+	import { sync } from '$lib/offline/sync.svelte';
+	import { writtenToken } from '$lib/script';
+	import { wordPopup } from '$lib/wordpopup.svelte';
 	import Icon from './Icon.svelte';
 
-	let sheet = $state<HTMLElement | null>(null);
-	let adding = $state(false);
-	let result = $state<'idle' | 'added' | 'already'>('idle');
+	interface Forms {
+		hanzi: string;
+		traditional: string | null;
+		pinyin: string;
+		jyutping: string | null;
+	}
+
+	let dialog = $state<HTMLDialogElement | null>(null);
+	let deck = $state<'no' | 'saving' | 'yes'>('no');
+	let noted = $state(false);
+	let forms = $state<Forms | null>(null);
 	let message = $state<string | null>(null);
 
+	let token = $derived(wordPopup.token);
+	let inDeck = $derived(token?.known || deck === 'yes');
+
 	$effect(() => {
-		if (wordPopup.open) {
-			result = 'idle';
-			adding = false;
+		if (!dialog) return;
+		if (wordPopup.open && !dialog.open) {
+			deck = 'no';
+			noted = false;
+			forms = null;
 			message = null;
-			queueMicrotask(() => sheet?.focus());
+			dialog.showModal();
+			appear(dialog, 16);
+		} else if (!wordPopup.open && dialog.open) {
+			dialog.close();
 		}
 	});
 
-	async function add() {
-		const token = wordPopup.token;
+	async function addToDeck() {
 		if (!token) return;
-		adding = true;
-		message = null;
-		try {
-			const item = token.word_id
-				? { word_id: token.word_id }
-				: { hanzi: token.text, pinyin: token.pinyin ?? undefined, meanings: token.meanings ?? [] };
-			const response = await postJson<{ added: number; items: { added: boolean }[] }>(
-				'/api/words/deck',
-				{ items: [item], added_from: wordPopup.source }
-			);
-			result = response.items[0]?.added ? 'added' : 'already';
-		} catch (error) {
-			message = error instanceof ApiError ? error.message : 'Could not add this word.';
-		} finally {
-			adding = false;
+		deck = 'saving';
+		const item = token.word_id
+			? { word_id: token.word_id }
+			: { hanzi: token.text, pinyin: token.pinyin ?? undefined, meanings: token.meanings };
+		const result = await sync.record({
+			deck: { items: [item], added_from: wordPopup.source }
+		});
+		if (result?.status === 'rejected') {
+			deck = 'no';
+			message = result.detail ?? 'This word could not be added.';
+		} else {
+			deck = 'yes';
 		}
+	}
+
+	async function addToNotebook() {
+		if (!token) return;
+		noted = true;
+		await sync.record({
+			notebook: {
+				kind: 'word',
+				title: token.text,
+				body: (token.meanings ?? []).join('; '),
+				word_id: token.word_id,
+				session_id: wordPopup.place.sessionId,
+				data: { pinyin: token.pinyin, context: wordPopup.place.sentence }
+			}
+		});
 	}
 
 	async function speak() {
-		const token = wordPopup.token;
 		if (!token) return;
 		message = null;
+		await audioPlayer.unlock();
+		if (!(await audioPlayer.say(token.text))) message = audioPlayer.error;
+	}
+
+	async function compare() {
+		if (!token?.word_id) return;
 		try {
-			const response = await postJson<{ audio_url: string }>('/api/voice/tts', {
-				text: token.text
-			});
-			const ok = await audioPlayer.play(response.audio_url);
-			if (!ok) message = audioPlayer.error ?? 'Audio could not be played.';
+			forms = await api<Forms>(`/api/words/${token.word_id}/forms`);
 		} catch (error) {
-			message = error instanceof ApiError ? error.message : 'Voice is not available right now.';
+			message = error instanceof Error ? error.message : 'The other forms could not be loaded.';
 		}
+	}
+
+	function practice() {
+		if (!token) return;
+		const text = token.text;
+		wordPopup.close();
+		void goto(`/ink?text=${encodeURIComponent(text)}`);
 	}
 </script>
 
-<svelte:window
-	onkeydown={(event) => {
-		if (event.key === 'Escape') wordPopup.close();
+<dialog
+	bind:this={dialog}
+	class="sheet"
+	aria-labelledby="word-sheet-hanzi"
+	onclose={() => wordPopup.close()}
+	onclick={(event) => {
+		if (event.target === dialog) wordPopup.close();
 	}}
-/>
-
-{#if wordPopup.open && wordPopup.token}
-	<div
-		class="backdrop"
-		role="presentation"
-		onclick={(event) => {
-			if (event.target === event.currentTarget) wordPopup.close();
-		}}
-	></div>
-	<dialog
-		open
-		class="sheet"
-		bind:this={sheet}
-		tabindex="-1"
-		aria-modal="true"
-		aria-labelledby="word-sheet-hanzi"
-	>
-		<button class="close" type="button" aria-label="Close word details" onclick={() => wordPopup.close()}>
-			<Icon name="x" size={22} />
-		</button>
-		<div class="top">
-			<div>
-				<div class="hanzi cjk-display" id="word-sheet-hanzi">{wordPopup.token.text}</div>
-				<div class="pinyin">{wordPopup.token.pinyin || '—'}</div>
-			</div>
-			<button class="speak" type="button" aria-label="Hear this word" onclick={speak}>
-				<Icon name="volume" size={22} />
+>
+	{#if token}
+		<div class="body">
+			<button class="close" type="button" aria-label="Close" onclick={() => wordPopup.close()}>
+				<Icon name="x" size={22} />
 			</button>
-		</div>
-		{#if wordPopup.token.meanings?.length}
-			<ul class="meanings">
-				{#each wordPopup.token.meanings as meaning (meaning)}
-					<li>{meaning}</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="muted">No dictionary gloss yet. Add it to your deck and ask laoshi about it.</p>
-		{/if}
-		<div class="actions">
-			{#if wordPopup.token.known}
-				<span class="chip chip-known"><Icon name="check" size={15} /> In your deck</span>
-			{:else if result === 'added'}
-				<span class="chip chip-known"><Icon name="check" size={15} /> Added to your deck</span>
-			{:else if result === 'already'}
-				<span class="chip">Already in your deck</span>
-			{:else}
-				<button class="btn btn-primary" type="button" onclick={add} disabled={adding}>
-					{adding ? 'Adding…' : 'Add to deck'}
+			<div class="top">
+				<div>
+					<div class="hanzi cjk-display" lang="zh" id="word-sheet-hanzi">
+						{writtenToken(token, appState.me?.settings.script)}
+					</div>
+					<div class="pinyin">{token.pinyin ?? ''}</div>
+				</div>
+				<button class="speak" type="button" aria-label="Hear this word" onclick={speak}>
+					<Icon name="volume" size={22} />
 				</button>
+			</div>
+			{#if token.meanings?.length}
+				<ul class="meanings">
+					{#each token.meanings as meaning, index (index)}<li>{meaning}</li>{/each}
+				</ul>
+			{:else}
+				<p class="muted">This word is not in the dictionary yet.</p>
 			{/if}
+			{#if forms}
+				<dl class="forms">
+					<div><dt>Simplified</dt><dd lang="zh-Hans">{forms.hanzi}</dd></div>
+					<div><dt>Traditional</dt><dd lang="zh-Hant">{forms.traditional ?? forms.hanzi}</dd></div>
+					<div><dt>Mandarin</dt><dd>{forms.pinyin}</dd></div>
+					<div><dt>Cantonese</dt><dd>{forms.jyutping ?? 'No reading listed'}</dd></div>
+				</dl>
+			{/if}
+			<div class="actions">
+				{#if inDeck}
+					<span class="chip chip-known"><Icon name="check" size={15} /> In your deck</span>
+				{:else}
+					<button
+						class="btn btn-primary"
+						type="button"
+						onclick={addToDeck}
+						disabled={deck === 'saving'}>Add to deck</button
+					>
+				{/if}
+				<button class="btn btn-ghost" type="button" onclick={addToNotebook} disabled={noted}>
+					{noted ? 'In your Notebook' : 'Save to Notebook'}
+				</button>
+				{#if hanziIn(token.text).length}
+					<button class="btn btn-quiet" type="button" onclick={practice}>
+						<Icon name="brush" size={18} /> Write it
+					</button>
+				{/if}
+				{#if token.word_id && !forms}
+					<button class="btn btn-quiet" type="button" onclick={compare}>
+						Traditional and Cantonese
+					</button>
+				{/if}
+			</div>
+			{#if message}<p class="error-box" role="alert">{message}</p>{/if}
 		</div>
-		{#if message}
-			<p class="error-box" role="alert">{message}</p>
-		{/if}
-	</dialog>
-{/if}
+	{/if}
+</dialog>
 
 <style>
-	.backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 60;
+	.sheet {
+		width: min(480px, calc(100vw - 24px));
+		max-height: calc(100dvh - 24px);
+		margin: auto auto calc(12px + var(--safe-bottom));
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-lg);
+		background: var(--card);
+		color: var(--ink);
+		box-shadow: var(--shadow);
+	}
+
+	.sheet::backdrop {
 		background: var(--overlay);
 	}
 
-	.sheet {
-		position: fixed;
-		z-index: 61;
-		left: 50%;
-		bottom: calc(12px + var(--safe-bottom));
-		right: auto;
-		margin: 0;
-		transform: translateX(-50%);
-		width: min(480px, calc(100vw - 24px));
-		padding: 22px 22px 20px;
-		background: var(--card);
-		border: 1px solid var(--line);
-		border-radius: var(--radius-lg);
-		box-shadow: var(--shadow);
-		animation: sheet-in 320ms ease both;
+	.body {
+		position: relative;
+		padding: 22px;
 	}
 
-	@keyframes sheet-in {
-		from {
-			opacity: 0;
-			transform: translate(-50%, 12px);
-		}
+	.forms {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px 16px;
+		margin: 16px 0 0;
+		padding: 14px 0 0;
+		border-top: 1px solid var(--line);
+	}
 
-		to {
-			opacity: 1;
-			transform: translate(-50%, 0);
-		}
+	.forms dt {
+		font-size: var(--text-xs);
+		color: var(--muted);
+	}
+
+	.forms dd {
+		margin: 0;
+		font-size: 1.2rem;
 	}
 
 	.close {
@@ -224,6 +277,7 @@
 
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
 		margin-top: 18px;

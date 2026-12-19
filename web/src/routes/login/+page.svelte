@@ -29,11 +29,10 @@
 			<p class="kicker">A private Mandarin study room</p>
 			<h1>Start in English.<br /><span class="cinnabar">Earn your way</span> into Chinese.</h1>
 			<p class="lede">
-				laoshi is a tutor who speaks a little more hanzi as you learn. Every conversation is
-				a short, focused lesson: review, practice, or level progress.
+				Talk with 林月 about anything. She uses a little more Chinese as you learn it.
 			</p>
 			<div class="portrait">
-				<img src="/avatar/fallback.png" alt="laoshi, a friendly illustrated Mandarin tutor" />
+				<img src="/yue/v1/welcome.png" alt="林月, your Mandarin teacher" />
 				<div class="aside-note">
 					<span class="note-label">Today's first words</span>
 					<span class="cjk-display note-hanzi">你好</span>
@@ -42,7 +41,7 @@
 			</div>
 			<p class="footline">
 				<span class="seal" aria-hidden="true">老师</span>
-				<span>One learner. One account. Built to be used every day.</span>
+				<span>One learner. One account. Yours every day.</span>
 			</p>
 		</div>
 	</section>

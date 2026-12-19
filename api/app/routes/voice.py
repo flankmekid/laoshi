@@ -1,4 +1,6 @@
 import logging
+import math
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
@@ -9,9 +11,10 @@ from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user
 from app.schemas import TtsIn
-from app.services.speech import SpeechError
+from app.services.speech import SpeechError, audio_url
 from app.services.store import ensure_user, get_active_character, settings_from_profile
-from app.services.tone import ToneError, analyze_tone
+from app.services.tone import ToneError, analyze_tone, recording_seconds
+from app.services.usage import PriceUnknown, Reservation, purpose
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger("laoshi.voice")
@@ -24,6 +27,23 @@ def _speech(request: Request):
     if speech is None or not speech.enabled:
         raise HTTPException(status_code=503, detail="voice is switched off")
     return speech
+
+
+async def _reserve_stt(request: Request, provider: str, audio: bytes) -> Reservation | None:
+    """Charge cloud transcription by the measured length, in whole minutes."""
+    if provider == "local":
+        return None
+    price = request.app.state.settings.stt_cloud_usd_per_minute
+    if price is None:
+        raise PriceUnknown("cloud transcription has no price; set STT_CLOUD_USD_PER_MINUTE")
+    try:
+        minutes = math.ceil(await run_in_threadpool(recording_seconds, audio) / 60)
+    except ToneError as e:
+        raise HTTPException(status_code=422, detail="this recording cannot be read") from e
+    with purpose("speech"):
+        return await request.app.state.meter.reserve(
+            provider=provider, model="transcription", amount=Decimal(str(price)) * minutes
+        )
 
 
 @router.post("/voice/stt")
@@ -44,6 +64,7 @@ async def transcribe(
     if len(data) < 200:
         raise HTTPException(status_code=422, detail="recording is empty")
     chosen = provider or settings.get("stt_provider") or "local"
+    reservation = await _reserve_stt(request, chosen, data)
     try:
         result = await speech.stt(
             audio=data,
@@ -54,6 +75,10 @@ async def transcribe(
         )
     except SpeechError as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
+    finally:
+        # The provider reports no duration, so the reserved minutes are the recorded cost.
+        if reservation is not None:
+            await request.app.state.meter.settle(reservation, reservation.amount)
     tones = None
     if tone and result.get("words"):
         try:
@@ -78,11 +103,16 @@ async def synthesize(
     speech = _speech(request)
     provider = body.provider or settings.get("tts_provider") or "local"
     voice = body.voice_id if body.voice_id is not None else character.get("voice_id")
+    cur = await conn.execute(
+        "select 1 from public.words where hanzi = %s or example_zh = %s limit 1",
+        (body.text, body.text),
+    )
+    owner = None if await cur.fetchone() else user.id
     try:
-        name = await speech.tts(text=body.text, voice_id=voice, provider=provider)
+        name = await speech.tts(text=body.text, voice_id=voice, provider=provider, owner=owner)
     except SpeechError as e:
         raise HTTPException(status_code=503, detail=str(e)) from e
-    return {"audio_url": f"/api/audio/{name}", "provider": provider}
+    return {"audio_url": audio_url(name), "provider": provider}
 
 
 @router.get("/voice/voices")
@@ -120,7 +150,7 @@ async def audio_file(
     if speech is None:
         raise HTTPException(status_code=404, detail="audio not found")
     path = speech.store.path(name)
-    if path is None or not path.exists():
+    if path is None or not path.exists() or not speech.store.readable_by(name, user.id):
         raise HTTPException(status_code=404, detail="audio not found")
     media_type = "audio/wav" if path.suffix == ".wav" else "application/octet-stream"
     return FileResponse(

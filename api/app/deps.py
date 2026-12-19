@@ -4,6 +4,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth import AuthError, AuthUser
 from app.services.llm import LLMClient
+from app.services.usage import bill_to
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -19,7 +20,7 @@ async def current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        return await run_in_threadpool(
+        user = await run_in_threadpool(
             request.app.state.verifier.verify, credentials.credentials
         )
     except AuthError as e:
@@ -28,6 +29,8 @@ async def current_user(
             detail="invalid or expired session",
             headers={"WWW-Authenticate": "Bearer"},
         ) from e
+    bill_to(user.id)
+    return user
 
 
 def require_llm(request: Request) -> LLMClient:

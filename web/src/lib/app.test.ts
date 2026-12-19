@@ -26,7 +26,18 @@ function me(known: number, learning: number): Me {
 			translations: 'auto',
 			onboarding_step: 'done',
 			onboarding_completed: true,
-			placement_band: 0
+			placement_band: 0,
+			chat_words_per_day: 3,
+			skill_focus: [],
+			pinyin: 'all',
+			script: 'simplified',
+			ui_immersion: 'off',
+			familiarity: 'friendly',
+			memory_enabled: true,
+			teacher_messages: true,
+			web_lookup: true,
+			outfit: 'calligraphy',
+			room: 'overcast'
 		},
 		character: {
 			id: 'c1',

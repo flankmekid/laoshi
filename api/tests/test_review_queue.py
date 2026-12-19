@@ -1,8 +1,7 @@
 """DB-backed contract test for the review queue.
 
-It runs against the Postgres in DATABASE_URL and rolls everything back, so it
-never leaves a test card, review log or user behind. Without a database it is
-skipped. psycopg's async mode needs a selector event loop on Windows.
+It runs against the throwaway database from conftest.py and rolls everything back.
+psycopg's async mode needs a selector event loop on Windows.
 """
 
 from __future__ import annotations
@@ -85,7 +84,6 @@ async def _scenario() -> None:
         for item, rating in zip(initial["new"], [2, 2, 2, 2, 3], strict=True):
             response = await review_answer(
                 ReviewAnswerIn(user_word_id=item["user_word_id"], rating=rating),
-                request,
                 user,
                 conn,
             )
@@ -125,7 +123,7 @@ async def _scenario() -> None:
         await conn.close()
 
 
-def test_grading_every_card_only_leaves_due_cards_in_the_reloaded_queue():
+def test_grading_every_card_only_leaves_due_cards_in_the_reloaded_queue(database_url):
     policy = asyncio.get_event_loop_policy()
     try:
         if sys.platform == "win32":

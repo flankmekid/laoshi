@@ -1,0 +1,434 @@
+[
+  {
+    "id": "introductions",
+    "title": "Meeting someone",
+    "title_zh": "认识一下",
+    "summary": "Say your name, where you are from, and ask the same back.",
+    "minutes": 15,
+    "objectives": [
+      "Greet someone and give your name",
+      "Say which country you are from",
+      "Ask a question with 吗 and 什么"
+    ],
+    "words": ["你好", "叫", "什么", "名字", "是", "哪", "人", "认识", "高兴", "也"],
+    "steps": [
+      {
+        "kind": "words",
+        "title": "The words you need",
+        "note": "Tap a word to hear it. 高兴 is what people say right after they learn your name."
+      },
+      {
+        "kind": "grammar",
+        "title": "叫 and 是",
+        "explain": "叫 gives your name and 是 links you to a noun. Neither changes for I, you or she. Your country plus 人 makes your nationality.",
+        "examples": [
+          {"zh": "我叫林月。", "en": "My name is Lin Yue."},
+          {"zh": "她是中国人。", "en": "She is Chinese."},
+          {"zh": "我也是学生。", "en": "I'm a student too."}
+        ]
+      },
+      {
+        "kind": "choose",
+        "skill": "context",
+        "word": "叫",
+        "prompt": "我＿＿林月。",
+        "hint": "My name is Lin Yue.",
+        "options": ["叫", "有", "在", "去"],
+        "answer": "叫",
+        "why": "叫 means to be called. It goes straight before the name."
+      },
+      {
+        "kind": "grammar",
+        "title": "Two ways to ask",
+        "explain": "Add 吗 to the end of a statement for a yes or no question. To ask for information, put 什么 or 哪 exactly where the answer will go. The word order does not move.",
+        "examples": [
+          {"zh": "你是老师吗？", "en": "Are you a teacher?"},
+          {"zh": "你叫什么名字？", "en": "What's your name?"},
+          {"zh": "你是哪国人？", "en": "Which country are you from?"}
+        ]
+      },
+      {
+        "kind": "order",
+        "skill": "production",
+        "word": "名字",
+        "prompt": "What's your name?",
+        "tiles": ["名字", "你", "什么", "叫"],
+        "answer": ["你", "叫", "什么", "名字"],
+        "end": "？",
+        "why": "什么 sits where the answer will go, before 名字."
+      },
+      {
+        "kind": "order",
+        "skill": "production",
+        "word": "也",
+        "prompt": "I'm a student too.",
+        "tiles": ["学生", "也", "我", "是"],
+        "answer": ["我", "也", "是", "学生"],
+        "end": "。",
+        "why": "也 always goes before the verb, never at the end."
+      },
+      {
+        "kind": "listen",
+        "skill": "listening",
+        "word": "认识",
+        "say": "认识你很高兴。",
+        "prompt": "What did she say?",
+        "options": ["Nice to meet you.", "I don't know you.", "You look happy today.", "What's your name?"],
+        "answer": "Nice to meet you.",
+        "why": "认识你很高兴 is word for word: knowing you, very happy."
+      },
+      {
+        "kind": "write",
+        "character": "人",
+        "word": "人",
+        "note": "Two strokes, left then right. The second one starts partway down the first."
+      },
+      {
+        "kind": "reading",
+        "title": "第一天",
+        "lines": [
+          {"zh": "今天是第一天。", "en": "Today is the first day."},
+          {"zh": "我认识了一个新朋友。", "en": "I met a new friend."},
+          {"zh": "她叫安娜，是法国人。", "en": "Her name is Anna and she's French."},
+          {"zh": "她也喜欢喝茶。", "en": "She likes drinking tea too."}
+        ],
+        "questions": [
+          {
+            "prompt": "安娜是哪国人？",
+            "options": ["法国人", "中国人", "英国人"],
+            "answer": "法国人"
+          }
+        ]
+      },
+      {
+        "kind": "roleplay",
+        "category": "daily",
+        "topic": "Meeting someone at a tea shop",
+        "setting": "You share a table at a full tea shop. The other person looks up.",
+        "exchanges": [
+          {
+            "them": {"zh": "你好！我叫小文。你叫什么名字？", "en": "Hi! I'm Xiaowen. What's your name?"},
+            "replies": [
+              {"zh": "你好，我叫安迪。", "en": "Hi, I'm Andy.", "good": true},
+              {"zh": "我是名字安迪。", "en": "(I am name Andy.)", "good": false, "why": "Use 叫 for names, or 我的名字是安迪."}
+            ]
+          },
+          {
+            "them": {"zh": "你是哪国人？", "en": "Which country are you from?"},
+            "replies": [
+              {"zh": "我是英国人。", "en": "I'm British.", "good": true},
+              {"zh": "我很英国。", "en": "(I very Britain.)", "good": false, "why": "Nationality is country plus 人 after 是."}
+            ]
+          },
+          {
+            "them": {"zh": "认识你很高兴！", "en": "Nice to meet you!"},
+            "replies": [
+              {"zh": "认识你我也很高兴。", "en": "Nice to meet you too.", "good": true},
+              {"zh": "谢谢，再见。", "en": "Thanks, bye.", "good": true}
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "recap",
+        "points": [
+          "我叫 plus your name",
+          "Country plus 人, after 是",
+          "吗 for yes or no, 什么 and 哪 for information"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ordering-food",
+    "title": "Ordering food",
+    "title_zh": "点菜",
+    "summary": "Get a table, order two dishes, and ask for the bill.",
+    "minutes": 20,
+    "objectives": [
+      "Order with 要 and a measure word",
+      "Say how spicy you want it",
+      "Ask what something costs and pay"
+    ],
+    "words": ["菜单", "要", "点", "米饭", "茶", "水", "辣", "好吃", "多少", "钱", "个", "杯"],
+    "steps": [
+      {
+        "kind": "words",
+        "title": "At the table",
+        "note": "点 means to pick from a menu here. You will also see it in clock times."
+      },
+      {
+        "kind": "grammar",
+        "title": "A number needs a measure word",
+        "explain": "Between a number and a thing, Mandarin puts a measure word. 杯 is for cups, 碗 for bowls, and 个 covers most other things. Before a measure word, two is 两, not 二.",
+        "examples": [
+          {"zh": "我要一杯茶。", "en": "I'd like a cup of tea."},
+          {"zh": "两碗米饭。", "en": "Two bowls of rice."},
+          {"zh": "我要这个。", "en": "I'd like this one."}
+        ]
+      },
+      {
+        "kind": "choose",
+        "skill": "context",
+        "word": "杯",
+        "prompt": "我要一＿＿水。",
+        "hint": "I'd like a glass of water.",
+        "options": ["杯", "本", "只", "张"],
+        "answer": "杯",
+        "why": "杯 counts cups and glasses. 本 is for books, 只 for animals, 张 for flat things."
+      },
+      {
+        "kind": "order",
+        "skill": "production",
+        "word": "杯",
+        "prompt": "I'd like two cups of tea.",
+        "tiles": ["茶", "两", "我", "杯", "要"],
+        "answer": ["我", "要", "两", "杯", "茶"],
+        "end": "。",
+        "why": "Number, then measure word, then the thing: 两杯茶."
+      },
+      {
+        "kind": "grammar",
+        "title": "Less, more, not",
+        "explain": "别 asks someone not to do something. 一点儿 softens a request. Put 太 in front of a quality that is too much.",
+        "examples": [
+          {"zh": "别太辣。", "en": "Not too spicy."},
+          {"zh": "这个菜很辣吗？", "en": "Is this dish very spicy?"},
+          {"zh": "我想喝一点儿水。", "en": "I'd like to drink a little water."}
+        ]
+      },
+      {
+        "kind": "listen",
+        "skill": "listening",
+        "word": "辣",
+        "say": "这个菜有点儿辣，可以吗？",
+        "prompt": "What is the waiter checking?",
+        "options": ["If some spice is all right", "If you want more rice", "If you are ready to pay", "If the tea is hot"],
+        "answer": "If some spice is all right",
+        "why": "有点儿辣 is a bit spicy. 可以吗 asks if that is OK."
+      },
+      {
+        "kind": "choose",
+        "skill": "context",
+        "word": "多少",
+        "prompt": "一共＿＿钱？",
+        "hint": "How much is it altogether?",
+        "options": ["多少", "什么", "哪", "怎么"],
+        "answer": "多少",
+        "why": "多少钱 is the fixed way to ask a price."
+      },
+      {
+        "kind": "write",
+        "character": "水",
+        "word": "水",
+        "note": "Start with the hook in the middle, then the left side, then the two strokes on the right."
+      },
+      {
+        "kind": "reading",
+        "title": "小饭馆",
+        "lines": [
+          {"zh": "学校旁边有一个小饭馆。", "en": "There's a small restaurant next to the school."},
+          {"zh": "那里的面条很好吃，也不贵。", "en": "The noodles there are very good and not expensive."},
+          {"zh": "我常常点一碗面条和一杯茶。", "en": "I often order a bowl of noodles and a cup of tea."},
+          {"zh": "老板认识我，每次都问：“今天要辣的吗？”", "en": "The owner knows me and asks every time, \"Spicy today?\""}
+        ],
+        "questions": [
+          {
+            "prompt": "“我”常常点什么？",
+            "options": ["面条和茶", "米饭和水", "饺子和茶"],
+            "answer": "面条和茶"
+          }
+        ]
+      },
+      {
+        "kind": "roleplay",
+        "category": "food",
+        "topic": "Ordering dinner at a small restaurant",
+        "setting": "A small noodle place. The owner comes over with a menu.",
+        "exchanges": [
+          {
+            "them": {"zh": "你好，几个人？", "en": "Hello, how many people?"},
+            "replies": [
+              {"zh": "两个人。", "en": "Two people.", "good": true},
+              {"zh": "二个人。", "en": "(Two people.)", "good": false, "why": "Before a measure word, two is 两."}
+            ]
+          },
+          {
+            "them": {"zh": "你们要吃什么？", "en": "What would you like to eat?"},
+            "replies": [
+              {"zh": "我要一碗面条，别太辣。", "en": "I'd like a bowl of noodles, not too spicy.", "good": true},
+              {"zh": "我要一面条。", "en": "(I want one noodle.)", "good": false, "why": "The number needs a measure word: 一碗面条."}
+            ]
+          },
+          {
+            "them": {"zh": "好的。还要别的吗？", "en": "All right. Anything else?"},
+            "replies": [
+              {"zh": "再要两杯茶，谢谢。", "en": "Two cups of tea as well, thanks.", "good": true},
+              {"zh": "不要了，谢谢。", "en": "No, that's all, thanks.", "good": true}
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "recap",
+        "points": [
+          "我要 plus number, measure word, dish",
+          "两 before a measure word, never 二",
+          "别太辣 and 多少钱 cover most of dinner"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "city-navigation",
+    "title": "Finding your way",
+    "title_zh": "怎么走",
+    "summary": "Read the signs, ask for directions, and take the right train.",
+    "minutes": 20,
+    "objectives": [
+      "Ask where something is and how to get there",
+      "Follow left, right and straight ahead",
+      "Read common station signs"
+    ],
+    "words": ["地铁", "站", "出口", "左边", "右边", "前", "走", "坐", "哪里", "怎么", "火车", "远"],
+    "steps": [
+      {
+        "kind": "words",
+        "title": "Around the station",
+        "note": "站 is both a station and the verb to stand. 出口 is the sign to look for when you get off."
+      },
+      {
+        "kind": "signs",
+        "title": "Signs you will see",
+        "note": "Street signs are often shorter than speech. 入口 and 出口 share 口, an opening.",
+        "signs": [
+          {"zh": "入口", "en": "Entrance"},
+          {"zh": "出口", "en": "Exit"},
+          {"zh": "洗手间", "en": "Toilets"},
+          {"zh": "售票处", "en": "Tickets"},
+          {"zh": "换乘", "en": "Change lines"},
+          {"zh": "小心", "en": "Take care"}
+        ]
+      },
+      {
+        "kind": "choose",
+        "skill": "meaning",
+        "word": "出口",
+        "prompt": "You want to leave the station. Which sign do you follow?",
+        "options": ["出口", "入口", "换乘", "售票处"],
+        "answer": "出口",
+        "why": "出 is to go out, 入 is to go in."
+      },
+      {
+        "kind": "grammar",
+        "title": "Where it is and how to go",
+        "explain": "Use 在 plus a place for where something is. Use 怎么走 to ask for the way. To give a direction, put 往 and the direction before 走.",
+        "examples": [
+          {"zh": "地铁站在哪里？", "en": "Where is the metro station?"},
+          {"zh": "去火车站怎么走？", "en": "How do I get to the train station?"},
+          {"zh": "往前走，地铁站在左边。", "en": "Go straight ahead. The metro is on the left."}
+        ]
+      },
+      {
+        "kind": "order",
+        "skill": "production",
+        "word": "怎么",
+        "prompt": "How do I get to the train station?",
+        "tiles": ["怎么", "火车站", "走", "去"],
+        "answer": ["去", "火车站", "怎么", "走"],
+        "end": "？",
+        "why": "The destination comes first, then 怎么走."
+      },
+      {
+        "kind": "listen",
+        "skill": "listening",
+        "word": "右边",
+        "say": "往前走，银行在右边。",
+        "prompt": "Where is the bank?",
+        "options": ["Ahead, on the right", "Ahead, on the left", "Behind you", "Next to the station"],
+        "answer": "Ahead, on the right",
+        "why": "往前走 is go straight ahead and 右边 is the right side."
+      },
+      {
+        "kind": "grammar",
+        "title": "Taking transport",
+        "explain": "坐 means to sit, and also to ride anything you sit in. Say how you travel before where you go.",
+        "examples": [
+          {"zh": "我坐地铁去学校。", "en": "I take the metro to school."},
+          {"zh": "我们坐火车去北京。", "en": "We're taking the train to Beijing."},
+          {"zh": "不远，可以走路去。", "en": "It isn't far. You can walk."}
+        ]
+      },
+      {
+        "kind": "choose",
+        "skill": "context",
+        "word": "坐",
+        "prompt": "我＿＿地铁去学校。",
+        "hint": "I take the metro to school.",
+        "options": ["坐", "走", "开", "在"],
+        "answer": "坐",
+        "why": "You ride with 坐. 开 is for driving it yourself."
+      },
+      {
+        "kind": "write",
+        "character": "口",
+        "word": "出口",
+        "note": "Three strokes: the left side, then the top and right in one, then close the bottom."
+      },
+      {
+        "kind": "reading",
+        "title": "去西湖",
+        "lines": [
+          {"zh": "我想去西湖，可是我不知道怎么走。", "en": "I want to go to West Lake, but I don't know the way."},
+          {"zh": "我问了一个学生。", "en": "I asked a student."},
+          {"zh": "她说：“坐地铁一号线，三站就到。”", "en": "She said, \"Take metro line 1. It's three stops.\""},
+          {"zh": "出了地铁站，往右走，我看见了湖。", "en": "Out of the station I went right, and I saw the lake."}
+        ],
+        "questions": [
+          {
+            "prompt": "“我”怎么去西湖？",
+            "options": ["坐地铁", "坐火车", "开车"],
+            "answer": "坐地铁"
+          }
+        ]
+      },
+      {
+        "kind": "roleplay",
+        "category": "travel",
+        "topic": "Asking the way to the train station",
+        "setting": "Your train leaves in forty minutes. You stop a woman at a crossing.",
+        "exchanges": [
+          {
+            "them": {"zh": "你好，你要去哪里？", "en": "Hello, where are you going?"},
+            "replies": [
+              {"zh": "请问，去火车站怎么走？", "en": "Excuse me, how do I get to the train station?", "good": true},
+              {"zh": "怎么走去火车站吗？", "en": "(How go to train station?)", "good": false, "why": "Put the destination first, and leave out 吗 because 怎么 already asks."}
+            ]
+          },
+          {
+            "them": {"zh": "有点儿远。你可以坐地铁去。", "en": "It's a bit far. You can take the metro."},
+            "replies": [
+              {"zh": "地铁站在哪里？", "en": "Where is the metro station?", "good": true},
+              {"zh": "地铁站有哪里？", "en": "(Metro station has where?)", "good": false, "why": "Location takes 在, not 有."}
+            ]
+          },
+          {
+            "them": {"zh": "往前走，就在左边。", "en": "Go straight ahead. It's right there on the left."},
+            "replies": [
+              {"zh": "谢谢你！", "en": "Thank you!", "good": true},
+              {"zh": "左边，好的，谢谢。", "en": "On the left, got it, thanks.", "good": true}
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "recap",
+        "points": [
+          "Place plus 在哪里 for where, 怎么走 for the way",
+          "往前走, then 左边 or 右边",
+          "坐 plus transport, then 去 plus place"
+        ]
+      }
+    ]
+  }
+]

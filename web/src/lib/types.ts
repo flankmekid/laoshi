@@ -1,3 +1,5 @@
+import type { Outfit, Room } from './yue/assets';
+
 export type Expression =
 	| 'neutral'
 	| 'happy'
@@ -35,7 +37,27 @@ export interface UserSettings {
 	onboarding_step: OnboardingStep;
 	onboarding_completed: boolean;
 	placement_band: number;
+	chat_words_per_day: number;
+	skill_focus: Skill[];
+	pinyin: 'all' | 'new' | 'tap';
+	script: 'simplified' | 'traditional';
+	ui_immersion: 'off' | 'partial' | 'full';
+	familiarity: 'reserved' | 'friendly' | 'playful';
+	memory_enabled: boolean;
+	teacher_messages: boolean;
+	web_lookup: boolean;
+	outfit: Outfit;
+	room: Room;
 }
+
+export type Skill =
+	| 'recognition'
+	| 'meaning'
+	| 'listening'
+	| 'pronunciation'
+	| 'production'
+	| 'context'
+	| 'handwriting';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type TranslationPreference = 'auto' | 'always' | 'tap' | 'off';
@@ -98,6 +120,7 @@ export interface Token {
 	lang: 'zh' | 'en' | 'punct' | 'space' | 'other' | string;
 	kind?: string;
 	word_id?: number | null;
+	traditional?: string | null;
 	pinyin?: string | null;
 	meanings?: string[];
 	hsk_band?: number | null;
@@ -146,6 +169,7 @@ export interface QueueItem {
 	lapses: number;
 	known: boolean;
 	last_rating?: number | null;
+	version: number;
 	added_from: string;
 	intervals?: Record<string, number>;
 }
@@ -169,14 +193,22 @@ export interface Message {
 	extra?: {
 		type?: string;
 		corrections?: Correction[];
+		tips?: { text: string; note: string }[];
+		sources?: Source[];
 		[index: string]: unknown;
 	};
 	created_at?: string;
+	turn_id?: string | null;
+	part?: number;
+	images?: { url: string; width: number; height: number }[];
 }
 
 export interface SessionInfo {
 	id: string;
 	kind: string;
+	mode?: 'free' | 'roleplay';
+	opened_by?: 'learner' | 'teacher';
+	unread?: boolean;
 	topic?: string | null;
 	title?: string | null;
 	started_at?: string;
@@ -193,6 +225,8 @@ export interface ChatHistoryItem {
 	last_message_at?: string | null;
 	started_at?: string | null;
 	ended_at?: string | null;
+	mode: 'free' | 'roleplay';
+	unread: boolean;
 }
 
 export interface ChatScenario {
@@ -349,4 +383,138 @@ export interface ToneReport {
 	accuracy: number;
 	pitch_scale: { min: number; max: number };
 	syllables: ToneSyllable[];
+}
+
+export interface Source {
+	title: string;
+	url: string;
+	site: string;
+}
+
+export interface Exercise {
+	skill: Skill;
+	word: Word;
+	word_id: number;
+	prompt?: string;
+	hint?: string;
+	answer: string;
+	options?: string[];
+}
+
+/** A due check for one skill. It sits in the same queue as the word cards. */
+export interface SkillItem {
+	skill_card_id: number;
+	skill: Skill;
+	character: string | null;
+	word: Word | null;
+	due: string;
+	reps: number;
+	version: number;
+	intervals: Record<string, number>;
+	exercise?: Exercise;
+}
+
+export interface ReviewQueue {
+	due: QueueItem[];
+	new: QueueItem[];
+	items: (QueueItem | SkillItem)[];
+	counts: {
+		due_total: number;
+		due_returned: number;
+		skills_due: number;
+		postponed: number;
+		new_on_deck: number;
+		new_returned: number;
+		remaining_new: number;
+		new_per_day: number;
+	};
+	learning_later: { count: number; next_due: string | null; next_in_seconds: number | null };
+	days_away: number;
+	offer_diagnostic: boolean;
+}
+
+/** The teacher's answer to one practice sentence. */
+export interface PracticeFeedback {
+	correct: boolean;
+	corrected_sentence: string | null;
+	note: string;
+}
+
+export interface Suggestion {
+	id: number;
+	status: 'suggested' | 'approved' | 'skipped';
+	context: string;
+	encounters: number;
+	lookups: number;
+	session_id: string | null;
+	word: Word;
+}
+
+export interface ReviewSummary {
+	reviews: number;
+	minutes: number;
+	skills: number;
+	unaided_characters: number;
+	ratings: Record<string, number>;
+	hardest: Pick<Word, 'id' | 'hanzi' | 'pinyin' | 'meanings'>[];
+}
+
+export interface LessonCard {
+	id: string;
+	title: string;
+	title_zh: string;
+	summary: string;
+	minutes: number;
+	steps: number;
+	progress: { status: 'started' | 'skipped' | 'complete'; step: number } | null;
+}
+
+export interface ReadingCard {
+	id: string;
+	kind: 'poem' | 'reading';
+	title: string;
+	title_en: string;
+	author: string;
+	era: string;
+	level: number;
+}
+
+/** A line of reviewed Mandarin with its words already split. */
+export interface Line {
+	zh: string;
+	en: string;
+	tokens: Token[];
+	modern?: string;
+}
+
+export interface Reading extends ReadingCard {
+	lines: Line[];
+	note: string;
+	literary: { zh: string; modern: string; en: string }[];
+	words: Word[];
+	characters: string[];
+}
+
+export interface Quest {
+	id: string;
+	title: string;
+	progress: number;
+	goal: number;
+	done: boolean;
+	xp: number;
+	coins: number;
+}
+
+export interface Progress {
+	xp: number;
+	coins: number;
+	level: number;
+	level_start: number;
+	next_level: number;
+	streak: { current: number; best: number; total_days: number };
+	daily: Quest[];
+	weekly: Quest[];
+	achievements: Quest[];
+	skills: Partial<Record<Skill, { unaided: number; attempts: number }>>;
+	unlocked: string[];
 }

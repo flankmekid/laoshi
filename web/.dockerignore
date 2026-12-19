@@ -4,4 +4,4 @@ build
 .env
 .env.*
 !.env.example
-scripts
+scripts/make_avatar.py

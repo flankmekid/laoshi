@@ -1,0 +1,47 @@
+# Laoshi V2 implementation prompt
+
+Implement the approved Laoshi V2 end to end in this working tree. This is an implementation request. Start by reading the current code, git status including untracked files, [the full product brief](laoshi-experience.md), [PLAN section 7.0](../PLAN.md#70-v2-home-artwork-and-implementation-handoff), [tone guidance](TONE.md) and both [default](../web/static/yue/v1/manifest.json) and [Moonlight](../web/static/yue/v1/moonlight/manifest.json) manifests. Preserve existing work and data. Prioritize this brief and the V2 product decisions over conflicting legacy assumptions in PLAN. Keep the existing personal deployment usable. Leave wider hosting, friend challenges and continuous hands-free voice for later.
+
+Work through all milestones below. Record progress, tests, assumptions and unresolved dependencies in a concise checklist in docs so another session can resume. Continue beyond the first working slice. Do not spend a turn asking another design questionnaire. Choose reversible defaults where unspecified. Do not deploy, push, spend on live providers or run migrations against the user's live database without authorization. Use local fixtures and document any live checks still needed.
+
+## 1. Establish a safe baseline
+
+Inspect web/src/lib, routes, api/app, migrations, tests and existing integrations. Reuse SvelteKit, the Python API, Supabase, FSRS, DeepSeek Flash and existing speech hooks. Run baseline tests offline. Write additive migrations, backfill, preflight and rollback notes. Verify account ownership throughout including storage, background workers, derived memories, usage ledgers and offline caches. Preserve legacy cards, chats, custom avatars and names.
+
+Fix stale Study pagination, version and deduplicate review writes atomically, attribute learner quotes to the correct speaker, persist rolling summaries and process long histories in bounded chunks with durable cursors. Link derived facts to source messages. Explain limits on attribution for legacy facts. Test deletion during extraction so forgotten data cannot reappear.
+
+## 2. Connect practice across features
+
+Keep the fast Anki review loop and one due-first queue. Migrate existing cards as recognition history. Track recognition, meaning, listening, pronunciation, prompted production, contextual use and character-level handwriting separately. Record source, assistance, time and result. Initialize skill schedules on meaningful attempts. Use explicit recall grades for FSRS. Chat success, lookups, hints and tracing inform prioritization without fabricating grades. Space related prompts apart. Preserve keyboard shortcuts, add safe touch controls, a timed busy-day option, optional return diagnostic and post-session statistics followed by Yue's optional guided practice. Wire the real guided session.
+
+Keep separate daily curriculum and chat limits. Start with three suggested chat words per study day, configurable. Deduplicate and allow approve, skip and undo. Notebook saves stay independent. Build account-scoped offline event IDs, version conflict handling and retry tests now.
+
+## 3. Give Yue a consistent voice
+
+One adult teacher, 林月 (Lín Yuè), 26, with stable interests, opinions, gentle humour, occasional teasing and configurable familiarity. Preserve renaming. Let a learner start a conversation by sending their actual first message. Keep roleplay optional, separate threads, searchable history, image attachments and shared per-user memory. Occasionally open a relevant unread thread from Home and Chat using the same ID. Respect dismissal, inactivity and privacy. No guilt on return.
+
+Answer the learner's question first. Allow English, tangents and disagreement. Avoid repeated praise, paraphrasing the learner and forced quizzes. Apply the writing guidance linked in the brief. Prefer complete Mandarin phrases, contextual pinyin, tap help, Mandarin audio and adaptive translation without duplicating English. Count Mandarin vocabulary separately and avoid a sudden immersion jump. Distinguish errors from optional naturalness tips. Do not police casual English.
+
+Stream validated phrases progressively across one or more bubbles with one durable turn ID. Drafting stays available. Disable send and manual stop until the final bubble. Recover on disconnect or timeout without duplicates or rewriting visible content. Support appropriate web and image lookup, cite sources, acknowledge uncertainty, and distinguish lyrics, a recording and the language actually sung. Treat outside text as untrusted. Keep private details out of queries. Require opt-in for sensitive durable memories. Make memories inspectable and editable. On deletion offer to forget the thread's derived content too.
+
+Reserve worst-case cost atomically before metered work including retries, search, images, speech and background tasks. Reconcile actual usage. Target USD 0.05 per active user/day and enforce USD 0.15 per user/day maximum, including concurrent requests. Verify provider pricing before enabling. Keep non-AI practice working when offline or capped. No silent model changes.
+
+## 4. Ship Ink, lessons and Notebook
+
+Build Watch, Trace, Recall and Free write for touch, mouse, tablet and Pencil. Include stroke demonstrations, components, pressure fallback, brush settings, grid, paper, undo, clear, gallery, comparisons and export. Verify data licensing and coverage. Evaluate legibility independently from stroke sequence and brush effects. Test reordered strokes, uncertain recognition and unsupported characters. Offer self-rating where needed. Keep free art ungraded.
+
+Deliver introductions, ordering food and city navigation with reviewed objectives, grammar, mixed exercises, writing, roleplay, reading, recap, skipping and offline fallback. Link dictionary entries to Ink. Connect Notebook, songs, sentence analysis, graded reading and later poetry with modern paraphrase. Default to simplified Mandarin with optional Traditional and Cantonese comparisons. Download selected materials and support offline reviews, dictionary saves and Ink. Clear private caches on logout.
+
+## 5. Finish the mobile interface and artwork
+
+Use the warm paper, jade and cinnabar palette. Phone dock order is Review, Learn, Home, Chat, Notebook. Put Customize in profile and Ink in the header and desktop navigation. Hide navigation in focused tasks. Keep the next action obvious on Home and detailed stats after sessions. Support reversible immersion. Add XP, skills, quests, levels, achievements, monthly reports, streaks and earned cosmetic currency without relationship decay. Moonlight is an optional unlock. Its exact price is unspecified, so use a configurable earned reward and include a development preview.
+
+Use the supplied art directly for Home and dedicated voice. Keep text chat compact. Follow PLAN 7.0 exactly for coordinates and timing. Load /yue/v1/manifest.json for Calligraphy and all five rooms. Use backgrounds for overcast daylight and backgroundVariants for morning, sunset, rainNight and winter. Offer a persisted selection independent of outfit. Load only the matching portrait or landscape. Resolve outfits.moonlight relative to the root manifest. Resolve each pose and faceAtlas relative to its own manifest, then image relative to that atlas JSON. Never reuse face coordinates across outfits. Keep the legacy loader separate.
+
+Composite a pristine 768 × 1024 pose and native-size eye and mouth patches in one coordinate system before a single uniform scale. Keep mouth.rest even in silence. Open eyes use the base. Use independent blink timing and actual audio playback level for speech. Clear patches on every redraw. Never mirror, stretch, accumulate layers or crossfade two facial states. Decode the next complete pose before swapping. Discard stale fetches and release old textures. Respect reduced motion, visibility, safe areas and failures. Think, laugh, surprise and wry stay static per outfit. No independent glasses toggle. Keep preview files out of the bundle.
+
+## Acceptance and delivery
+
+- Compare both outfits to [Calligraphy](yue-poses.jpg), [Moonlight](yue-moonlight.jpg), [rooms](yue-environments.jpg), [day animation](yue-blink.png), [night animation](yue-moonlight-blink.png) and both [day](yue-face-check.png) and [night](yue-moonlight-face-check.png) grids. Verify 24 poses, 144 face combinations and ten backgrounds in the actual renderer. Test fast swaps, speech interruption, offline failures, narrow phones with keyboard, tablet rotation and 1920 × 1080 desktop. Check hair, glasses, fingers, chin, dialogue and dock clearance.
+- Follow 月亮 from a Moon Tang conversation through lookup, Notebook, suggestion, recall, handwriting and later reading. Test uncertain recording attribution, grammatical Mandarin, a measure-word mistake, optional phrasing, English tangents, roleplay, a long thread, sensitive detail refusal and forgetting. Test retries, two devices, timezone boundaries, budget races, logout and no provider access.
+- Run npm.cmd run check, npm.cmd test and npm.cmd run build in web. Run the existing pytest suite from api with live credentials disabled and an isolated test database. Add focused API, migration, component and end-to-end coverage. Report baseline versus new failures, skipped checks and any unverified device behavior. Deliver changed files, migration order, test evidence, configuration and a short local verification walkthrough. Clearly distinguish shipped behavior from deferred or blocked items.

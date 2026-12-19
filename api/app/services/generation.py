@@ -9,7 +9,7 @@ from typing import Any, TypeVar
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
-from app.services.codeswitch import CodeSwitchResult, regeneration_feedback, validate
+from app.services.codeswitch import CodeSwitchResult, validate
 from app.services.context import PromptContext
 from app.services.llm import LLMClient
 from app.services.store import segment_with_status

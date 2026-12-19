@@ -7,6 +7,7 @@ from app.db import get_conn
 from app.deps import current_user
 from app.schemas import ProfilePatch, UserSettings
 from app.services.progress import compute_user_estimate, estimate_payload
+from app.services.rewards import unlocked
 from app.services.serializers import character_out
 from app.services.store import (
     ensure_user,
@@ -51,6 +52,7 @@ async def me(
 @router.patch("/me")
 async def patch_me(
     body: ProfilePatch,
+    request: Request,
     user: AuthUser = Depends(current_user),
     conn: AsyncConnection = Depends(get_conn),
 ) -> dict:
@@ -70,6 +72,10 @@ async def patch_me(
             validated = UserSettings(**merged).model_dump()
         except ValidationError as e:
             raise HTTPException(status_code=422, detail=e.errors()) from e
+        preview = request.app.state.settings.cosmetics_preview
+        if validated["outfit"] == "moonlight" and not preview:
+            if "moonlight" not in await unlocked(conn, user.id):
+                raise HTTPException(status_code=409, detail="Moonlight is not unlocked yet")
         updates.append("settings = %s::jsonb")
         params.append(_dumps(validated))
     if updates:

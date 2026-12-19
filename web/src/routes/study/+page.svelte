@@ -26,7 +26,9 @@
 		const q = query.trim();
 		const band = effectiveBand;
 		reloadToken;
+		// Also drops an answer to loadMore that belongs to the previous list.
 		const id = ++requestId;
+		loadingMore = false;
 		const timer = setTimeout(async () => {
 			loading = true;
 			error = null;
@@ -57,6 +59,7 @@
 
 	async function loadMore() {
 		if (loadingMore || words.length >= total) return;
+		const id = requestId;
 		loadingMore = true;
 		error = null;
 		try {
@@ -64,12 +67,14 @@
 			if (searching) params.set('q', query.trim());
 			else params.set('band', String(effectiveBand));
 			const data = await api<{ items: Word[]; total: number }>(`/api/words?${params}`);
+			if (id !== requestId) return;
 			words = [...words, ...data.items];
 			total = data.total;
 		} catch (cause) {
+			if (id !== requestId) return;
 			error = cause instanceof ApiError ? cause.message : 'Could not load more words.';
 		} finally {
-			loadingMore = false;
+			if (id === requestId) loadingMore = false;
 		}
 	}
 </script>
@@ -79,6 +84,7 @@
 </svelte:head>
 
 <main class="page study">
+	<a class="back-link" href="/learn"><Icon name="arrow-left" size={18} /> Learn</a>
 	<header class="page-head">
 		<div>
 			<p class="page-kicker">Your syllabus and dictionary</p>

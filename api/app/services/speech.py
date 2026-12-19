@@ -11,15 +11,29 @@ import httpx
 
 log = logging.getLogger("laoshi.speech")
 
+_PRIVATE_NAME = re.compile(r"^u[0-9a-f]{32}-")
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
 
 
-def audio_cache_name(text: str, voice_id: str | None = None, provider: str = "local") -> str:
-    """Cache name for a text/voice/provider combination (text hash + voice id)."""
+def audio_cache_name(
+    text: str,
+    voice_id: str | None = None,
+    provider: str = "local",
+    owner: str | None = None,
+) -> str:
+    """Cache name for a text/voice/provider combination (text hash + voice id).
+
+    Audio of private text carries its owner, so only that account can load it.
+    Dictionary audio has no owner and is shared.
+    """
     key = hashlib.sha256(
         f"{provider}\x00{voice_id or ''}\x00{text}".encode("utf-8")
     ).hexdigest()[:32]
-    return f"tts-{key}.wav"
+    return f"u{owner.replace('-', '')}-{key}.wav" if owner else f"tts-{key}.wav"
+
+
+def audio_url(name: str) -> str:
+    return f"/api/audio/{name}"
 
 
 class SpeechError(RuntimeError):
@@ -52,6 +66,16 @@ class AudioStore:
         temp.write_bytes(content)
         temp.replace(target)
 
+    @staticmethod
+    def readable_by(name: str, user_id: str) -> bool:
+        """Recordings from before V2 have no owner in their name and stay readable."""
+        return not _PRIVATE_NAME.match(name) or name.startswith(f"u{user_id.replace('-', '')}-")
+
+    def delete_private(self, user_id: str, name: str) -> None:
+        path = self.path(name)
+        if path is not None and _PRIVATE_NAME.match(name) and self.readable_by(name, user_id):
+            path.unlink(missing_ok=True)
+
     def read(self, name: str) -> bytes | None:
         path = self.path(name)
         if path is None or not path.exists():
@@ -65,6 +89,7 @@ async def audio_url_or_none(
     text: str,
     character: dict,
     settings: dict,
+    owner: str,
 ) -> str | None:
     """Synthesize when the user turned voice on; never fail the turn because of it."""
     if not settings.get("voice_enabled") or not text.strip():
@@ -74,11 +99,12 @@ async def audio_url_or_none(
             text=text,
             voice_id=character.get("voice_id"),
             provider=settings.get("tts_provider") or "local",
+            owner=owner,
         )
     except SpeechError as e:
         log.warning("TTS skipped: %s", e)
         return None
-    return f"/api/audio/{name}"
+    return audio_url(name)
 
 
 class SpeechService:
@@ -192,7 +218,12 @@ class SpeechService:
         }
 
     async def tts(
-        self, *, text: str, voice_id: str | None = None, provider: str = "local"
+        self,
+        *,
+        text: str,
+        voice_id: str | None = None,
+        provider: str = "local",
+        owner: str | None = None,
     ) -> str:
         """Synthesize (or reuse cached) audio; returns the stored file name."""
         if not self.enabled or not self.tts_url:
@@ -200,7 +231,7 @@ class SpeechService:
         text = text.strip()
         if not text:
             raise SpeechError("no text to speak")
-        name = audio_cache_name(text, voice_id, provider)
+        name = audio_cache_name(text, voice_id, provider, owner)
         if self.store.read(name) is not None:
             return name
         try:

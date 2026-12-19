@@ -1,25 +1,30 @@
-import logging
-from typing import Any
+import random
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import AsyncConnection
 
 from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user
-from app.schemas import Reaction, ReviewAnswerIn
-from app.services.context import build_prompt_context, prompt_materials
-from app.services.generation import complete_validated
-from app.services.prompts import mode_review_reaction
-from app.services.review_queue import build_queue
-from app.services.sessions import get_session, insert_message
-from app.services.speech import audio_url_or_none
-from app.services.srs import apply_review
-from app.services.store import ensure_user, get_active_character, settings_from_profile
-from app.timeutil import utcnow
+from app.schemas import ReviewAnswerIn, SuggestionDecision
+from app.services.exercises import build_exercise, similar_words
+from app.services.learning import save_review
+from app.services.review_queue import (
+    RETURN_AFTER_DAYS,
+    build_queue,
+    diagnostic_cards,
+    interleave,
+)
+from app.services.rewards import counters
+from app.services.store import ensure_user, settings_from_profile
+from app.services.suggestions import daily_suggestions, decide
+from app.timeutil import study_day, study_day_start, utcnow
 
 router = APIRouter(prefix="/api")
-log = logging.getLogger("laoshi.review")
+CARD_FIELDS = (
+    "version", "state", "stability", "difficulty", "due", "reps", "lapses", "last_rating", "known",
+)
 
 
 @router.get("/review/queue")
@@ -27,14 +32,21 @@ async def review_queue(
     request: Request,
     user: AuthUser = Depends(current_user),
     conn: AsyncConnection = Depends(get_conn),
+    minutes: Annotated[int | None, Query(ge=1, le=120)] = None,
 ) -> dict:
     profile = await ensure_user(conn, user.id, user.email)
     settings = settings_from_profile(profile)
     now = utcnow()
     tz = request.app.state.settings.laoshi_tz
-    queue = await build_queue(
-        conn, user.id, settings, now, tz
-    )
+    queue = await build_queue(conn, user.id, settings, now, tz, minutes=minutes)
+    words = [item["word"] for item in queue.skills if item["word"]]
+    if words:
+        others = await similar_words(conn, words)
+        for item in queue.skills:
+            if item["word"] and item["skill"] != "handwriting":
+                item["exercise"] = build_exercise(
+                    item["skill"], item["word"], others, random.Random()
+                )
     next_due = queue.learning_later_next_due
     next_in_seconds = (
         max(0, round((next_due - now).total_seconds())) if next_due is not None else None
@@ -42,9 +54,12 @@ async def review_queue(
     return {
         "due": queue.due,
         "new": queue.new,
+        "items": interleave([*queue.due, *queue.new], queue.skills),
         "counts": {
             "due_total": queue.due_total,
             "due_returned": len(queue.due),
+            "skills_due": len(queue.skills),
+            "postponed": queue.postponed,
             "new_on_deck": queue.new_on_deck,
             "new_returned": len(queue.new),
             "remaining_new": queue.remaining_new,
@@ -55,220 +70,106 @@ async def review_queue(
             "next_due": next_due,
             "next_in_seconds": next_in_seconds,
         },
+        "days_away": queue.days_away,
+        "offer_diagnostic": queue.days_away >= RETURN_AFTER_DAYS,
         "server_time": now,
     }
+
+
+@router.get("/review/diagnostic")
+async def review_diagnostic(
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    """An optional sample of studied words after a long break."""
+    profile = await ensure_user(conn, user.id, user.email)
+    cards = await diagnostic_cards(conn, user.id, settings_from_profile(profile), utcnow())
+    return {"items": cards}
 
 
 @router.post("/review/answer")
 async def review_answer(
     body: ReviewAnswerIn,
-    request: Request,
     user: AuthUser = Depends(current_user),
     conn: AsyncConnection = Depends(get_conn),
 ) -> dict:
     profile = await ensure_user(conn, user.id, user.email)
     settings = settings_from_profile(profile)
-    now = utcnow()
 
-    session = None
-    if body.session_id is not None:
-        session = await get_session(conn, user.id, str(body.session_id))
-        if session is None:
-            raise HTTPException(status_code=404, detail="session not found")
-        if session["kind"] != "review":
-            raise HTTPException(status_code=409, detail="this is not a review session")
-        if session["ended_at"] is not None:
-            raise HTTPException(status_code=409, detail="this session has ended")
-
-    cur = await conn.execute(
-        "select uw.id, uw.state, uw.step, uw.stability, uw.difficulty, uw.due, "
-        "uw.last_review, uw.reps, uw.lapses, uw.last_rating, uw.known, "
-        "w.id as word_id, w.hanzi, w.traditional, w.pinyin, w.pinyin_numbered, "
-        "w.meanings, w.hsk_band, w.frequency_rank, w.source, w.pos, "
-        "w.example_zh, w.example_pinyin, w.example_en "
-        "from public.user_words uw join public.words w on w.id = uw.word_id "
-        "where uw.id = %s and uw.user_id = %s",
-        (body.user_word_id, user.id),
+    write = await save_review(
+        conn,
+        user.id,
+        user_word_id=body.user_word_id,
+        rating=body.rating,
+        settings=settings,
+        version=body.version,
+        event_id=body.event_id,
+        occurred_at=body.occurred_at,
+        duration_ms=body.duration_ms,
     )
-    row = await cur.fetchone()
-    if row is None:
+    if write.status == "missing":
         raise HTTPException(status_code=404, detail="card not found")
-
-    outcome = apply_review(
-        row, body.rating, now, duration_ms=body.duration_ms, settings=settings
-    )
-    async with conn.transaction():
-        updated = await conn.execute(
-            "update public.user_words set state = %s, step = %s, stability = %s, "
-            "difficulty = %s, due = %s, last_review = %s, reps = %s, lapses = %s, "
-            "last_rating = %s where id = %s and user_id = %s",
-            (
-                outcome.state,
-                outcome.step,
-                outcome.stability,
-                outcome.difficulty,
-                outcome.due,
-                outcome.last_review,
-                outcome.reps,
-                outcome.lapses,
-                outcome.last_rating,
-                body.user_word_id,
-                user.id,
-            ),
-        )
-        if updated.rowcount != 1:
-            raise HTTPException(
-                status_code=409,
-                detail="the card changed before it could be saved; reload and try again",
-            )
-        inserted = await conn.execute(
-            "insert into public.review_logs "
-            "(user_id, user_word_id, rating, reviewed_at, elapsed_days, scheduled_days, duration_ms) "
-            "values (%s, %s, %s, %s, %s, %s, %s)",
-            (
-                user.id,
-                body.user_word_id,
-                body.rating,
-                now,
-                outcome.elapsed_days,
-                outcome.scheduled_days,
-                body.duration_ms,
-            ),
-        )
-        if inserted.rowcount != 1:
-            raise HTTPException(status_code=500, detail="the review log could not be saved")
-
-    cur = await conn.execute(
-        "select known from public.user_words where id = %s and user_id = %s",
-        (body.user_word_id, user.id),
-    )
-    fresh = await cur.fetchone()
-
-    reaction = None
-    if session is not None:
-        try:
-            character = await get_active_character(
-                conn,
-                user.id,
-                str((session.get("meta") or {}).get("character_id") or "") or None,
-            )
-            reaction = await _reaction(
-                request, conn, user.id, row, body.rating, character, settings, str(session["id"])
-            )
-        except Exception:  # noqa: BLE001 - the grade must not fail because a reaction failed
-            log.exception("review reaction failed")
+    card = write.card
 
     return {
+        "status": write.status,
         "user_word_id": body.user_word_id,
         "rating": body.rating,
-        "state": outcome.state,
-        "stability": outcome.stability,
-        "difficulty": outcome.difficulty,
-        "due": outcome.due,
-        "reps": outcome.reps,
-        "lapses": outcome.lapses,
-        "last_rating": outcome.last_rating,
-        "known": bool(fresh["known"]) if fresh else False,
-        "elapsed_days": outcome.elapsed_days,
-        "scheduled_days": outcome.scheduled_days,
-        "reaction": reaction,
-        "server_time": now,
+        **{key: card[key] for key in CARD_FIELDS},
+        "elapsed_days": write.elapsed_days,
+        "scheduled_days": write.scheduled_days,
+        "server_time": utcnow(),
     }
 
 
-async def _reaction(
+@router.get("/review/summary")
+async def review_summary(
     request: Request,
-    conn: AsyncConnection,
-    user_id: str,
-    row: dict[str, Any],
-    rating: int,
-    character: dict[str, Any],
-    settings: dict[str, Any],
-    session_id: str,
-) -> dict[str, Any] | None:
-    llm = getattr(request.app.state, "llm", None)
-    if llm is None:
-        return None
-    word = {
-        "id": row["word_id"],
-        "hanzi": row["hanzi"],
-        "pinyin": row["pinyin"],
-        "meanings": row.get("meanings") or [],
-        "hsk_band": row.get("hsk_band"),
-    }
-    now = utcnow()
-    context = await build_prompt_context(
-        conn,
-        user_id,
-        character=character,
-        settings=settings,
-        topic=word["hanzi"],
-        now=now,
-        tz=request.app.state.settings.laoshi_tz,
-        extra_targets=[word],
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    """What happened today, shown after the cards."""
+    tz = request.app.state.settings.laoshi_tz
+    start = study_day_start(utcnow(), tz)
+    today = await counters(conn, user.id, tz, start)
+    cur = await conn.execute(
+        "select rating, count(*) as n from public.review_logs "
+        "where user_id = %s and reviewed_at >= %s group by rating",
+        (user.id, start),
     )
-    memories, mistakes = await prompt_materials(
-        conn,
-        user_id,
-        request.app.state.embedder,
-        f"{word['hanzi']} {word['pinyin']} {' '.join(word['meanings'])}",
+    ratings = {str(row["rating"]): row["n"] for row in await cur.fetchall()}
+    cur = await conn.execute(
+        "select w.id, w.hanzi, w.pinyin, w.meanings, count(*) as misses "
+        "from public.review_logs r join public.user_words uw on uw.id = r.user_word_id "
+        "join public.words w on w.id = uw.word_id "
+        "where r.user_id = %s and r.reviewed_at >= %s and r.rating = 1 "
+        "group by w.id order by misses desc, w.id limit 6",
+        (user.id, start),
     )
-    system = context.system_prompt(
-        character=character,
-        memories=memories,
-        mistakes=mistakes,
-        mode=mode_review_reaction(word=word, rating=rating),
-    )
-    value, tokens, result = await complete_validated(
-        llm=llm,
-        conn=conn,
-        user_id=user_id,
-        context=context,
-        schema=Reaction,
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": "Recorded. React now."},
-        ],
-        get_text=lambda v: v.text,
-        temperature=0.6,
-        max_tokens=250,
-        model=settings.get("llm_model") or None,
-    )
-    speech = getattr(request.app.state, "speech", None)
-    audio_url = (
-        await audio_url_or_none(speech, text=value.text, character=character, settings=settings)
-        if speech is not None
-        else None
-    )
-    message = await insert_message(
-        conn,
-        user_id,
-        session_id,
-        "assistant",
-        value.text,
-        tokens=tokens,
-        audio_url=audio_url,
-        expression=value.expression,
-        extra={
-            "type": "review_reaction",
-            "user_word_id": row["id"],
-            "word_id": row["word_id"],
-            "word_hanzi": row["hanzi"],
-            "rating": rating,
-            "validation": {
-                "passed": result.passed,
-                "ratio": result.ratio,
-                "unknown_count": result.unknown_count,
-                "allowance": result.allowance,
-            },
-        },
-    )
-    return {
-        "id": message["id"],
-        "role": "assistant",
-        "text": message["text"],
-        "expression": message["expression"],
-        "tokens": message["tokens"],
-        "audio_url": message["audio_url"],
-        "created_at": message["created_at"],
-    }
+    return {**today, "ratings": ratings, "hardest": await cur.fetchall()}
+
+
+@router.get("/suggestions")
+async def suggestions(
+    request: Request,
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    """Today's words from chat, waiting for a decision."""
+    profile = await ensure_user(conn, user.id, user.email)
+    limit = settings_from_profile(profile)["chat_words_per_day"]
+    day = study_day(utcnow(), request.app.state.settings.laoshi_tz)
+    return {"limit": limit, "items": await daily_suggestions(conn, user.id, day, limit)}
+
+
+@router.post("/suggestions/{suggestion_id}")
+async def decide_suggestion(
+    suggestion_id: int,
+    body: SuggestionDecision,
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    status = await decide(conn, user.id, suggestion_id, body.action)
+    if status is None:
+        raise HTTPException(status_code=404, detail="suggestion not found")
+    return {"status": status}

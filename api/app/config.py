@@ -47,6 +47,21 @@ class Settings(BaseSettings):
     tts_service_url: str = "http://tts:8002"
     voice_enabled: bool = True
 
+    # Spending. Reservations use peak prices; see app/services/usage.py.
+    daily_cap_usd: float = 0.15
+    daily_target_usd: float = 0.05
+    # Prices for models outside the verified table, as JSON. Unpriced models are refused.
+    model_prices_json: str = ""
+    stt_cloud_usd_per_minute: float | None = None
+
+    # Web lookup through DeepSeek's search API. Off until the owner enables it.
+    search_enabled: bool = False
+
+    # Earned price of the Moonlight outfit, in coins.
+    moonlight_price: int = 600
+    # Lets a development build preview locked outfits without owning them.
+    cosmetics_preview: bool = False
+
     # Startup
     auto_migrate: bool = True
     seed_on_start: bool = True

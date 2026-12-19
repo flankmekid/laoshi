@@ -10,7 +10,8 @@ FROM node:24-slim AS runtime
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=3000
+    PORT=3000 \
+    BODY_SIZE_LIMIT=30M
 
 WORKDIR /app
 COPY package.json package-lock.json ./

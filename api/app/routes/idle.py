@@ -35,7 +35,9 @@ async def idle_next(
         raise HTTPException(status_code=status, detail=message) from e
     speech = getattr(request.app.state, "speech", None)
     audio_url = (
-        await audio_url_or_none(speech, text=line["text"], character=character, settings=settings)
+        await audio_url_or_none(
+            speech, text=line["text"], character=character, settings=settings, owner=user.id
+        )
         if speech is not None
         else None
     )

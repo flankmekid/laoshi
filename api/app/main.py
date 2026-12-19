@@ -11,8 +11,11 @@ from app.config import Settings, get_settings
 from app.db import Database
 from app.migrate import apply_migrations
 from app.routes import (
+    account,
     characters,
+    chats,
     idle,
+    library,
     me,
     onboarding,
     pdf,
@@ -26,14 +29,17 @@ from app.routes import (
 )
 from app.seed_words import seed
 from app.services.embeddings import build_embedder
-from app.services.extraction import extraction_worker
+from app.services.chat import ChatEngine
 from app.services.llm import LLMClient, LLMError
+from app.services.search import WebSearch
 from app.services.speech import AudioStore, SpeechError, SpeechService
+from app.services.usage import BudgetExceeded, Meter, PriceUnknown, load_prices
+from app.services.worker import worker
 
 log = logging.getLogger("laoshi")
 
 
-def build_llm(settings: Settings) -> LLMClient | None:
+def build_llm(settings: Settings, meter: Meter) -> LLMClient | None:
     if not settings.deepseek_api_key:
         return None
     return LLMClient(
@@ -44,10 +50,11 @@ def build_llm(settings: Settings) -> LLMClient | None:
         # Non-thinking mode: thinking is the API default and adds seconds of latency.
         extra_body={"thinking": {"type": "disabled"}},
         timeout=120,
+        meter=meter,
     )
 
 
-def build_vision(settings: Settings) -> LLMClient | None:
+def build_vision(settings: Settings, meter: Meter) -> LLMClient | None:
     if not settings.qwen_api_key:
         return None
     return LLMClient(
@@ -56,6 +63,15 @@ def build_vision(settings: Settings) -> LLMClient | None:
         api_key=settings.qwen_api_key,
         default_model=settings.qwen_vision_model,
         timeout=180,
+        meter=meter,
+    )
+
+
+def build_search(settings: Settings, meter: Meter) -> WebSearch | None:
+    if not (settings.search_enabled and settings.deepseek_api_key):
+        return None
+    return WebSearch(
+        base_url=settings.deepseek_base_url, api_key=settings.deepseek_api_key, meter=meter
     )
 
 
@@ -83,8 +99,19 @@ async def lifespan(app: FastAPI):
             log.info("embedding model ready: %s", app.state.embedder.name)
         except Exception:
             log.exception("embedding model warm-up failed; memory retrieval will retry")
-    app.state.llm = build_llm(settings)
-    app.state.vision = build_vision(settings)
+    app.state.db = Database(settings.database_url)
+    await app.state.db.open()
+    app.state.meter = Meter(
+        app.state.db.meter_pool,
+        tz=settings.laoshi_tz,
+        cap_usd=settings.daily_cap_usd,
+        target_usd=settings.daily_target_usd,
+        prices=load_prices(settings.model_prices_json),
+    )
+    app.state.llm = build_llm(settings, app.state.meter)
+    app.state.vision = build_vision(settings, app.state.meter)
+    app.state.search = build_search(settings, app.state.meter)
+    app.state.chat = ChatEngine(app.state)
     settings.var_dir.mkdir(parents=True, exist_ok=True)
     app.state.speech = SpeechService(
         stt_url=settings.stt_service_url,
@@ -92,23 +119,18 @@ async def lifespan(app: FastAPI):
         store=AudioStore(settings.var_dir / "audio"),
         enabled=settings.voice_enabled,
     )
-    app.state.db = Database(settings.database_url)
-    await app.state.db.open()
-    app.state.extraction_task = None
-    if app.state.llm is not None:
-        app.state.extraction_task = asyncio.create_task(extraction_worker(app))
+    background = asyncio.create_task(worker(app.state))
 
     try:
         yield
     finally:
-        if app.state.extraction_task is not None:
-            app.state.extraction_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await app.state.extraction_task
-        if app.state.llm is not None:
-            await app.state.llm.aclose()
-        if app.state.vision is not None:
-            await app.state.vision.aclose()
+        background.cancel()
+        with suppress(asyncio.CancelledError):
+            await background
+        await app.state.chat.drain()
+        for client in (app.state.llm, app.state.vision, app.state.search):
+            if client is not None:
+                await client.aclose()
         await app.state.speech.aclose()
         await app.state.db.close()
 
@@ -127,6 +149,17 @@ def create_app() -> FastAPI:
     async def llm_error_handler(_request: Request, exc: LLMError):
         log.warning("LLM error: %s", exc)
         return JSONResponse(status_code=502, content={"detail": "the language model failed"})
+
+    @app.exception_handler(BudgetExceeded)
+    async def budget_handler(_request: Request, exc: BudgetExceeded):
+        return JSONResponse(status_code=429, content={"detail": str(exc), "code": "daily_budget"})
+
+    @app.exception_handler(PriceUnknown)
+    async def price_handler(_request: Request, exc: PriceUnknown):
+        log.error("%s", exc)
+        return JSONResponse(
+            status_code=503, content={"detail": str(exc), "code": "unpriced_model"}
+        )
 
     @app.exception_handler(SpeechError)
     async def speech_error_handler(_request: Request, exc: SpeechError):
@@ -159,7 +192,10 @@ def create_app() -> FastAPI:
         me.router,
         characters.router,
         words.router,
+        library.router,
+        account.router,
         review.router,
+        chats.router,
         sessions.router,
         tests.router,
         idle.router,

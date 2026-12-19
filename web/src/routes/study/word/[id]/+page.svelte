@@ -61,19 +61,9 @@
 		if (!word || speaking) return;
 		speaking = true;
 		audioError = null;
-		try {
-			await audioPlayer.unlock();
-			const result = await postJson<{ audio_url: string }>('/api/voice/tts', {
-				text: word.hanzi
-			});
-			const ok = await audioPlayer.play(result.audio_url);
-			if (!ok) audioError = audioPlayer.error ?? 'Audio could not be played.';
-		} catch (cause) {
-			audioError =
-				cause instanceof ApiError ? cause.message : 'Voice is not available right now.';
-		} finally {
-			speaking = false;
-		}
+		await audioPlayer.unlock();
+		if (!(await audioPlayer.say(word.hanzi))) audioError = audioPlayer.error;
+		speaking = false;
 	}
 
 	onMount(() => {
@@ -148,6 +138,9 @@
 					<Icon name="volume" size={18} />
 					{speaking ? 'Loading voice…' : 'Hear it'}
 				</button>
+				<a class="btn btn-ghost" href={`/ink?text=${encodeURIComponent(word.hanzi)}`}>
+					<Icon name="brush" size={18} /> Write it
+				</a>
 				{#if word.known}
 					<span class="chip chip-known in-deck"><Icon name="check" size={15} /> Already known</span>
 				{:else if word.in_deck}

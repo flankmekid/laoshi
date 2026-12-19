@@ -1,4 +1,3 @@
-import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,11 +9,10 @@ from app.deps import current_user
 from app.schemas import DeckAddIn
 from app.services.serializers import word_with_state
 from app.services.store import ensure_user
-from app.services.tokenize import pinyin_for, plain_pinyin
+from app.services.tokenize import plain_pinyin
+from app.services.words import UnknownWord, add_words
 
 router = APIRouter(prefix="/api")
-
-_CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
 _WORD_COLUMNS = (
     "w.id, w.hanzi, w.traditional, w.pinyin, w.pinyin_numbered, w.meanings, w.hsk_band, "
@@ -109,47 +107,6 @@ async def get_word(
     return word_with_state(row)
 
 
-async def _resolve_word_id(conn: AsyncConnection, item) -> tuple[int, str]:
-    if item.word_id is not None:
-        row = await conn.execute(
-            "select id, hanzi from public.words where id = %s", (item.word_id,)
-        )
-        found = await row.fetchone()
-        if found is None:
-            raise HTTPException(status_code=404, detail=f"word {item.word_id} not found")
-        return found["id"], found["hanzi"]
-
-    hanzi = (item.hanzi or "").strip()
-    if not hanzi or not _CJK.search(hanzi):
-        raise HTTPException(status_code=422, detail="hanzi is required for a new deck item")
-    existing = await conn.execute(
-        "select id, hanzi from public.words where hanzi = %s "
-        "order by (hsk_band is null), hsk_band nulls last, id limit 1",
-        (hanzi,),
-    )
-    found = await existing.fetchone()
-    if found:
-        return found["id"], found["hanzi"]
-
-    pinyin = (item.pinyin or "").strip() or pinyin_for(hanzi)
-    meanings = [str(m).strip() for m in (item.meanings or []) if str(m).strip()][:6]
-    inserted = await conn.execute(
-        "insert into public.words (hanzi, pinyin, pinyin_plain, meanings, source) "
-        "values (%s, %s, %s, %s::jsonb, 'user') "
-        "on conflict (hanzi, pinyin) do nothing returning id",
-        (hanzi, pinyin, plain_pinyin(pinyin), _json(meanings)),
-    )
-    row = await inserted.fetchone()
-    if row is None:
-        again = await conn.execute(
-            "select id from public.words where hanzi = %s and pinyin = %s", (hanzi, pinyin)
-        )
-        row = await again.fetchone()
-    if row is None:  # pragma: no cover
-        raise HTTPException(status_code=500, detail="could not create the word")
-    return row["id"], hanzi
-
-
 @router.post("/words/deck")
 async def add_to_deck(
     body: DeckAddIn,
@@ -157,21 +114,8 @@ async def add_to_deck(
     conn: AsyncConnection = Depends(get_conn),
 ) -> dict:
     await ensure_user(conn, user.id, user.email)
-    results = []
-    async with conn.transaction():
-        for item in body.items:
-            word_id, hanzi = await _resolve_word_id(conn, item)
-            cur = await conn.execute(
-                "insert into public.user_words (user_id, word_id, added_from) "
-                "values (%s, %s, %s) on conflict (user_id, word_id) do nothing returning id",
-                (user.id, word_id, body.added_from),
-            )
-            added = await cur.fetchone() is not None
-            results.append({"word_id": word_id, "hanzi": hanzi, "added": added})
+    try:
+        results = await add_words(conn, user.id, body.items, body.added_from)
+    except UnknownWord as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     return {"added": sum(1 for r in results if r["added"]), "items": results}
-
-
-def _json(value) -> str:
-    import json
-
-    return json.dumps(value, ensure_ascii=False)

@@ -1,0 +1,90 @@
+[
+  {
+    "id": "jing-ye-si",
+    "kind": "poem",
+    "title": "静夜思",
+    "title_en": "Thoughts on a Quiet Night",
+    "author": "李白",
+    "era": "Tang dynasty, 8th century",
+    "level": 1,
+    "lines": [
+      {"zh": "床前明月光，", "modern": "床前有明亮的月光，", "en": "Bright moonlight before the bed,"},
+      {"zh": "疑是地上霜。", "modern": "我以为是地上的霜。", "en": "I took it for frost on the ground."},
+      {"zh": "举头望明月，", "modern": "我抬头看明亮的月亮，", "en": "I raise my head and look at the bright moon,"},
+      {"zh": "低头思故乡。", "modern": "低下头，想念家乡。", "en": "I lower my head and think of home."}
+    ],
+    "note": "Poems say 月 or 明月 where people now say 月亮. The poem never says why the speaker is away. Children learn it by heart, so almost everyone you meet can finish it once you start.",
+    "literary": [
+      {"zh": "疑", "modern": "以为", "en": "to take something for"},
+      {"zh": "举头", "modern": "抬头", "en": "to raise one's head"},
+      {"zh": "思", "modern": "想", "en": "to think of, to miss"}
+    ],
+    "words": ["月亮", "床", "头", "家乡"],
+    "characters": ["月", "明", "头"]
+  },
+  {
+    "id": "chun-xiao",
+    "kind": "poem",
+    "title": "春晓",
+    "title_en": "Spring Dawn",
+    "author": "孟浩然",
+    "era": "Tang dynasty, 8th century",
+    "level": 2,
+    "lines": [
+      {"zh": "春眠不觉晓，", "modern": "春天睡觉，不知道天亮了，", "en": "Asleep in spring, I missed the dawn,"},
+      {"zh": "处处闻啼鸟。", "modern": "到处都能听见鸟叫。", "en": "birds are calling everywhere."},
+      {"zh": "夜来风雨声，", "modern": "昨天夜里有刮风下雨的声音，", "en": "In the night came the sound of wind and rain,"},
+      {"zh": "花落知多少。", "modern": "不知道落了多少花。", "en": "who knows how many flowers fell."}
+    ],
+    "note": "闻 means to smell in modern Mandarin. Here it keeps its old meaning, to hear. 知多少 looks like a statement but asks a question nobody can answer.",
+    "literary": [
+      {"zh": "眠", "modern": "睡觉", "en": "to sleep"},
+      {"zh": "晓", "modern": "天亮", "en": "dawn"},
+      {"zh": "闻", "modern": "听见", "en": "to hear"}
+    ],
+    "words": ["春天", "鸟", "花", "风", "雨"],
+    "characters": ["春", "花", "雨"]
+  },
+  {
+    "id": "deng-guan-que-lou",
+    "kind": "poem",
+    "title": "登鹳雀楼",
+    "title_en": "Climbing Stork Tower",
+    "author": "王之涣",
+    "era": "Tang dynasty, 8th century",
+    "level": 3,
+    "lines": [
+      {"zh": "白日依山尽，", "modern": "太阳靠着山落下去，", "en": "The white sun sinks against the hills,"},
+      {"zh": "黄河入海流。", "modern": "黄河向着大海流去。", "en": "the Yellow River runs to the sea."},
+      {"zh": "欲穷千里目，", "modern": "想要看到更远的地方，", "en": "To see a thousand miles further,"},
+      {"zh": "更上一层楼。", "modern": "就要再上一层楼。", "en": "climb one more floor."}
+    ],
+    "note": "The last line is quoted in speeches and on classroom walls to mean keep improving. The tower is a real one by the Yellow River, rebuilt in 2002.",
+    "literary": [
+      {"zh": "依", "modern": "靠着", "en": "leaning against"},
+      {"zh": "尽", "modern": "完", "en": "to come to an end"},
+      {"zh": "欲", "modern": "想要", "en": "to wish to"}
+    ],
+    "words": ["太阳", "山", "黄河", "楼"],
+    "characters": ["山", "日", "楼"]
+  },
+  {
+    "id": "kan-yueliang",
+    "kind": "reading",
+    "title": "看月亮",
+    "title_en": "Looking at the moon",
+    "author": "",
+    "era": "",
+    "level": 1,
+    "lines": [
+      {"zh": "今天晚上，月亮很大。", "modern": "", "en": "Tonight the moon is big."},
+      {"zh": "我和妈妈在家门口喝茶。", "modern": "", "en": "Mum and I are drinking tea by the front door."},
+      {"zh": "她说：“你小时候，天天要看月亮。”", "modern": "", "en": "She says, \"When you were little, you wanted to see the moon every day.\""},
+      {"zh": "我不记得了，可是我很高兴。", "modern": "", "en": "I don't remember, but it makes me happy."}
+    ],
+    "note": "天天 repeats a noun to mean every one of them. 人人 works the same way.",
+    "literary": [],
+    "words": ["月亮", "晚上", "妈妈", "高兴"],
+    "characters": ["月", "大"]
+  }
+]

@@ -8,7 +8,7 @@ from typing import Any
 
 from psycopg import AsyncConnection
 
-from app.services.codeswitch import target_ratio
+from app.services.codeswitch import mandarin_share, target_ratio, vocabulary_reach
 from app.services.estimate import Estimate
 from app.services.progress import compute_user_estimate
 from app.services.store import (
@@ -20,7 +20,6 @@ from app.services.store import (
 )
 from app.schemas import TeachingStyle
 from app.services.embeddings import Embedder
-from app.services.llm import LLMClient
 from app.timeutil import study_day_end
 from app.services.prompts import build_system_prompt
 
@@ -40,6 +39,7 @@ class PromptContext:
         memories: list[dict[str, Any]],
         mistakes: list[dict[str, Any]],
         mode: str,
+        familiarity: str = "friendly",
     ) -> str:
         return build_system_prompt(
             character=character,
@@ -47,6 +47,7 @@ class PromptContext:
             memories=memories,
             mistakes=mistakes,
             mode=mode,
+            familiarity=familiarity,
         )
 
 
@@ -91,23 +92,15 @@ async def build_prompt_context(
     target_ids = {t["id"] for t in targets}
 
     style = normalize_style(character)
-    current_band = max(1, estimate.level)
-    current_coverage = next(
-        (b.coverage for b in estimate.bands if b.band == current_band), 0.0
-    )
-    speak_only = estimate.only_chinese or estimate.level >= 1 and current_coverage >= 0.9
-    ratio = target_ratio(
-        estimate.level,
-        float(style.get("switch_speed", 0.5)),
-        level_coverage=current_coverage,
-        speak_only_chinese=speak_only,
-    )
+    speed = float(style.get("switch_speed", 0.5))
+    reach = vocabulary_reach(estimate.level, (b.coverage for b in estimate.bands))
+    ratio = target_ratio(reach, speed)
     document = {
         "level": estimate.level,
         "ratio": ratio,
+        "share": mandarin_share(reach, speed),
         "known": known,
         "targets": targets,
-        "only_chinese": speak_only,
     }
     return PromptContext(
         estimate=estimate,

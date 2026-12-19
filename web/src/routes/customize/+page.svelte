@@ -3,7 +3,6 @@
 	import { goto } from '$app/navigation';
 	import { api, patchJson, postJson, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
-	import { auth } from '$lib/auth.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
 	import { setThemePreference } from '$lib/theme';
@@ -14,6 +13,9 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import ProfileIcon from '$lib/components/ProfileIcon.svelte';
+	import SignOut from '$lib/components/SignOut.svelte';
+	import Preferences from './Preferences.svelte';
+	import Wardrobe from './Wardrobe.svelte';
 
 	const themeOptions: ThemePreference[] = ['light', 'dark', 'system'];
 	const translationOptions: TranslationPreference[] = ['auto', 'always', 'tap', 'off'];
@@ -56,6 +58,7 @@
 	let profileMessage = $state<string | null>(null);
 	let profileError = $state<string | null>(null);
 
+	let layered = $derived(appState.me?.character.avatar_parts.renderer === 'rig');
 	let filteredVoices = $derived(
 		voices.filter((voice) => !voice.provider || voice.provider === ttsProvider)
 	);
@@ -260,12 +263,6 @@
 		setThemePreference(next);
 	}
 
-	async function signOut() {
-		await auth.signOut();
-		appState.clear();
-		await goto('/login', { replaceState: true });
-	}
-
 	async function runSetupAgain() {
 		if (savingApp || savingCharacter || savingProfile) return;
 		try {
@@ -292,12 +289,7 @@
 <main class="page customize">
 	<header class="page-head">
 		<div>
-			<p class="page-kicker">Customize</p>
-			<h1 class="page-title">Make laoshi yours.</h1>
-			<p class="page-sub">
-				Shape how your tutor sounds and teaches, and tune how much the app asks of you each
-				day. Everything here saves to your own Supabase project.
-			</p>
+			<h1 class="page-title">Customize</h1>
 		</div>
 	</header>
 
@@ -314,6 +306,8 @@
 		</div>
 	{:else}
 		<div class="settings-grid">
+			<div class="wide"><Wardrobe /></div>
+			<div class="wide"><Preferences /></div>
 			<form class="settings-card card profile-card" onsubmit={saveProfile}>
 				<div class="card-heading">
 					<div>
@@ -381,9 +375,9 @@
 						<p class="section-kicker">Your tutor</p>
 						<h2 class="section-title">Character</h2>
 					</div>
-					<div class="mini-preview" aria-hidden="true">
-						<Avatar parts={{ accessory }} />
-					</div>
+					{#if layered}
+						<div class="mini-preview" aria-hidden="true"><Avatar parts={{ accessory }} /></div>
+					{/if}
 				</div>
 
 				<div class="field">
@@ -419,7 +413,7 @@
 						class="textarea"
 						bind:value={personality}
 						maxlength="2000"
-						placeholder="How should laoshi sound? Warm, strict, funny, calm…"
+						placeholder="How should your teacher sound? Warm, strict, funny, calm…"
 					></textarea>
 					<span class="hint">Pick a preset, then edit it. This goes into every prompt.</span>
 				</div>
@@ -436,7 +430,7 @@
 								aria-pressed={strictness === 'inline'}
 								onclick={() => (strictness = 'inline')}
 							>
-								Inline after each reply
+								Under my messages
 							</button>
 							<button
 								type="button"
@@ -444,7 +438,7 @@
 								aria-pressed={strictness === 'summary'}
 								onclick={() => (strictness = 'summary')}
 							>
-								Summary at the end
+								Not in the chat
 							</button>
 						</div>
 					</div>
@@ -505,17 +499,15 @@
 					{#if voiceError}<p class="error-box" role="alert">{voiceError}</p>{/if}
 				</div>
 
-				<div class="field">
-					<label for="accessory">Avatar part</label>
-					<select id="accessory" class="select" bind:value={accessory}>
-						<option value="none">No accessory</option>
-						<option value="glasses">Round glasses</option>
-					</select>
-					<span class="hint">
-						The preview above updates as you choose. The owner can drop real art in with the same
-						manifest.
-					</span>
-				</div>
+				{#if layered}
+					<div class="field">
+						<label for="accessory">Glasses on the drawn teacher</label>
+						<select id="accessory" class="select" bind:value={accessory}>
+							<option value="none">None</option>
+							<option value="glasses">Round glasses</option>
+						</select>
+					</div>
+				{/if}
 
 				{#if characterError}<p class="error-box" role="alert">{characterError}</p>{/if}
 				{#if characterMessage}<p class="saved-msg" role="status">{characterMessage}</p>{/if}
@@ -575,7 +567,7 @@
 						{/each}
 					</div>
 					<span class="hint">
-						Auto shows English under laoshi's lines up to HSK 2, lets you tap to reveal at HSK
+						Auto shows English under your teacher's lines up to HSK 2, lets you tap to reveal at HSK
 						3 and 4, and turns translations off from HSK 5.
 					</span>
 				</div>
@@ -617,8 +609,8 @@
 					<span class="toggle-copy">
 						<span class="label">Voice</span>
 						<span class="hint">
-							Chat voice only: read replies aloud and show the push-to-talk button. Word and
-							example audio on cards still works when this is off.
+							Talk with your teacher and dictate messages. Words and examples can be heard even when
+							this is off.
 						</span>
 					</span>
 					<input id="voice-enabled" type="checkbox" bind:checked={voiceEnabled} />
@@ -711,9 +703,7 @@
 				<button class="btn btn-ghost" type="button" onclick={reloadFromServer}>
 					<Icon name="revise" size={18} /> Reload from server
 				</button>
-				<button class="btn btn-danger" type="button" onclick={signOut}>
-					<Icon name="arrow-left" size={18} /> Sign out
-				</button>
+				<SignOut class="btn btn-danger"><Icon name="arrow-left" size={18} /> Sign out</SignOut>
 			</div>
 		</section>
 	{/if}
@@ -737,6 +727,7 @@
 		padding: clamp(18px, 3vw, 28px);
 	}
 
+	.wide,
 	.profile-card {
 		grid-column: 1 / -1;
 	}
