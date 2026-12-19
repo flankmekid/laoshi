@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { api, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import type { Word } from '$lib/types';
@@ -22,9 +24,20 @@
 	);
 	let searching = $derived(query.trim().length > 0);
 
+	let known = $derived(page.url.searchParams.get('known') === '1');
+
+	function filters(offset: number) {
+		const params = new URLSearchParams({ limit: '60', offset: String(offset) });
+		if (known) params.set('known', 'true');
+		if (searching) params.set('q', query.trim());
+		else if (!known) params.set('band', String(effectiveBand));
+		return params;
+	}
+
 	$effect(() => {
 		const q = query.trim();
-		const band = effectiveBand;
+		const params = filters(0);
+		loading = true;
 		reloadToken;
 		// Also drops an answer to loadMore that belongs to the previous list.
 		const id = ++requestId;
@@ -33,9 +46,6 @@
 			loading = true;
 			error = null;
 			try {
-				const params = new URLSearchParams({ limit: '60', offset: '0' });
-				if (q) params.set('q', q);
-				else params.set('band', String(band));
 				const data = await api<{ items: Word[]; total: number }>(`/api/words?${params}`);
 				if (id !== requestId) return;
 				words = data.items;
@@ -53,6 +63,7 @@
 	});
 
 	function selectBand(band: number) {
+		if (known) void goto('/study', { noScroll: true });
 		pickedBand = band;
 		query = '';
 	}
@@ -63,9 +74,7 @@
 		loadingMore = true;
 		error = null;
 		try {
-			const params = new URLSearchParams({ limit: '60', offset: String(words.length) });
-			if (searching) params.set('q', query.trim());
-			else params.set('band', String(effectiveBand));
+			const params = filters(words.length);
 			const data = await api<{ items: Word[]; total: number }>(`/api/words?${params}`);
 			if (id !== requestId) return;
 			words = [...words, ...data.items];
@@ -89,10 +98,9 @@
 		<div>
 			<p class="page-kicker">Your syllabus and dictionary</p>
 			<h1 class="page-title">Study</h1>
-			<p class="page-sub">
-				See how much of each HSK band you know, browse the words, and prove it with a band
-				test. Tests come straight from the word database.
-			</p>
+			<a class="btn btn-ghost btn-sm" data-sveltekit-noscroll href={known ? '/study' : '/study?known=1'}>
+				{known ? 'Browse all words' : 'Words I know'}
+			</a>
 		</div>
 		{#if me}
 			<div class="estimate" aria-label="Current HSK estimate">
@@ -108,9 +116,9 @@
 				<button
 					type="button"
 					class="band"
-					class:active={!searching && band.band === effectiveBand}
+					class:active={!known && !searching && band.band === effectiveBand}
 					onclick={() => selectBand(band.band)}
-					aria-pressed={!searching && band.band === effectiveBand}
+					aria-pressed={!known && !searching && band.band === effectiveBand}
 				>
 					<span class="band-top">
 						<span class="band-name">HSK {band.label}</span>
@@ -137,9 +145,9 @@
 		<section class="browser" aria-label="Word browser">
 			<div class="browser-head">
 				<div>
-					<h2 class="section-title">{searching ? 'Search results' : `HSK ${shortBandLabel(effectiveBand)} words`}</h2>
+					<h2 class="section-title">{known ? 'Words I know' : searching ? 'Search results' : `HSK ${shortBandLabel(effectiveBand)} words`}</h2>
 					<p class="muted tiny">
-						{searching
+						{known ? 'Words marked known across all levels.' : searching
 							? `Searching every band and the dictionary for “${query.trim()}”.`
 							: 'Tap a word for examples, pronunciation and an add-to-deck button.'}
 					</p>
@@ -180,14 +188,14 @@
 				<ul class="word-grid">
 					{#each words as word (word.id)}
 						<li>
-							<a class="word-card" href={`/study/word/${word.id}`}>
+							<a class="word-card" href={`/study/word/${word.id}${known ? '?known=1' : ''}`}>
 								<span class="word-hanzi cjk-display">{word.hanzi}</span>
 								<span class="word-copy">
 									<span class="word-pinyin">{word.pinyin}</span>
 									<span class="word-gloss">{word.meanings?.[0] ?? 'no gloss yet'}</span>
 								</span>
 								<span class="word-badges">
-									{#if searching}
+									{#if searching || known}
 										<span class="chip">{bandName(word.hsk_band)}</span>
 									{/if}
 									{#if word.known}
@@ -213,11 +221,17 @@
 				</div>
 			{:else}
 				<div class="empty-state">
-					<strong>No words matched.</strong>
+					{#if known && !searching}
+						<strong>No words marked known yet</strong>
+						<p>Words appear here as you remember them across reviews.</p>
+						<a class="btn btn-ghost" href="/revise">Review words</a>
+					{:else}
+						<strong>No words matched.</strong>
 					<p>Try a shorter English gloss, pinyin without tones, or the hanzi itself.</p>
+					{/if}
 					{#if searching}
 						<button class="btn btn-ghost btn-sm" type="button" onclick={() => (query = '')}>
-							Back to the band list
+							Clear search
 						</button>
 					{/if}
 				</div>

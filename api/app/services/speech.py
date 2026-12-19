@@ -26,8 +26,10 @@ def audio_cache_name(
     Audio of private text carries its owner, so only that account can load it.
     Dictionary audio has no owner and is shared.
     """
+    # Bypass old short recordings without invalidating the local dictionary.
+    variant = "edge-word-v2" if provider == "edge" and len(text) <= 4 else provider
     key = hashlib.sha256(
-        f"{provider}\x00{voice_id or ''}\x00{text}".encode("utf-8")
+        f"{variant}\x00{voice_id or ''}\x00{text}".encode("utf-8")
     ).hexdigest()[:32]
     return f"u{owner.replace('-', '')}-{key}.wav" if owner else f"tts-{key}.wav"
 

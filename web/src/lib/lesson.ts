@@ -32,8 +32,9 @@ export type Step =
 	| {
 			kind: 'reading';
 			title: string;
+			title_en?: string;
 			lines: Line[];
-			questions: { prompt: string; options: string[]; answer: string }[];
+			questions: { prompt: string; options: string[]; answer: string; english?: string; pinyin?: string; glosses?: string[] }[];
 	  }
 	| { kind: 'signs'; title: string; note: string; signs: Line[] }
 	| {

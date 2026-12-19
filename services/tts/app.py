@@ -10,8 +10,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from providers import TTSError
-
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("laoshi.tts")
 
@@ -26,14 +24,15 @@ class SynthesizeRequest(BaseModel):
 
 def build_providers() -> dict:
     providers: dict = {}
-    try:
-        import kokoro  # noqa: F401
+    if os.getenv("TTS_EDGE_ONLY") != "1":
+        try:
+            import kokoro  # noqa: F401
 
-        from providers import KokoroProvider
+            from providers import KokoroProvider
 
-        providers["local"] = KokoroProvider()
-    except Exception:  # noqa: BLE001
-        log.warning("local Kokoro provider is unavailable", exc_info=True)
+            providers["local"] = KokoroProvider()
+        except Exception:  # noqa: BLE001
+            log.warning("local Kokoro provider is unavailable", exc_info=True)
     try:
         import edge_tts  # noqa: F401
 
@@ -88,7 +87,7 @@ async def health():
     return {
         "status": overall,
         "providers": statuses,
-        "default": "local" if "local" in providers else ("edge" if "edge" in providers else None),
+        "default": next(iter(usable), None),
     }
 
 
@@ -108,17 +107,19 @@ async def synthesize(payload: SynthesizeRequest):
     providers = getattr(app.state, "providers", {})
     if not providers:
         raise HTTPException(status_code=503, detail="no TTS provider is available")
-    name = payload.provider or ("local" if "local" in providers else next(iter(providers)))
+    name = payload.provider or "local"
     provider = providers.get(name)
+    if name == "local" and (provider is None or app.state.statuses.get(name) == "error"):
+        raise HTTPException(status_code=503, detail="Local speech unavailable. Choose Cloud in Customize.")
     if provider is None:
         raise HTTPException(status_code=400, detail=f"unknown TTS provider: {name}")
     try:
         wav = await provider.synthesize(payload.text, payload.voice_id)
-    except TTSError as e:
-        raise HTTPException(status_code=503, detail=str(e)) from e
     except Exception as e:  # noqa: BLE001
-        log.exception("TTS failed")
-        raise HTTPException(status_code=500, detail=f"speech synthesis failed: {e}") from e
+        log.exception("%s TTS failed", name)
+        detail = ("Local speech unavailable. Choose Cloud in Customize." if name == "local"
+                  else "Cloud speech unavailable. Try again in a moment.")
+        raise HTTPException(status_code=503, detail=detail) from e
     return Response(
         content=wav,
         media_type="audio/wav",

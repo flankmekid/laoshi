@@ -10,7 +10,7 @@ const source = `${root}node_modules/hanzi-writer-data/`;
 const target = `${root}static/ink/strokes/`;
 
 const list = readFileSync(`${root}scripts/ink-characters.txt`, 'utf8');
-const characters = [...list].filter((character) => character !== '\n');
+const characters = [...list.replace(/\r?\n/g, '')];
 const stamp = `packed ${characters.length} ${JSON.parse(readFileSync(`${source}package.json`, 'utf8')).version}`;
 const stampFile = `${target}.version`;
 

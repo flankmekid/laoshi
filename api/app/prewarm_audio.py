@@ -128,6 +128,9 @@ async def run(args: argparse.Namespace) -> dict[str, int]:
         )
         totals = {"total": 0, "cached": 0, "generated": 0, "failed": 0}
         for target_index, (provider, voice_id) in enumerate(targets, start=1):
+            if provider != "local" and not args.provider:
+                log.info("Skipping bulk cloud synthesis. Requested clips are cached on demand.")
+                continue
             counts = await prewarm(
                 speech,
                 texts,
@@ -171,6 +174,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 async def _main(args: argparse.Namespace) -> int:
+    if os.getenv("LAOSHI_TTS_IMAGE") == "tts-edge" and not args.provider:
+        log.info("Edge-only deployment. Speech will be generated on demand.")
+        return 0
     _nice(args.nice)
     totals = await run(args)
     return 1 if totals.get("failed") else 0

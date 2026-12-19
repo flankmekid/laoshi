@@ -33,7 +33,7 @@ from app.services.context import (
 )
 from app.services.corrections import guard_corrections
 from app.services.learning import Evidence, record_evidence
-from app.services.llm import LLMError
+from app.services.llm import LLMError, LLMFormatError, ProviderHTTPError, parse_json_object
 from app.services.prompts import (
     CHAT_LINE_FORMAT,
     mode_chat,
@@ -65,6 +65,31 @@ HISTORY_CHARS = 12_000
 HISTORY_IMAGE_MESSAGES = 2
 SUMMARIZE_AFTER = 36
 KEEP_VERBATIM = 14
+
+FAILURES = {
+    "provider_auth": "The AI provider denied access. Check the server's API key and permissions.",
+    "provider_credit": "The AI provider requires payment. Check the account balance.",
+    "provider_limit": "The AI provider is rate limiting requests. Wait a minute before retrying.",
+    "provider_request": "The AI provider rejected the request. Check the model settings.",
+    "provider_unavailable": "The AI service couldn't finish the request. Try again shortly.",
+    "reply_format": "Yue's reply could not be read. Try again.",
+    "timeout": "The reply took too long.",
+    "daily_budget": "The daily AI spending limit was reached.",
+    "unpriced_model": "Set a price for this model on the server.",
+    "reply_failed": "The server couldn't finish the reply. Try again.",
+}
+
+
+def provider_failure(error: LLMError) -> str:
+    if isinstance(error, LLMFormatError):
+        return "reply_format"
+    if isinstance(error, ProviderHTTPError):
+        return {
+            401: "provider_auth", 403: "provider_auth", 402: "provider_credit",
+            429: "provider_limit", 400: "provider_request", 404: "provider_request",
+            422: "provider_request",
+        }.get(error.status, "provider_unavailable")
+    return "provider_unavailable"
 
 
 class TurnBusy(RuntimeError):
@@ -321,7 +346,7 @@ class ChatEngine:
             yield {
                 "type": "error",
                 "code": turn["error"],
-                "detail": "The reply was cut off.",
+                "detail": FAILURES.get(turn["error"], "The reply was cut off."),
                 "status": turn["status"],
                 "messages": messages,
             }
@@ -340,9 +365,13 @@ class ChatEngine:
                     error = {"code": "unpriced_model", "detail": str(e)}
                 except TimeoutError:
                     error = {"code": "timeout", "detail": "The reply took too long."}
+                except LLMError as exc:
+                    code = provider_failure(exc)
+                    log.warning("chat turn %s failed: %s (%s)", turn_id, code, type(exc).__name__)
+                    error = {"code": code, "detail": FAILURES[code]}
                 except Exception:  # noqa: BLE001 - every failure must release the send lock
                     log.exception("chat turn %s failed", turn_id)
-                    error = {"code": "reply_failed", "detail": "The reply did not arrive."}
+                    error = {"code": "reply_failed", "detail": FAILURES["reply_failed"]}
                 await self._close(turn_id, turn, reply, error)
                 if error is None:
                     await self._after(user_id, session_id, turn_id, turn)
@@ -407,15 +436,29 @@ class ChatEngine:
                         user_id, session_id, turn_id, reply, phrase, context, sources
                     )
                     await turn.emit({"type": "bubble", "message": message})
-            except LLMError:
+            except LLMError as exc:
                 # A second try is safe only while nothing is on screen.
-                if reply.bubbles or attempt:
+                if reply.bubbles or attempt or provider_failure(exc) not in (
+                    "provider_unavailable", "reply_format"
+                ):
                     raise
                 log.warning("chat turn %s: retrying", turn_id)
+                reply.done = None
+                continue
             if reply.bubbles:
                 break
+            if not attempt:
+                # Spend the existing retry on one JSON object. Never redisplay raw model output.
+                log.warning("chat turn %s: no usable streamed phrase, trying JSON", turn_id)
+                reply.done = None
+                phrase = await self._single_phrase(request, settings["llm_model"])
+                message = await self._show(
+                    user_id, session_id, turn_id, reply, phrase, context, sources
+                )
+                await turn.emit({"type": "bubble", "message": message})
+                break
         else:
-            raise LLMError("the model produced no usable phrase")
+            raise LLMFormatError("the model produced no usable phrase")
 
         done = reply.done or ChatDone(done=True)
         async with state.db.pool.connection() as conn:
@@ -491,17 +534,40 @@ class ChatEngine:
             request.append({"role": "user", "content": "(The scene starts now.)"})
         return request, context
 
+    async def _single_phrase(self, request: list[dict[str, Any]], model: str | None) -> ChatPhrase:
+        system = request[0]
+        content = system["content"].replace(CHAT_LINE_FORMAT, "")
+        content += (
+            '\n\nReturn exactly one JSON object with a nonempty "t" string containing your '
+            'complete short reply. Include "en" for its English translation if it contains '
+            'Mandarin, and "src" as a list of reference numbers if used. No other lines.'
+        )
+        raw = await self._state.llm.chat(
+            [{**system, "content": content}, *request[1:]],
+            model=model or None, temperature=0.3, max_tokens=MAX_TOKENS, json_mode=True,
+        )
+        try:
+            phrase = ChatPhrase.model_validate(parse_json_object(raw))
+        except ValidationError as exc:
+            raise LLMFormatError("invalid fallback phrase") from exc
+        if not phrase.t.strip():
+            raise LLMFormatError("empty fallback phrase")
+        return phrase
+
     async def _phrases(
         self, request: list[dict[str, Any]], reply: Reply, model: str | None
     ) -> AsyncIterator[ChatPhrase]:
         """Checked phrases from one model call. The closing line lands in ``reply.done``."""
         objects = ObjectStream()
+        chars = parsed = 0
         async for delta in self._state.llm.stream(
             request, model=model or None, max_tokens=MAX_TOKENS
         ):
+            chars += len(delta)
             for value in objects.feed(delta):
+                parsed += 1
                 try:
-                    if "done" in value:
+                    if value.get("done") is True and "t" not in value:
                         reply.done = ChatDone.model_validate(value)
                         continue
                     phrase = ChatPhrase.model_validate(value)
@@ -510,6 +576,8 @@ class ChatEngine:
                     continue
                 if phrase.t.strip() and reply.phrases < MAX_PHRASES:
                     yield phrase
+        if not reply.bubbles:
+            log.info("Unusable chat stream: %d characters, %d JSON objects", chars, parsed)
 
     async def _show(
         self,

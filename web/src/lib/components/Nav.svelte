@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { audioPlayer } from '$lib/audio.svelte';
 	import { page } from '$app/state';
 	import { appState } from '$lib/app.svelte';
 	import { label, spoken, type LabelKey } from '$lib/labels';
@@ -29,6 +30,7 @@
 		{@const text = label(place.key, immersion)}
 		<a
 			href={place.href}
+			onclick={() => audioPlayer.cue('tap')}
 			class:wide={place.wide}
 			class:home={place.href === '/'}
 			aria-label={spoken(place.key)}

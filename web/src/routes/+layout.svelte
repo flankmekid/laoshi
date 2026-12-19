@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
 	import { appState } from '$lib/app.svelte';
+	import { audioPlayer } from '$lib/audio.svelte';
 	import { initTheme, setThemePreference } from '$lib/theme';
 	import { wordPopup } from '$lib/wordpopup.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
@@ -36,6 +37,7 @@
 	);
 
 	onMount(() => {
+		audioPlayer.restoreEffects();
 		initTheme();
 		void auth.init();
 		const resend = () => void sync.flush();

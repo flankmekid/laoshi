@@ -9,6 +9,8 @@ services:
   prewarm:
     build: !reset null
     image: *api
+    environment:
+      LAOSHI_TTS_IMAGE: ${LAOSHI_TTS_IMAGE:-tts}
   web:
     build: !reset null
     image: ghcr.io/flankmekid/laoshi-web:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}
@@ -17,4 +19,4 @@ services:
     image: ghcr.io/flankmekid/laoshi-stt:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}
   tts:
     build: !reset null
-    image: ghcr.io/flankmekid/laoshi-tts:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}
+    image: ghcr.io/flankmekid/laoshi-${LAOSHI_TTS_IMAGE:-tts}:${LAOSHI_TAG:?Run bash scripts/deploy-ghcr.sh}

@@ -104,6 +104,7 @@
 	function rateWord(rating: number) {
 		if (!current || isSkill(current)) return;
 		audioPlayer.stop();
+		audioPlayer.cue(rating === 1 ? 'retry' : 'tap');
 		void advance(
 			rating === 1,
 			sync.record({

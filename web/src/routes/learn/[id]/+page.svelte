@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { pushState } from '$app/navigation';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { loadCharacter, type Character } from '$lib/ink/strokes';
 	import type { Lesson, Step } from '$lib/lesson';
@@ -95,9 +96,11 @@
 	function next() {
 		audioPlayer.stop();
 		if (at === lesson!.steps.length - 1) {
+			audioPlayer.cue('finish');
 			finished = true;
 			return save('complete');
 		}
+		audioPlayer.cue('tap');
 		enter(at + 1);
 		save('started');
 	}
@@ -116,6 +119,10 @@
 		</a>
 		{#if lesson && !finished}
 			<progress max={lesson.steps.length} value={at} aria-label="Progress"></progress>
+			<button class="btn btn-quiet btn-icon" type="button" aria-label="Practice handwriting"
+				onclick={() => pushState('', { ...page.state, practiceText: step?.kind === 'write' ? step.character : '' })}>
+				<Icon name="brush" size={21} />
+			</button>
 		{/if}
 	</header>
 
@@ -157,7 +164,10 @@
 				{#if at === 0}
 					<h1 class="page-title">{lesson.title_zh} <small>{lesson.title}</small></h1>
 				{/if}
-				{#if title(step)}<h2 class="section-title">{title(step)}</h2>{/if}
+				{#if step.kind === 'reading'}
+					<h2 class="section-title">Reading · {step.title_en ?? ''} <span lang="zh">{step.title}</span></h2>
+					<p class="muted">Read the short passage, then choose an answer below.</p>
+				{:else if title(step)}<h2 class="section-title">{title(step)}</h2>{/if}
 
 				{#if step.kind === 'words'}
 					<p>{step.note}</p>

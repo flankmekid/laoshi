@@ -24,6 +24,7 @@ export class YueStage {
 	private mouth = new MouthDriver();
 	private drawn = '';
 	private timer = 0;
+	private settle?: Animation;
 
 	constructor(
 		private canvas: HTMLCanvasElement,
@@ -58,6 +59,14 @@ export class YueStage {
 		this.drawn = '';
 		this.draw();
 		previous?.base.close();
+		this.settle?.cancel();
+		if (previous && !this.options.still() && !document.hidden) {
+			// Keep the entire face registered to its pose, without ghosting.
+			this.settle = this.canvas.animate(
+				[{ translate: '0 2px', opacity: 0.96 }, { translate: '0 0', opacity: 1 }],
+				{ duration: 135, easing: 'ease-out' }
+			);
+		}
 	}
 
 	resize(cssWidth: number, cssHeight: number): void {
@@ -69,6 +78,7 @@ export class YueStage {
 	}
 
 	destroy(): void {
+		this.settle?.cancel();
 		cancelAnimationFrame(this.timer);
 		document.removeEventListener('visibilitychange', this.onVisibility);
 		this.request?.abort();

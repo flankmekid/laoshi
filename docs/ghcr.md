@@ -3,8 +3,17 @@
 The **Laoshi images** workflow publishes Linux amd64 images on pushes to
 `main`. You can also run it manually on `main`. GitHub hosts the builders.
 Publication never connects to your server, applies migrations or restarts services.
-Each package uses the full Git commit as its tag. The four builds use separate
+Each package uses the full Git commit as its tag. The five builds use separate
 layer caches. The prewarm job uses the API image with its own command.
+
+## Optional lightweight speech
+
+Select Cloud (edge-tts) in Customize and save settings for each account that wants
+speech. Microsoft receives text for synthesis. Local profiles stay local and
+cannot generate new audio on the lightweight image. Set `LAOSHI_TTS_IMAGE=tts-edge`
+in the server's existing `.env` and deploy as usual. This replaces Kokoro and Torch
+with an on-demand Edge proxy and skips bulk prewarming. Remove the setting and
+redeploy to restore the full image. Both configurations pull four images.
 
 ## First switch
 
@@ -13,7 +22,7 @@ layer caches. The prewarm job uses the API image with its own command.
    The first download and extraction still need space and disk I/O.
 2. Push the workflow, overlay, deployment script and docs together. Check
    [Actions](https://github.com/flankmekid/laoshi/actions) for a successful
-   validation and all four publishes at the commit you intend to run. The job
+   validation and all five publishes at the commit you intend to run. The job
    uses the built-in GitHub token with package write access. No server credentials
    or application secrets belong in the repository. Keep the packages private.
 3. On the server, use the same Linux account and Docker context as before.

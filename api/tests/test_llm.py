@@ -12,6 +12,35 @@ def test_parse_json_object_tolerates_fences_and_prose():
     assert parse_json_object('Here you go: {"a": 2} thanks') == {"a": 2}
 
 
+async def test_chat_provider_http_failure_is_safe_to_report():
+    from app.services.chat import provider_failure
+    from app.services.llm import ProviderHTTPError
+
+    client = make_client(lambda _: httpx.Response(429, text="private response"))
+    try:
+        with pytest.raises(ProviderHTTPError) as error:
+            async for _ in client.stream([{"role": "user", "content": "hi"}]):
+                pytest.fail("unexpected reply")
+        assert provider_failure(error.value) == "provider_limit"
+        assert "private" not in str(error.value)
+    finally:
+        await client.aclose()
+
+
+async def test_chat_accepts_phrase_with_done_flag():
+    from types import SimpleNamespace
+    from app.services.chat import ChatEngine, Reply
+
+    async def stream(*args, **kwargs):
+        yield '{"b":1,"t":"Hello","done":false}'
+        yield '{"done":true}'
+
+    engine = ChatEngine(SimpleNamespace(llm=SimpleNamespace(stream=stream)))
+    reply = Reply()
+    assert [p.t async for p in engine._phrases([], reply, None)] == ["Hello"]
+    assert reply.done is not None
+
+
 def test_parse_json_object_rejects_non_object():
     with pytest.raises(LLMFormatError):
         parse_json_object("[1, 2, 3]")

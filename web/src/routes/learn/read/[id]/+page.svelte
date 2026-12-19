@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
@@ -113,7 +114,8 @@
 			<h2 class="section-title">Write from this text</h2>
 			<div class="row wrap">
 				{#each reading.characters as character (character)}
-					<a class="character cjk-display" lang="zh" href={`/ink?text=${character}`}>{character}</a>
+					<button type="button" class="character cjk-display" lang="zh"
+						onclick={() => pushState('', { ...page.state, practiceText: character })}>{character}</button>
 				{/each}
 			</div>
 		</section>

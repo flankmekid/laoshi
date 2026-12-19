@@ -18,7 +18,7 @@ interface Page {
 	session: SessionInfo;
 	messages: Message[];
 	has_more: boolean;
-	last_turn: { id: string; status: string } | null;
+	last_turn: { id: string; status: string; error?: string | null; detail?: string | null } | null;
 }
 
 const RECONNECTS = 5;
@@ -86,7 +86,7 @@ export class Conversation {
 				void this.request(`/api/sessions/${this.id}/read`, { method: 'POST' }).catch(() => {});
 			}
 			if (page.last_turn?.status === 'streaming') void this.follow(page.last_turn.id);
-			else if (page.last_turn?.status === 'failed') this.offerAgain(page.last_turn.id);
+			else if (page.last_turn?.status === 'failed') this.offerAgain(page.last_turn);
 		} catch (error) {
 			if (!(fresh && error instanceof ApiError && error.status === 404)) throw error;
 		} finally {
@@ -127,12 +127,13 @@ export class Conversation {
 		await this.run(() => this.request(`/api/turns/${turnId}`), turnId);
 	}
 
-	private offerAgain(turnId: string): void {
+	private offerAgain(turn: NonNullable<Page['last_turn']>): void {
+		const turnId = turn.id;
 		const mine = this.messages.find((m) => m.turn_id === turnId && m.role === 'user');
 		if (!mine) return;
 		const imageIds = (mine.images ?? []).map((image) => image.url.split('/').pop()!);
 		this.last = { id: turnId, text: mine.text, imageIds };
-		this.failure = { code: null, detail: 'The reply did not arrive.', retry: true };
+		this.failure = { code: turn.error ?? null, detail: turn.detail ?? 'The reply did not arrive.', retry: true };
 	}
 
 	private async deliver(turn: Turn): Promise<void> {

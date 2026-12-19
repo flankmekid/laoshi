@@ -1,4 +1,5 @@
 import { fetchAudioBlob, postJson } from './api';
+import { appState } from './app.svelte';
 import { sync } from './offline/sync.svelte';
 
 // 0.1s of silence, used once per page to unlock HTMLAudioElement playback on iOS.
@@ -7,15 +8,65 @@ const SILENT_WAV =
 
 /** Address of the recording for a text. Known addresses also work offline. */
 export async function speechUrl(text: string): Promise<string> {
-	const key = `speech:${text}`;
+	const me = appState.me;
+	const key = 'speech:v2:' + JSON.stringify([me?.settings.tts_provider, me?.character.voice_id, text]);
 	const known = await sync.recall<string>(key);
 	if (known) return known;
+	if (!sync.online) {
+		const previous = await sync.recall<string>(`speech:${text}`);
+		if (previous && await sync.savedAudio(previous)) return previous;
+	}
 	const { audio_url } = await postJson<{ audio_url: string }>('/api/voice/tts', { text });
 	await sync.remember(key, audio_url);
 	return audio_url;
 }
 
 class AudioPlayer {
+	effects = $state(true);
+	private cueBus: GainNode | null = null;
+
+	restoreEffects() {
+		try {
+			this.effects = localStorage.getItem('laoshi-effects') !== 'off';
+		} catch { /* Device storage may be disabled. */ }
+	}
+
+	setEffects(enabled: boolean) {
+		this.effects = enabled;
+		try {
+			localStorage.setItem('laoshi-effects', enabled ? 'on' : 'off');
+		} catch { /* Keep the preference for this session. */ }
+		this.cue('tap');
+	}
+
+	cue(kind: 'tap' | 'correct' | 'retry' | 'finish') {
+		this.cueBus?.disconnect();
+		if (!this.effects || this.playing || this.loading) return;
+		try {
+			this.ensureContext();
+			const ctx = this.context;
+			if (!ctx) return;
+			if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+			// Route around the speech analyser so Yue never mouths UI sounds.
+			const bus = ctx.createGain();
+			bus.connect(ctx.destination);
+			this.cueBus = bus;
+			const notes = { tap: [540], correct: [659, 880], retry: [392, 330], finish: [523, 659, 784, 1047] };
+			const length = kind === 'tap' ? 0.055 : 0.18;
+			notes[kind].forEach((frequency, index) => {
+				const at = ctx.currentTime + 0.095 * index;
+				const tone = ctx.createOscillator();
+				const envelope = ctx.createGain();
+				tone.frequency.value = frequency;
+				envelope.gain.setValueAtTime(0, at);
+				envelope.gain.linearRampToValueAtTime(0.055, at + 0.006);
+				envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
+				tone.connect(envelope).connect(bus);
+				tone.start(at);
+				tone.stop(at + length);
+			});
+		} catch { /* Feedback must never block an answer. */ }
+	}
 	playing = $state(false);
 	loading = $state(false);
 	error = $state<string | null>(null);
@@ -95,6 +146,7 @@ class AudioPlayer {
 	}
 
 	async play(url: string): Promise<boolean> {
+		this.cueBus?.disconnect();
 		this.error = null;
 		this.loading = true;
 		const id = ++this.playId;
@@ -136,9 +188,15 @@ class AudioPlayer {
 
 	/** Say a word or sentence. Returns false with `error` set when it cannot be heard. */
 	async say(text: string): Promise<boolean> {
+		const id = ++this.playId;
+		this.loading = true;
 		try {
-			return await this.play(await speechUrl(text));
+			const url = await speechUrl(text);
+			if (id !== this.playId) return false;
+			return await this.play(url);
 		} catch (error) {
+			if (id !== this.playId) return false;
+			this.loading = false;
 			this.error = error instanceof Error ? error.message : 'Voice is not available right now.';
 			return false;
 		}

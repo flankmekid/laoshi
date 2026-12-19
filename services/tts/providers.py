@@ -6,6 +6,7 @@ import asyncio
 import io
 import logging
 import os
+import re
 import threading
 import wave
 from abc import ABC, abstractmethod
@@ -182,13 +183,37 @@ class EdgeProvider(TTSProvider):
         Voice("en-GB-RyanNeural", "Ryan", "edge", "en", "male"),
     ]
 
-    async def synthesize_one(self, text: str, voice_id: str, language: str) -> bytes:
+    async def synthesize(self, text: str, voice_id: str | None = None) -> bytes:
+        # Classify the full request, never a Chinese fragment inside mixed speech.
+        word = text.strip()
+        if not re.fullmatch(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,4}", word):
+            return await super().synthesize(text, voice_id)
+        voice = self.resolve_voice("zh", voice_id)
+        wav = await self.synthesize_one(word, voice, "zh", rate="-25%")
+        # Give playback devices time to open and drain without altering the pitch.
+        with wave.open(io.BytesIO(wav), "rb") as reader:
+            samples = reader.readframes(reader.getnframes())
+            if not samples:
+                raise TTSError("empty word recording")
+            output = io.BytesIO()
+            with wave.open(output, "wb") as writer:
+                # Pipe headers can report 0xffffffff bytes. Recompute the size.
+                writer.setnchannels(reader.getnchannels())
+                writer.setsampwidth(reader.getsampwidth())
+                writer.setframerate(reader.getframerate())
+                ms = reader.getframerate() * reader.getnchannels() * reader.getsampwidth() // 1000
+                writer.writeframes(bytes(120 * ms) + samples + bytes(300 * ms))
+            return output.getvalue()
+
+    async def synthesize_one(
+        self, text: str, voice_id: str, language: str, *, rate: str = "+0%"
+    ) -> bytes:
         try:
             import edge_tts
         except Exception as e:  # noqa: BLE001
             raise TTSError("edge-tts is not installed") from e
 
-        communicate = edge_tts.Communicate(text, voice_id)
+        communicate = edge_tts.Communicate(text, voice_id, rate=rate)
         audio = bytearray()
         try:
             async for chunk in communicate.stream():

@@ -30,6 +30,12 @@ class LLMFormatError(LLMError):
     pass
 
 
+class ProviderHTTPError(LLMError):
+    def __init__(self, status: int) -> None:
+        self.status = status
+        super().__init__(f"Model provider returned HTTP {status}")
+
+
 _FENCE_START = re.compile(r"^\s*```(?:json)?\s*", re.IGNORECASE)
 _FENCE_END = re.compile(r"\s*```\s*$")
 
@@ -196,8 +202,7 @@ class LLMClient:
             async with self._client.stream("POST", "/chat/completions", json=body) as response:
                 if response.status_code >= 400:
                     rejected = True
-                    detail = (await response.aread()).decode("utf-8", "replace")[:300]
-                    raise LLMError(f"{self.name}: HTTP {response.status_code}: {detail}")
+                    raise ProviderHTTPError(response.status_code)
                 async for line in response.aiter_lines():
                     if not line.startswith("data:"):
                         continue

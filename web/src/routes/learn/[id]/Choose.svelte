@@ -1,12 +1,20 @@
 <script lang="ts">
+	import { audioPlayer } from '$lib/audio.svelte';
+	import GapText from '$lib/components/GapText.svelte';
 	let {
 		prompt = '',
+		english,
+		pinyin,
+		glosses,
 		options,
 		answer,
 		why = '',
 		onanswer
 	}: {
 		prompt?: string;
+		english?: string;
+		pinyin?: string;
+		glosses?: string[];
 		options: string[];
 		answer: string;
 		why?: string;
@@ -21,6 +29,7 @@
 
 	function choose(option: string) {
 		chosen = option;
+		audioPlayer.cue(option === answer ? 'correct' : 'retry');
 		onanswer(option === answer);
 	}
 
@@ -34,17 +43,26 @@
 <svelte:window {onkeydown} />
 
 <div class="choose">
-	{#if prompt}<p class="prompt" lang={lang(prompt)}>{prompt}</p>{/if}
+	{#if english}<strong>{english}</strong>{/if}
+	{#if prompt}
+		<p class="prompt" lang={lang(prompt)} aria-live="polite">
+			{#if pinyin}<span class="muted small" lang="zh-Latn-pinyin">{pinyin}</span>{/if}
+			<GapText text={prompt} solution={chosen !== null ? answer : undefined} />
+		</p>
+	{/if}
 	<div class="options">
-		{#each options as option (option)}
+		{#each options as option, i (option)}
 			<button
 				type="button"
 				lang={lang(option)}
 				class:correct={chosen !== null && option === answer}
 				class:wrong={option === chosen && option !== answer}
 				disabled={chosen !== null}
-				onclick={() => choose(option)}>{option}</button
+				onclick={() => choose(option)}
 			>
+				{option}
+				{#if glosses?.[i]}<span class="muted small" lang="en">{glosses[i]}</span>{/if}
+			</button>
 		{/each}
 	</div>
 	{#if chosen !== null}
@@ -63,6 +81,11 @@
 
 	.prompt {
 		font-size: 1.4rem;
+	}
+
+	.small {
+		display: block;
+		font-family: var(--font-body);
 	}
 
 	.options {

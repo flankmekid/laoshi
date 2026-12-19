@@ -86,6 +86,7 @@
       {
         "kind": "reading",
         "title": "第一天",
+        "title_en": "The first day",
         "lines": [
           {"zh": "今天是第一天。", "en": "Today is the first day."},
           {"zh": "我认识了一个新朋友。", "en": "I met a new friend."},
@@ -95,6 +96,9 @@
         "questions": [
           {
             "prompt": "安娜是哪国人？",
+            "english": "Where is Anna from?",
+            "pinyin": "Ānnà shì nǎ guó rén?",
+            "glosses": ["Fǎguó rén · French", "Zhōngguó rén · Chinese", "Yīngguó rén · British"],
             "options": ["法国人", "中国人", "英国人"],
             "answer": "法国人"
           }
@@ -226,6 +230,7 @@
       {
         "kind": "reading",
         "title": "小饭馆",
+        "title_en": "A small restaurant",
         "lines": [
           {"zh": "学校旁边有一个小饭馆。", "en": "There's a small restaurant next to the school."},
           {"zh": "那里的面条很好吃，也不贵。", "en": "The noodles there are very good and not expensive."},
@@ -235,6 +240,9 @@
         "questions": [
           {
             "prompt": "“我”常常点什么？",
+            "english": "What does the narrator usually order?",
+            "pinyin": "“Wǒ” chángcháng diǎn shénme?",
+            "glosses": ["miàntiáo hé chá · noodles and tea", "mǐfàn hé shuǐ · rice and water", "jiǎozi hé chá · dumplings and tea"],
             "options": ["面条和茶", "米饭和水", "饺子和茶"],
             "answer": "面条和茶"
           }
@@ -378,6 +386,7 @@
       {
         "kind": "reading",
         "title": "去西湖",
+        "title_en": "Getting to West Lake",
         "lines": [
           {"zh": "我想去西湖，可是我不知道怎么走。", "en": "I want to go to West Lake, but I don't know the way."},
           {"zh": "我问了一个学生。", "en": "I asked a student."},
@@ -387,6 +396,9 @@
         "questions": [
           {
             "prompt": "“我”怎么去西湖？",
+            "english": "How does the narrator get to West Lake?",
+            "pinyin": "“Wǒ” zěnme qù Xīhú?",
+            "glosses": ["zuò dìtiě · by subway", "zuò huǒchē · by train", "kāichē · by car"],
             "options": ["坐地铁", "坐火车", "开车"],
             "answer": "坐地铁"
           }

@@ -17,7 +17,7 @@ from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user, require_llm
 from app.schemas import ChatStartIn, RoleplayIn, SessionPatch, TurnIn
-from app.services.chat import TurnBusy, get_turn, open_turn, release_expired, with_images
+from app.services.chat import FAILURES, TurnBusy, get_turn, open_turn, release_expired, with_images
 from app.services.chat_titles import user_title
 from app.services.images import ImageError, prepare_image
 from app.services.memories import delete_chat
@@ -217,7 +217,7 @@ async def read_session(
     )
     rows = await cur.fetchall()
     cur = await conn.execute(
-        "select id, status from public.chat_turns where session_id = %s "
+        "select id, status, error from public.chat_turns where session_id = %s "
         "order by created_at desc limit 1",
         (session_id,),
     )
@@ -227,7 +227,10 @@ async def read_session(
         "session": session_public(session),
         "messages": await with_images(conn, messages),
         "has_more": len(rows) > PAGE_SIZE,
-        "last_turn": last_turn and {"id": str(last_turn["id"]), "status": last_turn["status"]},
+        "last_turn": last_turn and {
+            "id": str(last_turn["id"]), "status": last_turn["status"],
+            "error": last_turn["error"], "detail": FAILURES.get(last_turn["error"]),
+        },
     }
 
 

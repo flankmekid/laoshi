@@ -114,6 +114,35 @@ async def test_an_interrupted_reply_keeps_what_was_shown(client, model):
     assert "done" in [e["type"] for e in await send(client, chat_id, "hello?")]
 
 
+async def test_unreadable_first_answer_recovers_with_one_json_call(client, model):
+    model.stream = lambda body: ["malformed output", closing("happy")]
+    model.reply = lambda system, body: (
+        {"t": "我只会说一点儿中文。", "en": "I only speak a little Chinese."}
+        if "exactly one JSON object with a nonempty" in system else {"title": "Speaking Chinese"}
+    )
+    chat_id = await new_chat(client)
+    result = await send(client, chat_id, "How do I say I speak very little Chinese?")
+    assert next(event for event in result if event["type"] == "done")["status"] == "complete"
+    assert len(model.chats()) == 1
+    fallback = [r for r in model.requests if "exactly one JSON object with a nonempty" in r["messages"][0]["content"]]
+    assert len(fallback) == 1
+    assert fallback[0]["response_format"] == {"type": "json_object"}
+    history = await messages(client, chat_id)
+    assert len(history) == 2
+    assert history[-1]["text"] == "我只会说一点儿中文。"
+    assert history[-1]["expression"] == "neutral"
+
+
+async def test_empty_stream_and_invalid_fallback_leave_retry_available(client, model):
+    model.stream = lambda body: []
+    model.reply = lambda system, body: {"t": "  "}
+    chat_id = await new_chat(client)
+    result = await send(client, chat_id, "hi")
+    assert result[-1]["code"] == "reply_format"
+    assert result[-1]["status"] == "failed"
+    assert len(await messages(client, chat_id)) == 1
+
+
 async def test_a_failed_turn_runs_again_without_repeating_the_question(client, model):
     model.stream = lambda body: [httpx.ReadError("gone")]
     chat_id, turn_id = await new_chat(client), str(uuid4())

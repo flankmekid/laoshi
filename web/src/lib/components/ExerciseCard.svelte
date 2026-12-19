@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { appState } from '$lib/app.svelte';
+	import { audioPlayer } from '$lib/audio.svelte';
+	import { matchesProduction } from '$lib/production';
+	import GapText from './GapText.svelte';
 	import { label } from '$lib/labels';
 	import type { Outcome } from '$lib/offline/events';
 	import { written } from '$lib/script';
@@ -22,7 +25,7 @@
 		listening: 'Which word do you hear?',
 		context: 'Which word fits?',
 		pronunciation: 'Say it out loud, then check.',
-		production: 'Write this in Chinese.'
+		production: 'Type hanzi or pinyin. Tones are optional.'
 	};
 	const OWN = ['fail', 'partial', 'success', 'success'] as const;
 	const startedAt = Date.now();
@@ -37,13 +40,14 @@
 	let right = $derived(
 		exercise.options
 			? chosen === exercise.answer
-			: [exercise.word.hanzi, exercise.word.traditional].includes(typed.trim())
+			: matchesProduction(typed, exercise.word)
 	);
 	/** Saying a word aloud has no checked answer. Only the learner can judge it. */
 	let checkable = $derived((chosen ?? typed.trim()) !== '');
 
 	function choose(option: string) {
 		chosen = option;
+		audioPlayer.cue(right ? 'correct' : 'retry');
 		answered = true;
 	}
 
@@ -79,7 +83,11 @@
 		<div class="prompt"><SpeakButton text={exercise.answer} name="Hear the word" big /></div>
 	{:else}
 		<p class="prompt" class:word={showsWord} lang={exercise.skill === 'production' ? 'en' : 'zh'}>
-			{showsWord ? written(exercise.word, script) : exercise.prompt}
+			{#if exercise.skill === 'context'}
+				<GapText text={exercise.prompt ?? ''} solution={answered ? exercise.answer : undefined} />
+			{:else}
+				{showsWord ? written(exercise.word, script) : exercise.prompt}
+			{/if}
 		</p>
 	{/if}
 
@@ -114,11 +122,13 @@
 		<form
 			onsubmit={(event) => {
 				event.preventDefault();
+				if (checkable) audioPlayer.cue(right ? 'correct' : 'retry');
 				answered = true;
 			}}
 		>
-			<label class="sr-only" for="exercise-answer">Your answer in Chinese</label>
-			<input id="exercise-answer" class="input" lang="zh" autocomplete="off" bind:value={typed} />
+			<label class="sr-only" for="exercise-answer">Your answer in hanzi or pinyin</label>
+			<input id="exercise-answer" class="input" placeholder="Hanzi or pinyin" autocomplete="off"
+				autocapitalize="none" autocorrect="off" spellcheck="false" bind:value={typed} />
 			<button class="btn btn-primary" type="submit">{typed.trim() ? 'Check' : 'Show answer'}</button>
 		</form>
 	{:else if !answered}

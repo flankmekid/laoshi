@@ -107,9 +107,6 @@
 			const data = await api<{ voices: Voice[]; providers?: string[] }>('/api/voice/voices');
 			voices = data.voices ?? [];
 			if (data.providers?.length) providers = data.providers;
-			if (voices.length && !providers.includes(ttsProvider)) {
-				providers = [ttsProvider, ...providers];
-			}
 		} catch (cause) {
 			voicesError =
 				cause instanceof ApiError
@@ -136,8 +133,9 @@
 		personality = text;
 	}
 
-	function onTtsProviderChange() {
-		if (voiceId && !filteredVoices.some((voice) => voice.id === voiceId)) {
+	function onTtsProviderChange(provider: string) {
+		ttsProvider = provider;
+		if (voiceId && !voices.some((voice) => voice.provider === provider && voice.id === voiceId)) {
 			voiceId = '';
 		}
 	}
@@ -235,7 +233,7 @@
 		}
 	}
 
-	async function testVoice() {
+	async function testVoice(sample?: string) {
 		if (testingVoice) return;
 		testingVoice = true;
 		voiceMessage = null;
@@ -243,12 +241,12 @@
 		try {
 			await audioPlayer.unlock();
 			const result = await postJson<{ audio_url: string }>('/api/voice/tts', {
-				text: "你好! Let's try a few words together.",
-				voice_id: voiceId || undefined,
+				text: sample ?? "你好! Let's try a few words together.",
+				voice_id: voiceId,
 				provider: ttsProvider
 			});
 			const ok = await audioPlayer.play(result.audio_url);
-			if (ok) voiceMessage = 'Playing a mixed English + Chinese sample.';
+			if (ok) voiceMessage = sample ? `Playing ${sample}` : 'Playing a mixed English + Chinese sample.';
 			else voiceError = audioPlayer.error ?? 'Audio could not be played.';
 		} catch (cause) {
 			voiceError =
@@ -482,16 +480,19 @@
 						{/each}
 					</select>
 					<div class="voice-row">
-						<button class="btn btn-ghost btn-sm" type="button" onclick={testVoice} disabled={testingVoice}>
+						<button class="btn btn-ghost btn-sm" type="button" onclick={() => testVoice()} disabled={testingVoice}>
 							<Icon name="volume" size={17} />
 							{testingVoice ? 'Loading…' : 'Test voice'}
 						</button>
+						{#each [['买', 'mǎi'], ['卖', 'mài'], ['我想买书。', '']] as [sample, reading]}
+							<button class="btn btn-ghost btn-sm" type="button" disabled={testingVoice}
+								onclick={() => testVoice(sample)}><span lang="zh">{sample}</span> {reading}</button>
+						{/each}
 						{#if voicesError}
 							<span class="hint error-text">{voicesError}</span>
 						{:else if !filteredVoices.length}
 							<span class="hint">
-								No voices reported for this provider. Start the TTS service with
-								<code>--profile voice</code>.
+								No voices available. Check the text-to-speech provider below.
 							</span>
 						{/if}
 					</div>
@@ -616,6 +617,15 @@
 					<input id="voice-enabled" type="checkbox" bind:checked={voiceEnabled} />
 				</label>
 
+				<label class="toggle-row" for="effects">
+					<span class="toggle-copy">
+						<span class="label">Interaction sounds</span>
+						<span class="hint">Soft taps and answer feedback. Saved on this device.</span>
+					</span>
+					<input id="effects" type="checkbox" checked={audioPlayer.effects}
+						onchange={(e) => audioPlayer.setEffects(e.currentTarget.checked)} />
+				</label>
+
 				<label class="toggle-row" for="autoplay-word">
 					<span class="toggle-copy">
 						<span class="label">Autoplay word on reveal</span>
@@ -644,14 +654,17 @@
 
 				<div class="field">
 					<label for="tts-provider">Text-to-speech provider</label>
-					<select id="tts-provider" class="select" bind:value={ttsProvider} onchange={onTtsProviderChange}>
+					<select id="tts-provider" class="select" value={ttsProvider} onchange={(e) => onTtsProviderChange(e.currentTarget.value)}>
+						{#if !providers.includes(ttsProvider)}
+							<option disabled value={ttsProvider}>{ttsProvider} (unavailable)</option>
+						{/if}
 						{#each providers as provider (provider)}
 							<option value={provider}>{provider === 'local' ? 'Local (Kokoro)' : provider === 'edge' ? 'Cloud (edge-tts)' : provider}</option>
 						{/each}
 					</select>
 					<span class="hint">
-						Try the same mixed sentence on each voice before choosing. Local runs on the homelab
-						CPU.
+						Cloud sends spoken text to Microsoft. Short Chinese words play 25% slower.
+						Local runs on your server. Save settings to apply the provider.
 					</span>
 				</div>
 

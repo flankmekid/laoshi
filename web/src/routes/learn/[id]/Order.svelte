@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { audioPlayer } from '$lib/audio.svelte';
 	import type { OrderStep } from '$lib/lesson';
 
 	let { step, onanswer }: { step: OrderStep; onanswer: (right: boolean) => void } = $props();
@@ -11,6 +12,7 @@
 
 	function check() {
 		checked = true;
+		audioPlayer.cue(right ? 'correct' : 'retry');
 		onanswer(right);
 	}
 </script>

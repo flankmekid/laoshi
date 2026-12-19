@@ -22,6 +22,7 @@ _WORD_COLUMNS = (
 
 @router.get("/words")
 async def list_words(
+    known: bool = False,
     band: int | None = Query(default=None, ge=1, le=7),
     q: str | None = Query(default=None, max_length=60),
     limit: int = Query(default=50, ge=1, le=200),
@@ -31,6 +32,12 @@ async def list_words(
 ) -> dict:
     where: list[str] = []
     params: list[Any] = []
+    if known:
+        where.append(
+            "exists (select 1 from public.user_words k "
+            "where k.user_id = %s and k.word_id = w.id and k.known)"
+        )
+        params.append(user.id)
     if band is not None:
         where.append("w.hsk_band = %s")
         params.append(band)

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { appear } from '$lib/enter';
-	import { goto } from '$app/navigation';
+	import { goto, pushState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
@@ -92,6 +93,10 @@
 		if (!token) return;
 		const text = token.text;
 		wordPopup.close();
+		if (page.url.pathname.startsWith('/learn/')) {
+			pushState('', { ...page.state, practiceText: text });
+			return;
+		}
 		void goto(`/ink?text=${encodeURIComponent(text)}`);
 	}
 </script>

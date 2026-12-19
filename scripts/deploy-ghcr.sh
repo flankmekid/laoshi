@@ -16,11 +16,16 @@ echo "Laoshi release $LAOSHI_TAG"
 import json, os, sys
 project = json.load(sys.stdin)
 services = project["services"]
+tts_image = services["prewarm"]["environment"]["LAOSHI_TTS_IMAGE"]
+if tts_image not in ("tts", "tts-edge"):
+    sys.exit("LAOSHI_TTS_IMAGE must be tts or tts-edge")
 if project["name"] != "laoshi":
     sys.exit("Unexpected Compose project. Check COMPOSE_PROJECT_NAME.")
 for name in ("api", "prewarm", "web", "stt", "tts"):
     service = services[name]
     image = "api" if name == "prewarm" else name
+    if name == "tts":
+        image = tts_image
     expected = "ghcr.io/flankmekid/laoshi-" + image + ":" + os.environ["LAOSHI_TAG"]
     if service.get("build") or service.get("image") != expected:
         sys.exit("Unexpected image or build for " + name)

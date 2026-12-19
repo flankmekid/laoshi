@@ -139,6 +139,19 @@ describe('conversation', () => {
 		expect(chat.failure).toBeNull();
 	});
 
+	it('keeps the reason and turn id when reopening a failed chat', async () => {
+		const { calls, chat } = server(
+			json({ ...session, messages: [mine], has_more: false, last_turn: {
+				id: 't1', status: 'failed', error: 'provider_limit', detail: 'Try again later.'
+			} }),
+			stream({ type: 'done', status: 'complete', messages: [mine, ...reply] })
+		);
+		await chat.load();
+		expect(chat.failure).toMatchObject({ code: 'provider_limit', detail: 'Try again later.', retry: true });
+		await chat.again();
+		expect(calls[1].body?.turn_id).toBe('t1');
+	});
+
 	it('drops bubbles that an interrupted reply did not keep', async () => {
 		vi.spyOn(crypto, 'randomUUID').mockReturnValueOnce('t1' as ReturnType<typeof crypto.randomUUID>);
 		const { chat } = server(

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { postJson } from '$lib/api';
-	import { appState } from '$lib/app.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
 	import type { Progress, Quest, Skill } from '$lib/types';
 	import Icon from '$lib/components/Icon.svelte';
@@ -146,7 +145,7 @@
 					Your longest run was {progress.streak.best} days.
 				{/if}
 			</p>
-			<a href="/study">{appState.me?.estimate.label ?? 'HSK'}: see which words you know</a>
+			<a href="/study?known=1">Words I know</a>
 		</section>
 
 		{@render quests('Today', progress.daily)}

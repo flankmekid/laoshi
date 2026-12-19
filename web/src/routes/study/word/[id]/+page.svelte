@@ -77,7 +77,9 @@
 </svelte:head>
 
 <main class="page word-page">
-	<a class="back-link" href="/study"><Icon name="arrow-left" size={18} /> Study</a>
+	<a class="back-link" href={page.url.searchParams.has('known') ? '/study?known=1' : '/study'}>
+		<Icon name="arrow-left" size={18} /> {page.url.searchParams.has('known') ? 'Words I know' : 'Study'}
+	</a>
 
 	{#if loading}
 		<div class="word-card-detail card" aria-busy="true">

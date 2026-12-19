@@ -1,0 +1,9 @@
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 TTS_EDGE_ONLY=1
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg && rm -rf /var/lib/apt/lists/* && useradd --uid 1000 --create-home laoshi
+WORKDIR /app
+RUN pip install --no-cache-dir "fastapi>=0.115" "uvicorn[standard]>=0.30" "edge-tts>=7,<8"
+COPY app.py providers.py mix.py ./
+USER laoshi
+EXPOSE 8002
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8002"]
