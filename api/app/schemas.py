@@ -104,7 +104,11 @@ class UserSettings(BaseModel):
         "calligraphy", "moonlight", "rain", "winter", "festival", "hanfu", "weekend"
     ] = "calligraphy"
     desk: Literal[
-        "none", "teapot", "brushes", "bonsai", "goldfish", "radio", "cat"
+        "none", "persimmons", "gaiwan", "brushpot", "steamer", "bonsai",
+        "vase", "thermos", "goldfish", "tiger", "go",
+    ] = "none"
+    wall: Literal[
+        "none", "knot", "fan", "lanterns", "calligraphy", "kite", "landscape"
     ] = "none"
     frame: Literal[
         "none", "clouds", "bamboo", "koi", "plum", "lattice", "moon"

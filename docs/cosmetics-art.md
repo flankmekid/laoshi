@@ -1,6 +1,6 @@
 # Art prompts and sounds for new shop items
 
-The five looks, six desk items and six frames below are in the shop. This page has the prompts they were made with, for adding more, and a list of free sounds that aren't used yet. Put finished pictures in `art-inbox/` with the file names given here.
+The five looks, ten desk items, six wall items and six frames below are in the shop. This page has the prompts they were made with, and a list of free sounds that aren't used yet. Put finished pictures in `art-inbox/` with the file names given here.
 
 A new item also needs a line in each of these:
 
@@ -125,24 +125,97 @@ Her head moved. Redo it with her head, eyes and mouth in exactly the same pixel 
 
 ## Things for the desk
 
-One cut-out each, named `desk/<name>.png`. Attach `web/static/yue/v1/study-landscape.jpg` so the angle and light match.
+Start a new chat for each sheet and attach `web/static/yue/v1/study-landscape.jpg`, so the angle and light match.
+
+**Sheet 1.** Save it as `art-inbox/desk/sheet-1.png`.
 
 ```text
-Draw one object to stand on the wooden desk in the attached room: ITEM.
+Draw a sheet of four separate objects for the wooden desk in the attached room, in a grid of 2 columns and 2 rows. Each object is centred in its own square cell, fills about 65 percent of it, and has clear empty space on every side. Nothing touches or crosses into another cell.
 
-Match the room: the same camera angle, looking slightly down at the desk. Soft daylight from the window on the left. The same painted anime background style, muted colours and thin dark outlines.
+Top row, left to right:
+1. A small, thick wooden Go board with a few black and white stones on it, and one round wooden bowl of stones close beside it.
+2. A round dark bamboo brush pot holding five calligraphy brushes with their tips up.
 
-Show only the object, whole and centred, filling about 70 percent of a square picture. Leave out the desk and any cast shadow. Background: one flat, even magenta (#FF00FF). No magenta on the object. No text, no watermark.
+Bottom row, left to right:
+3. A pale celadon gaiwan tea bowl with its lid on and a saucer under it.
+4. A 1970s Chinese enamel thermos flask, red with painted white peonies.
+
+Every object is seen as if it stood on the desk where the blue mug is: the same camera, looking slightly down at it, so the tops are visible. Draw all four from this same height and angle. Round bases are level ellipses. On anything with straight sides, the long front edge rises gently towards the right, like the front edge of the desk. It never slopes down to the right.
+
+Style: match the room. Painted anime background art, thin dark outlines, muted colours, soft daylight from the left. All four clearly belong to one set.
+
+Show only the objects. No desk, no room, no cast shadows, no reflections. Background: one flat, even magenta (#FF00FF) everywhere, with no lines, borders or gaps between the cells. No magenta, pink or purple on the objects. No text, no labels, no watermark. Square 1:1, at the highest resolution you can make.
 ```
 
-| Name | Price | ITEM |
-| --- | ---: | --- |
-| `teapot` | 120 | a small reddish-brown Yixing clay teapot with two tiny cups on a bamboo tray |
-| `brushes` | 140 | a wooden stand with four hanging calligraphy brushes and a black inkstone in front of it |
-| `bonsai` | 160 | a small pine bonsai in a shallow blue-glazed pot |
-| `goldfish` | 200 | a round glass bowl with two orange goldfish and one water plant |
-| `radio` | 220 | a worn 1980s cassette radio with a stack of three cassettes beside it |
-| `cat` | 250 | a sleeping grey tabby cat curled into a circle |
+**Sheet 2.** Save it as `art-inbox/desk/sheet-2.png`.
+
+```text
+Draw a sheet of four separate objects for the wooden desk in the attached room, in a grid of 2 columns and 2 rows. Each object is centred in its own square cell, fills about 65 percent of it, and has clear empty space on every side. Nothing touches or crosses into another cell.
+
+Top row, left to right:
+1. A small blue and white porcelain vase with one short branch of white plum blossom.
+2. A small round bamboo steamer with four soup dumplings inside and its lid leaning against it. No steam.
+
+Bottom row, left to right:
+3. A traditional Chinese cloth tiger toy, yellow and red, sitting upright.
+4. A shallow dark ceramic bowl with four ripe orange persimmons.
+
+Every object is seen as if it stood on the desk where the blue mug is: the same camera, looking slightly down at it, so the tops are visible. Draw all four from this same height and angle. Round bases are level ellipses. On anything with straight sides, the long front edge rises gently towards the right, like the front edge of the desk. It never slopes down to the right.
+
+Style: match the room. Painted anime background art, thin dark outlines, muted colours, soft daylight from the left. All four clearly belong to one set.
+
+Show only the objects. No desk, no room, no cast shadows, no reflections. Background: one flat, even magenta (#FF00FF) everywhere, with no lines, borders or gaps between the cells. No magenta, pink or purple on the objects. No text, no labels, no watermark. Square 1:1, at the highest resolution you can make.
+```
+
+Then run `python web/scripts/cut-art.py desk`. It cuts the sheets up, adds a shadow where each item touches the desk, and names any item that runs over its cell.
+
+**Fixing one item.** Reply in the same chat, and save the picture as `art-inbox/desk/<name>.png`. It replaces the one in the sheet.
+
+```text
+Redraw only the ITEM, alone and centred in a square picture on the same flat magenta. Same style and colours. Fix this: PROBLEM.
+```
+
+| Name | Item |
+| --- | --- |
+| `go` | Go board and a bowl of stones |
+| `brushpot` | bamboo pot with five brushes |
+| `gaiwan` | celadon gaiwan |
+| `thermos` | red enamel thermos |
+| `vase` | plum blossom in a porcelain vase |
+| `steamer` | soup dumplings in a steamer |
+| `tiger` | cloth tiger |
+| `persimmons` | bowl of persimmons |
+| `bonsai`, `goldfish` | made earlier, one at a time |
+
+The mug is part of the room pictures. `cut-art.py mug` makes the patches in `web/static/yue/v1/clear/` that hide it while an item is on the desk. Run it again if a room picture changes.
+
+## Things for the wall
+
+All six fit in one sheet. Attach `web/static/yue/v1/study-landscape.jpg` and save the result as `art-inbox/wall/sheet-1.png`.
+
+```text
+Draw a sheet of six separate objects to hang on the plain back wall of the attached room, in a grid of 3 columns and 2 rows. Each object is centred in its own square cell, fills about 80 percent of the cell's height, and has clear empty space on every side. Nothing touches or crosses into another cell.
+
+Top row, left to right:
+1. A tall, narrow hanging scroll with a misty ink landscape of mountains and a river.
+2. A tall, narrow hanging scroll of completely blank cream paper with a muted green silk border. Nothing is written or drawn on it.
+3. A Beijing swallow kite in black, red and cream.
+
+Bottom row, left to right:
+4. A large red Chinese knot with a long tassel.
+5. A round silk fan with a small bird painted on a branch, its handle pointing down.
+6. Two small round red paper lanterns, one above the other on a single cord.
+
+Every object is seen straight on and hangs perfectly upright, with no perspective.
+
+Style: match the room. Painted anime background art, thin dark outlines, muted colours, soft daylight from the left. All six clearly belong to one set.
+
+Show only the objects. No wall, no cast shadows. Background: one flat, even magenta (#FF00FF) everywhere, including through any gaps in an object, with no lines, borders or gaps between the cells. No magenta, pink or purple on the objects. No writing, no labels, no watermark. Landscape 3:2, at the highest resolution you can make.
+```
+
+Then run `python web/scripts/cut-art.py wall`. The names, in the same order, are `landscape`, `calligraphy`, `kite`, `knot`, `fan` and `lanterns`. The calligraphy scroll stays blank because picture models get strokes wrong. Its 静 was drawn on afterwards from the strokes in `hanzi-writer-data`, and the finished picture saved as `calligraphy.png`.
+
+A flat-on object with straight sides, like the Go board, looks skewed against the desk. That one was slanted to follow the desk's edge and saved as `desk/go.png`.
 
 ## Profile frames
 
@@ -168,7 +241,7 @@ Each frame has to read clearly at 48 pixels: few, bold shapes and at most three 
 Background: one flat, even magenta (#FF00FF) everywhere, including inside every opening. No grid lines, no shadow, no glow, no text, no labels. Landscape 3:2, at the highest resolution you can make.
 ```
 
-Then run `python web/scripts/cut-art.py frame`. For desk items, run it with `desk`.
+Then run `python web/scripts/cut-art.py frame`.
 
 | Name | Price | THEME |
 | --- | ---: | --- |

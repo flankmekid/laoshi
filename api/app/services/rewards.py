@@ -125,14 +125,24 @@ def catalog(moonlight_price: int) -> dict[str, dict[str, Any]]:
             "description": "Pale green Song-style robes and a jade pin.",
             "price": 700,
         },
-        "desk-teapot": {
-            "title": "Clay teapot",
-            "description": "A Yixing pot and two cups on a bamboo tray.",
+        "desk-persimmons": {
+            "title": "Persimmons",
+            "description": "Four ripe ones in a dark bowl.",
+            "price": 100,
+        },
+        "desk-gaiwan": {
+            "title": "Gaiwan",
+            "description": "A celadon tea bowl with its lid and saucer.",
             "price": 120,
         },
-        "desk-brushes": {
-            "title": "Brush stand",
-            "description": "Four calligraphy brushes and an inkstone.",
+        "desk-brushpot": {
+            "title": "Brush pot",
+            "description": "Five calligraphy brushes in a bamboo pot.",
+            "price": 140,
+        },
+        "desk-steamer": {
+            "title": "Soup dumplings",
+            "description": "Four xiaolongbao in a bamboo steamer.",
             "price": 140,
         },
         "desk-bonsai": {
@@ -140,20 +150,60 @@ def catalog(moonlight_price: int) -> dict[str, dict[str, Any]]:
             "description": "A pine bonsai in a blue pot.",
             "price": 160,
         },
+        "desk-vase": {
+            "title": "Plum blossom",
+            "description": "A white branch in a porcelain vase.",
+            "price": 160,
+        },
+        "desk-thermos": {
+            "title": "Enamel thermos",
+            "description": "Red with white peonies, as in the 1970s.",
+            "price": 180,
+        },
         "desk-goldfish": {
             "title": "Goldfish bowl",
             "description": "Two goldfish to keep her company.",
             "price": 200,
         },
-        "desk-radio": {
-            "title": "Cassette radio",
-            "description": "An old radio with a stack of tapes.",
+        "desk-tiger": {
+            "title": "Cloth tiger",
+            "description": "A stitched tiger with 王 on its forehead.",
             "price": 220,
         },
-        "desk-cat": {
-            "title": "Sleeping cat",
-            "description": "A grey tabby that has claimed the desk.",
-            "price": 250,
+        "desk-go": {
+            "title": "Go board",
+            "description": "A game in progress and a bowl of stones.",
+            "price": 240,
+        },
+        "wall-knot": {
+            "title": "Chinese knot",
+            "description": "Red cord with a long tassel.",
+            "price": 100,
+        },
+        "wall-fan": {
+            "title": "Silk fan",
+            "description": "A small bird on a blossoming branch.",
+            "price": 140,
+        },
+        "wall-lanterns": {
+            "title": "Paper lanterns",
+            "description": "Two red lanterns on one cord.",
+            "price": 160,
+        },
+        "wall-calligraphy": {
+            "title": "Calligraphy scroll",
+            "description": "The character 静, quiet, in black ink.",
+            "price": 180,
+        },
+        "wall-kite": {
+            "title": "Swallow kite",
+            "description": "A Beijing kite in black, red and cream.",
+            "price": 200,
+        },
+        "wall-landscape": {
+            "title": "Landscape scroll",
+            "description": "Misty mountains above a river.",
+            "price": 240,
         },
         "frame-clouds": {
             "title": "Cloud frame",
@@ -200,7 +250,8 @@ def catalog(moonlight_price: int) -> dict[str, dict[str, Any]]:
 
 def cosmetics_in(settings: dict[str, Any]) -> set[str]:
     """The shop items that these profile settings put on."""
-    items = {f"{kind}-{settings[kind]}" for kind in ("desk", "frame") if settings[kind] != "none"}
+    kinds = ("desk", "wall", "frame")
+    items = {f"{kind}-{settings[kind]}" for kind in kinds if settings[kind] != "none"}
     if settings["outfit"] != "calligraphy":
         items.add(settings["outfit"])
     return items

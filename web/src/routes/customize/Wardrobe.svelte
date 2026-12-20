@@ -3,7 +3,7 @@
 	import { patchJson } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
-	import { DESK, FRAMES, itemId, lookPicture, OUTFITS, type Look } from '$lib/cosmetics';
+	import { DESK, FRAMES, itemId, lookPicture, OUTFITS, WALL, type Look } from '$lib/cosmetics';
 	import { available, type Shop } from '$lib/ink/cosmetics';
 	import type { Room as RoomName } from '$lib/yue/assets';
 	import Room from '$lib/components/Room.svelte';
@@ -12,6 +12,7 @@
 	const KINDS = [
 		{ kind: 'outfit', title: 'Outfit', names: OUTFITS },
 		{ kind: 'desk', title: 'On the desk', names: DESK },
+		{ kind: 'wall', title: 'On the wall', names: WALL },
 		{ kind: 'frame', title: 'Profile frame', names: FRAMES }
 	] as const;
 	const ROOMS: [RoomName, string][] = [

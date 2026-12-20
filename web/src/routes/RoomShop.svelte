@@ -157,7 +157,7 @@
 				<div class="large face">
 					<ProfileFace icon={profileIconId(appState.me?.user.avatar_url)} frame={inRoom.frame} />
 				</div>
-			{:else if group === 'Ink'}
+			{:else if group === 'Ink' || group === 'Wall'}
 				<div class="large"><CosmeticSample id={chosen.id} /></div>
 			{/if}
 			<div>
@@ -169,7 +169,7 @@
 				{#if blocked(chosen.id)}
 					<a class="small" href="/customize">Switch to Yue in Customize to wear this look.</a>
 				{:else if !sync.online}
-					<p class="small">Connect to buy something or change outfits, desk items and frames.</p>
+					<p class="small">Connect to buy something or change outfits, room items and frames.</p>
 				{:else if !owned.includes(chosen.id) && shop.coins < chosen.price}
 					<p class="small">{chosen.price - shop.coins} more coins to go.</p>
 				{/if}

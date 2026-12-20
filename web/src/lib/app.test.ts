@@ -38,6 +38,7 @@ function me(known: number, learning: number): Me {
 			web_lookup: true,
 			outfit: 'calligraphy',
 			desk: 'none',
+			wall: 'none',
 			frame: 'none',
 			room: 'overcast'
 		},

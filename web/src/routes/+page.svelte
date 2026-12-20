@@ -153,6 +153,7 @@
 	activity={reading && !thread ? 'reading' : 'resting'}
 	outfit={tried.outfit}
 	desk={tried.desk}
+	wall={tried.wall}
 	glow={trying === 'room-fireflies'}
 	onpick={openShop}
 	panel={shopAt ? shop : undefined}

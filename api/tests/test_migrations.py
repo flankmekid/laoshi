@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 
 from app.config import ROOT
 from app.migrate import apply_migrations
+from app.services.rewards import totals, unlocked
 from tests import localdb
 
 MIGRATIONS = ROOT / "supabase" / "migrations"
@@ -63,7 +64,7 @@ def test_v1_data_survives_the_upgrade(postgres, tmp_path):
         )
 
     applied = apply_migrations(uri, MIGRATIONS)
-    assert [name[:4] for name in applied] == ["0010", "0011", "0012", "0013", "0014", "0015", "0016"]
+    assert [name[:4] for name in applied] == ["0010", "0011", "0012", "0013", "0014", "0015", "0016", "0017"]
     assert apply_migrations(uri, MIGRATIONS) == []
 
     with psycopg.connect(uri, autocommit=True, row_factory=dict_row) as conn:
@@ -93,3 +94,25 @@ def test_v1_data_survives_the_upgrade(postgres, tmp_path):
         conn.execute("insert into auth.users (id, email) values (%s, 'new@example.com')", (newcomer,))
         names = conn.execute("select name from public.characters order by name").fetchall()
         assert {row["name"] for row in names} == {"Wang", "林月"}
+
+
+async def test_retired_desk_items_are_refunded_once(conn, user_id):
+    await conn.execute(
+        "insert into reward_ledger (user_id, ref_key, reason, coins) "
+        "values (%s, 'gift', 'x', 500), (%s, 'buy:desk-cat', 'x', -250), (%s, 'buy:desk-bonsai', 'x', -160)",
+        (user_id, user_id, user_id),
+    )
+    await conn.execute(
+        "insert into unlocks (user_id, item_id) values (%s, 'desk-cat'), (%s, 'desk-bonsai')",
+        (user_id, user_id),
+    )
+    await conn.execute(
+        "update profiles set settings = '{\"desk\": \"cat\", \"theme\": \"dark\"}' where user_id = %s",
+        (user_id,),
+    )
+    for _ in range(2):
+        await conn.execute((MIGRATIONS / "0017_new_desk_items.sql").read_text(encoding="utf-8"))
+    assert (await totals(conn, user_id))["coins"] == 340
+    assert await unlocked(conn, user_id) == ["desk-bonsai"]
+    cur = await conn.execute("select settings from profiles where user_id = %s", (user_id,))
+    assert (await cur.fetchone())["settings"] == {"desk": "none", "theme": "dark"}

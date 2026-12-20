@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { DeskItem, Group, Outfit } from '$lib/cosmetics';
+	import type { DeskItem, Group, Outfit, WallItem } from '$lib/cosmetics';
 	import type { Activity } from '$lib/yue/pose';
 	import Room from './Room.svelte';
 	import Teacher from './Teacher.svelte';
@@ -9,6 +9,7 @@
 		activity = 'resting',
 		outfit,
 		desk,
+		wall,
 		glow,
 		onpick,
 		talk,
@@ -18,8 +19,9 @@
 		activity?: Activity;
 		outfit?: Outfit;
 		desk?: DeskItem;
+		wall?: WallItem;
 		glow?: boolean;
-		/** Makes her and the desk open their part of the shop. */
+		/** Makes her, the desk and the wall open their part of the shop. */
 		onpick?: (group: Group) => void;
 		/** Speech bubble. It stays clear of her face. */
 		talk?: Snippet;
@@ -32,11 +34,14 @@
 </script>
 
 <div class="backdrop" class:shared={panel}>
-	<Room {desk} {glow} />
+	<Room {desk} {wall} {glow} />
 	{#if onpick}
 		<div class="plate">
 			<button class="spot" type="button" aria-label="Choose something for the desk" onclick={() => onpick('Desk')}>
 				<span class="chip">Desk</span>
+			</button>
+			<button class="spot hung" type="button" aria-label="Choose something for the wall" onclick={() => onpick('Wall')}>
+				<span class="chip">Wall</span>
 			</button>
 		</div>
 	{/if}
@@ -87,6 +92,13 @@
 		cursor: pointer;
 	}
 
+	.hung {
+		left: 49%;
+		bottom: 44%;
+		width: 14%;
+		height: 46%;
+	}
+
 	.her {
 		left: 50%;
 		bottom: 0;
@@ -134,6 +146,13 @@
 			bottom: 24%;
 			width: 34%;
 			height: 13%;
+		}
+
+		.plate .hung {
+			left: 62%;
+			bottom: 47%;
+			width: 28%;
+			height: 28%;
 		}
 
 		.backdrop.shared {

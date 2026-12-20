@@ -5,13 +5,15 @@
 	import { sync } from '$lib/offline/sync.svelte';
 	import { available, type Shop } from '$lib/ink/cosmetics';
 	import Fireflies from './Fireflies.svelte';
-	import type { DeskItem } from '$lib/cosmetics';
+	import type { DeskItem, WallItem } from '$lib/cosmetics';
 	import { loadManifest, roomAt, roomUrl, type Room } from '$lib/yue/assets';
 
-	let { room, desk: tried, glow = false }: {
+	let { room, desk: triedDesk, wall: triedWall, glow = false }: {
 		room?: Room;
 		/** Try an item on the desk without owning it. */
 		desk?: DeskItem;
+		/** Try an item on the wall without owning it. */
+		wall?: WallItem;
 		/** Show the fireflies without owning them. */
 		glow?: boolean;
 	} = $props();
@@ -34,7 +36,8 @@
 			.catch(() => {});
 		return () => { stale = true; };
 	});
-	let desk = $derived(tried ?? appState.me?.settings.desk ?? 'none');
+	let desk = $derived(triedDesk ?? appState.me?.settings.desk ?? 'none');
+	let wall = $derived(triedWall ?? appState.me?.settings.wall ?? 'none');
 	let wanted = $derived(roomAt(room ?? appState.me?.settings.room ?? 'overcast', hour));
 
 	onMount(() => {
@@ -84,7 +87,11 @@
 			<div class="plate" class:portrait={shown.upright}
 				in:fade={{ duration: still ? 0 : 650 }} out:fade={{ delay: still ? 0 : 650, duration: 0 }}>
 				<img class="scene" src={shown.src} alt="" />
+				{#if wall !== 'none'}
+					<div class="wall {wall} {shown.name}"><img src="/yue/v1/wall/{wall}.webp" alt="" /></div>
+				{/if}
 				{#if desk !== 'none'}
+					<img class="clear" src="/yue/v1/clear/{shown.name}-{shown.upright ? 'portrait' : 'landscape'}.webp" alt="" />
 					<div class="desk {desk} {shown.name}"><img src="/yue/v1/desk/{desk}.webp" alt="" /></div>
 				{/if}
 				{#if (glow || fireflies) && !hidden}
@@ -139,41 +146,71 @@
 		clip-path: polygon(0 0, 100% 11%, 100% 90%, 0 100%);
 	}
 
-	/* Stands on the front of the desk. Widths follow each object's real size. */
+	/* Hides the mug that is painted into the room. cut-art.py has the same boxes in pixels. */
+	.clear {
+		position: absolute;
+		left: 11.979%;
+		top: 67.593%;
+		width: 7.292%;
+		height: 16.667%;
+	}
+
+	.portrait .clear {
+		left: 0;
+		top: 64.583%;
+		width: 15.741%;
+		height: 12.5%;
+	}
+
+	.wall {
+		--size: 1;
+		position: absolute;
+		left: 56%;
+		top: 10%;
+		height: calc(46% * var(--size));
+		transform: translateX(-50%);
+	}
+
+	.portrait .wall {
+		left: 76%;
+		top: 25%;
+		height: calc(28% * var(--size));
+	}
+
+	.wall img {
+		display: block;
+		height: 100%;
+	}
+
+	/* Stands on the front of the desk. Widths follow each object's real size, and include its shadow. */
 	.desk {
 		--size: 1;
 		position: absolute;
-		left: 13.3%;
-		bottom: 18.5%;
-		width: calc(9.5% * var(--size));
+		left: 14.5%;
+		bottom: 19.2%;
+		width: calc(10.6% * var(--size));
 		transform: translateX(-50%);
 	}
 
 	.portrait .desk {
-		left: 20%;
-		bottom: 26.6%;
-		width: calc(17% * var(--size));
-	}
-
-	.desk::before {
-		content: '';
-		position: absolute;
-		inset: auto -4% -3%;
-		height: 14%;
-		border-radius: 50%;
-		background: radial-gradient(closest-side, #1a0f0a99, transparent);
+		left: 19%;
+		bottom: 27.5%;
+		width: calc(19% * var(--size));
 	}
 
 	.desk img {
-		position: relative;
 		display: block;
 		width: 100%;
 	}
 
-	.brushes { --size: 0.8; }
-	.teapot { --size: 1.35; }
-	.radio { --size: 1.25; }
-	.cat { --size: 1.4; }
+	.brushpot, .gaiwan { --size: 0.6; }
+	.thermos { --size: 0.62; }
+	.vase { --size: 0.75; }
+	.tiger { --size: 0.8; }
+	.persimmons { --size: 0.95; }
+	.knot, .lanterns { --size: 0.9; }
+	.kite { --size: 0.75; }
+	.fan { --size: 0.85; }
 
 	.sunset img { filter: brightness(0.86) sepia(0.22); }
 	.rainNight img { filter: brightness(0.6) saturate(0.85); }

@@ -2,11 +2,18 @@
 
     python web/scripts/cut-art.py rain
     python web/scripts/cut-art.py desk
+    python web/scripts/cut-art.py wall
     python web/scripts/cut-art.py frame
+    python web/scripts/cut-art.py mug
 
 A look is read from art-inbox/<look>/all.png, sheet-1.png to sheet-3.png, or single <pose>.png
 pictures, all on magenta. Each head is moved onto the original's, so the existing blinks and
-mouths fit. Needs opencv-python, numpy and Pillow.
+mouths fit.
+
+Desk and wall items are read from sheets or single <name>.png pictures. `mug` needs no new art: it
+paints the mug out of every room, for when something else stands on the desk.
+
+Needs opencv-python, numpy and Pillow.
 """
 
 import json
@@ -15,7 +22,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 YUE = ROOT / "web/static/yue/v1"
@@ -31,10 +38,22 @@ CELL = (615, 1024)
 NO_GLASSES = {"festival", "hanfu"}
 # Poses whose fringe hides the edge of the blink. They keep the face they were drawn with.
 STILL = {"rain": ["concern"], "festival": ["concern"]}
+# Left to right, top to bottom, one list for each sheet in art-inbox/desk/ and art-inbox/wall/.
+DESK_SHEETS = [["go", "brushpot", "gaiwan", "thermos"], ["vase", "steamer", "tiger", "persimmons"]]
+WALL_SHEETS = [["landscape", "calligraphy", "kite", "knot", "fan", "lanterns"]]
 FRAMES = ["clouds", "bamboo", "koi", "plum", "lattice", "moon"]
 # How much of a frame's picture its round opening takes up. ProfileFace.svelte relies on it.
 OPENING = 0.58
 MAGENTA = (255, 0, 255)
+# Space for a shadow around each item. Room.svelte allows for it.
+SHADOW = 24
+# The mug, its handle and their reflections in each room picture.
+MUG = {
+    "landscape": [(246, 746, 330, 896), (325, 758, 349, 814), (325, 834, 354, 896)],
+    "portrait": [(36, 1256, 127, 1460), (8, 1330, 60, 1460), (118, 1270, 145, 1338), (118, 1362, 152, 1460)],
+}
+# The part of the room each patch covers. Room.svelte puts it back in the same place.
+CLEAR = {"landscape": (230, 730, 370, 910), "portrait": (0, 1240, 170, 1480)}
 # New hair over the forehead costs a good face some of its score.
 MATCH = 0.78
 # think, laugh, surprise and wry never blink or speak, so they only need to be close.
@@ -123,7 +142,7 @@ def cells(path: Path, columns: int, rows: int, full_height: int) -> list[Image.I
     sheet = Image.open(path).convert("RGB")
     w, h = sheet.width / columns, sheet.height / rows
     if h < full_height:
-        print(f"{path.name}: {sheet.width}x{sheet.height} is small, poses will be soft")
+        print(f"{path.name}: {sheet.width}x{sheet.height} is small, the art will be soft")
     return [
         sheet.crop((round(x * w), round(y * h), round((x + 1) * w), round((y + 1) * h)))
         for y in range(rows)
@@ -186,14 +205,91 @@ def cut_look(look: str) -> None:
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", "utf8")
 
 
+def items(kind: str, sheets: list[list[str]], columns: int, size: int) -> dict[str, Image.Image]:
+    """Every item in the inbox, trimmed, with room around it for a shadow.
+
+    A single picture wins over the one in the sheet.
+    """
+    inbox = ROOT / "art-inbox" / kind
+    found = {}
+    for number, names in enumerate(sheets, 1):
+        path = inbox / f"sheet-{number}.png"
+        if path.exists():
+            found.update(zip(names, cells(path, columns, 2, 700), strict=True))
+    for path in sorted(inbox.glob("*.png")):
+        if not path.stem.startswith("sheet-"):
+            found[path.stem] = Image.open(path).convert("RGB")
+    ready = {}
+    for name, picture in found.items():
+        item = cut_out(np.asarray(picture), pieces=True)
+        box = item.getchannel("A").point(lambda a: 255 * (a > 100)).getbbox()
+        if min(box[:2]) == 0 or box[2] == item.width or box[3] == item.height:
+            print(f"{name}: runs over the edge of its cell, redo it on its own")
+        item = item.crop(box)
+        item.thumbnail((size, size), Image.LANCZOS)
+        ready[name] = ImageOps.expand(item, SHADOW, (0, 0, 0, 0))
+    return ready
+
+
+def with_shadow(item: Image.Image, shadow: np.ndarray) -> Image.Image:
+    under = Image.new("RGBA", item.size, (26, 15, 10, 0))
+    under.putalpha(Image.fromarray((shadow * 255).round().astype(np.uint8)))
+    under.alpha_composite(item)
+    return under
+
+
 def cut_desk() -> None:
-    for path in sorted((ROOT / "art-inbox/desk").glob("*.png")):
-        item = cut_out(np.asarray(Image.open(path).convert("RGB")), pieces=True)
-        # Trimmed, so that the bottom of the picture is where the item stands.
-        item = item.crop(item.getchannel("A").point(lambda a: 255 * (a > 100)).getbbox())
-        item.thumbnail((400, 400), Image.LANCZOS)
-        save(item, YUE / "desk" / f"{path.stem}.webp")
-        print(path.stem, item.size)
+    for name, item in items("desk", DESK_SHEETS, 2, 400).items():
+        solid = np.asarray(item)[..., 3] > 128
+        x = np.flatnonzero(solid.any(axis=0))
+        base = solid.shape[0] - 1 - solid[::-1].argmax(axis=0)[x]
+        lowest = x[base == base.max()].mean()
+        # The underside rises gently along the desk. Anything steeper, like a branch, is in the air.
+        standing = base >= base.max() - 0.35 * np.abs(x - lowest) - 2
+        ground = np.zeros(solid.shape, np.float32)
+        for column, row in zip(x[standing], base[standing], strict=True):
+            ground[max(row - 10, 0) : row + 5, column] = 1
+        shadow = 0.6 * cv2.GaussianBlur(ground, (0, 0), 3) + 0.4 * cv2.GaussianBlur(ground, (0, 0), 8)
+        save(with_shadow(item, shadow), YUE / "desk" / f"{name}.webp")
+        print(name, item.size)
+
+
+def cut_wall() -> None:
+    for name, item in items("wall", WALL_SHEETS, 3, 800).items():
+        solid = np.asarray(item)[..., 3].astype(np.float32) / 255
+        # The window is on the left, so the shadow falls to the right.
+        moved = cv2.warpAffine(solid, np.float32([[1, 0, 7], [0, 1, 7]]), item.size)
+        save(with_shadow(item, 0.35 * cv2.GaussianBlur(moved, (0, 0), 5)), YUE / "wall" / f"{name}.webp")
+        print(name, item.size)
+
+
+def clear_mug() -> None:
+    """Cover the mug with the empty stretch of desk to its left in the landscape picture."""
+    manifest = json.loads((YUE / "manifest.json").read_text("utf8"))
+    rooms = {"overcast": manifest["backgrounds"], **manifest["backgroundVariants"]}
+    for room, scene in rooms.items():
+        wide = cv2.imread(str(YUE / scene["landscape"]))
+        for shape, (left, top, right, bottom) in CLEAR.items():
+            picture = cv2.imread(str(YUE / scene[shape]))
+            mask = np.zeros(picture.shape[:2], np.uint8)
+            for x0, y0, x1, y1 in MUG[shape]:
+                mask[y0:y1, x0:x1] = 255
+            y, x = np.mgrid[: mask.shape[0], : mask.shape[1]].astype(np.float32)
+            if shape == "landscape":
+                mask[y > 955 - 0.25 * x] = 0
+                from_x, from_y = x - 112, y + 112 * 0.167
+            else:
+                # Keep off the window sill and the front edge, then match the steeper desk.
+                mask[(y > 1464 - 0.33 * x) | (y < 1281 - 0.3 * x)] = 0
+                from_x, below = x + 90, y - (1332 - 0.265 * x)
+                from_y = 835.5 - 0.167 * from_x + np.where(below > 0, 0.8 * below, below)
+            desk = cv2.remap(wide, from_x, from_y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+            bx, by, bw, bh = cv2.boundingRect(mask)
+            cleared = cv2.seamlessClone(
+                desk, picture, mask, (bx + bw // 2, by + bh // 2), cv2.NORMAL_CLONE
+            )
+            patch = cv2.cvtColor(cleared[top:bottom, left:right], cv2.COLOR_BGR2RGB)
+            save(Image.fromarray(patch), YUE / "clear" / f"{room}-{shape}.webp")
 
 
 def cut_frames() -> None:
@@ -217,4 +313,5 @@ def cut_frames() -> None:
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    {"desk": cut_desk, "frame": cut_frames}.get(sys.argv[1], lambda: cut_look(sys.argv[1]))()
+    commands = {"desk": cut_desk, "wall": cut_wall, "frame": cut_frames, "mug": clear_mug}
+    commands.get(sys.argv[1], lambda: cut_look(sys.argv[1]))()

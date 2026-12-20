@@ -49,6 +49,7 @@ export interface UserSettings {
 	web_lookup: boolean;
 	outfit: Look['outfit'];
 	desk: Look['desk'];
+	wall: Look['wall'];
 	frame: Look['frame'];
 	room: Room;
 }

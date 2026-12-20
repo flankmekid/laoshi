@@ -30,7 +30,7 @@ async def test_item_ownership_and_duplicate_taps(client, conn, user_id):
 def test_every_choice_is_for_sale():
     defaults = UserSettings().model_dump()
     assert cosmetics_in(defaults) == set()
-    for kind in ("outfit", "desk", "frame"):
+    for kind in ("outfit", "desk", "wall", "frame"):
         for choice in get_args(UserSettings.model_fields[kind].annotation):
             assert cosmetics_in({**defaults, kind: choice}) <= catalog(600).keys()
 
@@ -39,15 +39,15 @@ async def test_only_owned_cosmetics_can_be_worn(client, conn, user_id):
     async def wear(**settings):
         return await client.patch("/api/me", json={"settings": settings})
 
-    for settings in ({"outfit": "hanfu"}, {"desk": "cat"}, {"frame": "koi"}):
+    for settings in ({"outfit": "hanfu"}, {"desk": "tiger"}, {"wall": "kite"}, {"frame": "koi"}):
         assert (await wear(**settings)).status_code == 409
     await conn.execute(
-        "insert into unlocks (user_id, item_id) values (%s, 'hanfu'), (%s, 'desk-cat')",
+        "insert into unlocks (user_id, item_id) values (%s, 'hanfu'), (%s, 'desk-tiger')",
         (user_id, user_id),
     )
-    worn = await wear(outfit="hanfu", desk="cat")
+    worn = await wear(outfit="hanfu", desk="tiger")
     assert worn.status_code == 200, worn.text
-    assert worn.json()["settings"]["desk"] == "cat"
+    assert worn.json()["settings"]["desk"] == "tiger"
     assert (await wear(frame="koi")).json()["detail"] == "Koi frame is not unlocked yet"
     assert (await wear(desk="none", outfit="calligraphy")).status_code == 200
     assert (await wear(desk="anvil")).status_code == 422
