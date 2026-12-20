@@ -154,8 +154,10 @@
 	}
 
 	.screen {
+		/* Holds the room, which is wider than the window, so that it gets cut off here. */
+		position: relative;
 		height: 100dvh;
-		overflow: hidden;
+		overflow: clip;
 	}
 
 	/* The writing square needs the height on small screens. Ink has its own way back. */

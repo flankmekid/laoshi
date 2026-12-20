@@ -125,7 +125,7 @@
 		overflow: hidden;
 		display: flex;
 		align-items: center;
-		padding: clamp(28px, 6vw, 84px);
+		padding: clamp(28px, min(6vw, 6dvh), 84px) clamp(28px, 6vw, 84px);
 		border-right: 1px solid var(--line);
 		background:
 			radial-gradient(
@@ -187,7 +187,8 @@
 
 	.portrait {
 		position: relative;
-		width: min(250px, 48vw);
+		/* Gives up height first, so that a desktop window never has to scroll. */
+		width: min(250px, 48vw, (100dvh - 580px) * 0.75);
 		margin-top: 6px;
 	}
 
@@ -265,7 +266,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		padding: clamp(24px, 6vw, 64px);
+		padding: clamp(24px, min(6vw, 6dvh), 64px) clamp(24px, 6vw, 64px);
 		background: color-mix(in srgb, var(--card) 34%, transparent);
 	}
 
@@ -345,6 +346,12 @@
 		font-size: var(--text-xs);
 		line-height: 1.5;
 		color: var(--muted);
+	}
+
+	@media (max-height: 700px) {
+		.portrait {
+			display: none;
+		}
 	}
 
 	@media (max-width: 900px) {

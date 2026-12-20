@@ -124,6 +124,17 @@
 		padding: 0 14px 8px;
 	}
 
+	/* Leaves room for the next step and the dock on a phone held sideways. */
+	@media (orientation: landscape) and (max-height: 500px) {
+		.row:has(+ details[open]) {
+			display: none;
+		}
+
+		.lists {
+			max-height: calc(100dvh - 270px);
+		}
+	}
+
 	h3 {
 		margin: 8px 0 0;
 	}

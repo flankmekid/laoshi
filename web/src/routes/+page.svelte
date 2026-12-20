@@ -188,8 +188,10 @@
 		{#if rewards}
 			<Quests progress={rewards} onshop={() => openShop('Outfits')} onrefresh={refresh} />
 		{/if}
-		<StoryInvitation />
-		<WarmupOffer />
+		<div class="offers">
+			<StoryInvitation />
+			<WarmupOffer />
+		</div>
 		<div class="today" use:enter>
 			<a class="next" class:pending={!planned} href={action.href}>
 				<span>
@@ -273,6 +275,13 @@
 		font-weight: 500;
 	}
 
+	/* This page cannot scroll, so on a short screen the open quests take the place of the offers. */
+	@media (max-height: 760px) {
+		:global(details[open]) + .offers {
+			display: none;
+		}
+	}
+
 	/* Progress links to the same page, and the next step needs the room. */
 	@media (max-width: 480px), (orientation: landscape) and (max-width: 999px) {
 		a.level {
@@ -281,6 +290,9 @@
 	}
 
 	@media (orientation: landscape) and (max-height: 500px) {
+		.offers {
+			display: none;
+		}
 		a:not(.btn) {
 			min-height: 44px;
 			padding: 4px 8px;
