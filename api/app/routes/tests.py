@@ -9,6 +9,7 @@ from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user
 from app.schemas import BAND_LABELS, TestCreateIn, TestSubmitIn
+from app.services.keepsakes import settle
 from app.services.speech import SpeechError
 from app.services.store import ensure_user, get_active_character, settings_from_profile
 from app.services.tests_gen import (
@@ -113,6 +114,7 @@ def _fallback_item(item, pool, rng, by_id):
 async def submit_test(
     test_id: str,
     body: TestSubmitIn,
+    request: Request,
     user: AuthUser = Depends(current_user),
     conn: AsyncConnection = Depends(get_conn),
 ) -> dict:
@@ -137,6 +139,8 @@ async def submit_test(
         (user.id, test_id, result["score"], result["passed"], _json(result["items"])),
     )
     saved = await cur.fetchone()
+    if result["passed"]:
+        await settle(conn, user.id, request.app.state.settings.laoshi_tz)
     return {
         "test_id": test_id,
         "result_id": saved["id"],

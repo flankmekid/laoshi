@@ -20,7 +20,7 @@
 		/^\/chat\/session\//,
 		/^\/study\/test\//,
 		/^\/learn\/./,
-		/^\/(onboarding|revise|voice|dev)(\/|$)/
+		/^\/(onboarding|revise|warmup|voice|dev)(\/|$)/
 	];
 	/** The account whose device storage is ready. Pages read it as soon as they mount. */
 	let opened = $state<string | null>(null);

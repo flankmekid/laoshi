@@ -1,4 +1,8 @@
 <script lang="ts">
+	import StudyRecap from '$lib/components/StudyRecap.svelte';
+	import WarmupOffer from '$lib/components/WarmupOffer.svelte';
+	import { confirmed } from '$lib/offline/events';
+	import { cardsLabel } from '$lib/recap';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
@@ -26,6 +30,8 @@
 	let items = $state.raw<ReviewItem[]>([]);
 	let index = $state(0);
 	let answered = $state(0);
+	let batch: { id: string; remembered: boolean; saved: Promise<boolean> }[] = [];
+	let recap = $state.raw<{ label: string; saved: Promise<boolean>; perfect?: boolean } | null>(null);
 	let minutes = $state<number | null>(null);
 	let error = $state<string | null>(null);
 	let summary = $state<ReviewSummary | null>(null);
@@ -58,7 +64,14 @@
 		}
 	}
 
-	async function finish() {
+	async function finish(practice?: Promise<boolean>, perfect = false) {
+		recap = practice
+			? { label: 'Practice complete', saved: practice, perfect }
+			: batch.length
+				? { label: cardsLabel(batch),
+					saved: Promise.all(batch.map(card => card.saved)).then(results => results.every(Boolean)) }
+				: null;
+		batch = [];
 		phase = 'done';
 		void appState.load();
 		try {
@@ -81,8 +94,11 @@
 	}
 
 	/** Move on at once. The answer is already safe in the outbox. */
-	async function advance(forgot: boolean, saved: ReturnType<typeof sync.record>) {
+	async function advance(forgot: boolean, remembered: boolean, saved: ReturnType<typeof sync.record>) {
 		const at = index;
+		const item = items[at];
+		const id = isSkill(item) ? `skill-${item.skill_card_id}` : `word-${item.user_word_id}`;
+		batch.push({ id, remembered, saved: saved.then(confirmed) });
 		answered += 1;
 		index += 1;
 		shownAt = Date.now();
@@ -104,9 +120,10 @@
 	function rateWord(rating: number) {
 		if (!current || isSkill(current)) return;
 		audioPlayer.stop();
-		audioPlayer.cue(rating === 1 ? 'retry' : 'tap');
+		audioPlayer.cue(rating === 1 ? 'retry' : rating >= 3 ? 'recall' : 'tap');
 		void advance(
 			rating === 1,
+			rating >= 3,
 			sync.record({
 				review: {
 					user_word_id: current.user_word_id,
@@ -122,6 +139,7 @@
 		if (!current || !isSkill(current)) return;
 		void advance(
 			false,
+			outcome.result === 'success' && outcome.assistance === 'none',
 			sync.record({
 				attempt: {
 					...outcome,
@@ -155,7 +173,7 @@
 	<title>Review · laoshi</title>
 </svelte:head>
 
-<main class="revise">
+<main class="revise" class:practice-session={phase === 'practice'}>
 	<header>
 		<a class="btn btn-quiet btn-icon" href="/" aria-label="Leave review"><Icon name="x" size={22} /></a>
 		{#if phase === 'cards'}
@@ -177,6 +195,7 @@
 	{:else if phase === 'done'}
 		<section class="done">
 			<h1 class="page-title">{answered ? 'Done for now' : 'Nothing is due'}</h1>
+			{#if recap}<StudyRecap {...recap} />{/if}
 			{#if later > 0 && backAt}
 				<p>
 					{later}
@@ -202,6 +221,7 @@
 					</p>
 				{/if}
 			{/if}
+			<WarmupOffer />
 			<div class="row wrap">
 				{#if summary && summary.reviews > 0}
 					<button class="btn btn-primary" type="button" onclick={() => (phase = 'practice')}>
@@ -244,7 +264,7 @@
 		{/if}
 
 		{#key `${index}-${current.version}`}
-			<section class="card sheet">
+			<section class="card sheet study-card">
 				{#if !isSkill(current)}
 					<WordCard card={current} onrate={rateWord} />
 				{:else if current.skill === 'handwriting' && current.character}
@@ -276,6 +296,18 @@
 		width: min(680px, 100%);
 		margin: 0 auto;
 		padding: calc(10px + var(--safe-top)) var(--gutter) calc(24px + var(--safe-bottom));
+	}
+
+	.practice-session {
+		width: min(42.5rem, 100%);
+	}
+
+	@media (min-width: 1500px) and (min-height: 850px) {
+		.practice-session {
+			align-content: center;
+			grid-template-rows: auto minmax(28rem, auto);
+			align-items: start;
+		}
 	}
 
 	header {

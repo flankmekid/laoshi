@@ -17,6 +17,7 @@
 
 	function reveal() {
 		revealed = true;
+		if (settings?.autoplay_word_on_reveal === false) audioPlayer.cue('reveal');
 		if (settings?.autoplay_word_on_reveal !== false) {
 			void audioPlayer.unlock().then(() => audioPlayer.say(word.hanzi));
 		}

@@ -30,6 +30,12 @@ export const PERSONALITY_PRESETS: PersonalityPreset[] = [
 	}
 ];
 
+/** Yue herself, in any of her manners. A rewritten personality is someone else. */
+export function isYue(personality: string | null | undefined): boolean {
+	const text = (personality ?? '').trim();
+	return !text || PERSONALITY_PRESETS.some((preset) => preset.text === text);
+}
+
 export function personalityPreset(id: PersonalityPresetId): PersonalityPreset {
 	return PERSONALITY_PRESETS.find((preset) => preset.id === id) ?? PERSONALITY_PRESETS[0];
 }

@@ -51,7 +51,7 @@
 			onclick={check}>Check</button
 		>
 	{:else}
-		<div role="status">
+		<div role="status" class:study-success={right}>
 			<strong>{right ? 'Correct.' : 'Not this time.'}</strong>
 			{#if !right}<p lang="zh" class="cjk answer">{step.answer.join('')}{step.end}</p>{/if}
 			<p>{step.why}</p>

@@ -30,6 +30,11 @@ def readings() -> dict[str, dict[str, Any]]:
     return _load("readings")
 
 
+def letters() -> dict[str, dict[str, Any]]:
+    """One letter for each band, by band number."""
+    return _load("letters")
+
+
 def legacy_steps(lesson: dict[str, Any]) -> list[str]:
     """Step ids in the order that clients without step ids count them."""
     return lesson.get("legacy_steps") or [step["id"] for step in lesson["steps"]]

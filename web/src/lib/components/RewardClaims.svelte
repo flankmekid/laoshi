@@ -23,7 +23,7 @@
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		void balance.set(total - coins, { duration: 0 });
 		void balance.set(total, still ? { duration: 0 } : undefined);
-		audioPlayer.cue('finish');
+		audioPlayer.cue(coins ? 'coins' : 'finish');
 	}
 
 	async function claim(target: string) {

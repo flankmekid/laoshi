@@ -12,7 +12,7 @@ const ids = [
 
 describe('cosmetics', () => {
 	it('has a picture for every item', () => {
-		for (const id of ids) expect(existsSync('static' + lookPicture(id)), id).toBe(true);
+		for (const id of ids) expect(existsSync('static' + lookPicture(id)?.split('?')[0]), id).toBe(true);
 		expect(lookPicture('wall-calligraphy')).toBe('/yue/v1/wall/calligraphy.webp');
 	});
 

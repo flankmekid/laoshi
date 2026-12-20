@@ -17,6 +17,7 @@ from app.db import get_conn
 from app.deps import current_user, require_llm
 from app.schemas import AnalyzeIn, NotebookIn, NotebookPatch, SentenceBreakdown, SyncEvent, SyncIn
 from app.services import content
+from app.services.keepsakes import settle
 from app.services.prompts import mode_breakdown
 from app.services.store import ensure_user, segment_with_status, settings_from_profile
 from app.services.sync import apply_event, save_note
@@ -31,6 +32,7 @@ _NOTE_COLUMNS = "id, kind, title, body, word_id, session_id, data, created_at, u
 @router.post("/sync")
 async def sync(
     body: SyncIn,
+    request: Request,
     user: AuthUser = Depends(current_user),
     conn: AsyncConnection = Depends(get_conn),
 ) -> dict:
@@ -59,6 +61,12 @@ async def sync(
             log.exception("sync event %s failed", result["event_id"])
             result["status"] = "error"
         results.append(result)
+    if any(result["status"] == "applied" for result in results):
+        try:
+            # A word can lapse again before the learner opens the app, so note milestones now.
+            await settle(conn, user.id, request.app.state.settings.laoshi_tz)
+        except Exception:  # noqa: BLE001 - the answers are saved, and the next read settles again
+            log.exception("keepsakes were not settled")
     return {"results": results}
 
 

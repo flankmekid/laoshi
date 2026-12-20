@@ -206,6 +206,9 @@ async def test_quests_pay_once_and_moonlight_needs_coins(client, conn, user_id):
     assert first["coins"] == again["coins"] > 0
     assert next(q for q in first["daily"] if q["id"] == "cards")["done"] is True
     assert first["streak"]["current"] == 1
+    assert first["studied_today"] is True
+    assert sum(item["coins"] for item in first["receipt"]) == first["coins"]
+    assert again["receipt"] == []
 
     assert (await client.post("/api/shop/moonlight")).status_code == 409
     wear = {"settings": {"outfit": "moonlight"}}

@@ -13,11 +13,15 @@
 	let {
 		exercise,
 		intervals = {},
+		rated = true,
 		onfinish
 	}: {
 		exercise: Exercise;
 		intervals?: Record<string, number>;
-		onfinish: (outcome: Outcome) => void;
+		/** Without a rating the answer is evidence only, and no schedule changes. */
+		rated?: boolean;
+		/** `checked` is false when only the learner could judge the answer. */
+		onfinish: (outcome: Outcome, checked: boolean) => void;
 	} = $props();
 
 	const TASK: Record<string, string> = {
@@ -70,7 +74,7 @@
 			assistance: hinted ? 'hint' : 'none',
 			rating: hinted ? undefined : rating,
 			duration_ms: Math.min(3_600_000, Date.now() - startedAt)
-		});
+		}, checkable);
 	}
 </script>
 
@@ -138,7 +142,7 @@
 	{/if}
 
 	{#if answered}
-		<div class="answer rise-in" role="status">
+		<div class="answer rise-in" class:study-success={checkable && right} role="status">
 			{#if checkable}<strong class:good={right}>{right ? 'Correct' : 'Not this time'}</strong>{/if}
 			<div class="solution">
 				<span lang="zh" class="cjk">{written(exercise.word, script)}</span>
@@ -147,9 +151,9 @@
 			</div>
 			<p class="muted">{exercise.word.meanings.slice(0, 3).join('; ')}</p>
 		</div>
-		{#if hinted}
+		{#if hinted || !rated}
 			<button class="btn btn-primary btn-block" type="button" onclick={() => finish()}>Next</button>
-			<p class="task muted small">You used a hint, so the schedule stays as it was.</p>
+			{#if rated}<p class="task muted small">You used a hint, so the schedule stays as it was.</p>{/if}
 		{:else}
 			<Ratings {intervals} onrate={finish} />
 		{/if}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import StudyRecap from '$lib/components/StudyRecap.svelte';
+	import { confirmed } from '$lib/offline/events';
+	import { PERFECT_FROM } from '$lib/recap';
 	import { page } from '$app/state';
 	import { pushState } from '$app/navigation';
 	import { audioPlayer } from '$lib/audio.svelte';
@@ -22,8 +25,11 @@
 	let error = $state<string | null>(null);
 	let at = $state(0);
 	let finished = $state(false);
+	let completion = $state.raw<Promise<boolean>>();
 	/** Scored steps, by step id. Skipped ones are absent. */
 	let results = $state<Record<string, boolean>>({});
+	/** Going through the lesson a second time is practice, not a first try. */
+	let repeated = $state(false);
 	let model = $state.raw<Character | null>(null);
 	let stage = $state<'watch' | 'trace' | 'recall'>('watch');
 	let questionsLeft = $state(0);
@@ -38,6 +44,9 @@
 	let groups = $derived(lesson && step?.kind === 'words' ? wordGroups(lesson.words, step.words) : []);
 	let scored = $derived(Object.values(results));
 	let correct = $derived(scored.filter(Boolean).length);
+	let checks = $derived(lesson?.steps.filter((item) => ['choose', 'listen', 'order'].includes(item.kind)) ?? []);
+	let perfect = $derived(!repeated && checks.length >= PERFECT_FROM &&
+		checks.every((item) => results[item.id ?? '']) && !scored.includes(false));
 	let shaky = $derived(correct < scored.length * 0.7);
 	let waiting = $derived(
 		step !== undefined &&
@@ -52,6 +61,7 @@
 		lesson = null;
 		finished = false;
 		resting = false;
+		repeated = false;
 		results = {};
 		try {
 			const [{ data }, { data: path }] = await Promise.all([
@@ -96,7 +106,7 @@
 
 	function save(status: 'started' | 'skipped' | 'complete') {
 		void sync.remember(`lesson:${lesson!.id}`, status === 'started' ? (step!.id ?? at) : 0);
-		void sync.record({
+		return sync.record({
 			lesson: { lesson_id: lesson!.id, step: at, step_id: step!.id, status, results: { ...results } }
 		});
 	}
@@ -116,9 +126,9 @@
 			return;
 		}
 		if (at === lesson!.steps.length - 1) {
-			audioPlayer.cue('finish');
+			completion = save('complete').then(confirmed);
 			finished = true;
-			return save('complete');
+			return;
 		}
 		audioPlayer.cue('tap');
 		enter(at + 1);
@@ -172,6 +182,7 @@
 			<h1 class="page-title">
 				{!scored.length ? 'Lesson finished' : shaky ? 'Worth another go' : 'You can now do this in Chinese'}
 			</h1>
+			{#if completion}<StudyRecap label="Lesson complete" saved={completion} {perfect} />{/if}
 			{#if !scored.length || shaky}<p>This lesson was about:</p>{/if}
 			<ul class="points">
 				{#each lesson.objectives as objective (objective)}<li>{objective}</li>{/each}
@@ -186,6 +197,7 @@
 					type="button"
 					onclick={() => {
 						finished = false;
+						repeated = true;
 						results = {};
 						enter(0);
 					}}>Repeat it</button
@@ -346,18 +358,7 @@
 		padding: calc(10px + var(--safe-top)) var(--gutter) calc(16px + var(--safe-bottom));
 	}
 
-	/* Lessons have no side rail, so the whole page can grow with the window. */
-	@media (min-width: 1000px) {
-		:global(html:has(main.lesson)) {
-			font-size: 115%;
-		}
-	}
-
 	@media (min-width: 1500px) and (min-height: 850px) {
-		:global(html:has(main.lesson)) {
-			font-size: 137.5%;
-		}
-
 		.lesson {
 			grid-template-rows: auto minmax(28rem, auto) auto;
 			align-content: center;

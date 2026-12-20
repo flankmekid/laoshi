@@ -7,6 +7,8 @@
 	import type { TestItem, TestResult, TestStart } from '$lib/types';
 	import { shortBandLabel } from '$lib/format';
 	import Icon from '$lib/components/Icon.svelte';
+	import Keepsakes from '$lib/components/Keepsakes.svelte';
+	import { targetBand } from '$lib/study';
 
 	let bandNumber = $derived(Number(page.params.band ?? '1'));
 	let phase = $state<'loading' | 'quiz' | 'submitting' | 'result' | 'error'>('loading');
@@ -179,17 +181,19 @@
 					<span class="muted small">{result.correct} of {result.total} correct · pass mark 80%</span>
 					<span class="muted small">
 						{result.passed
-							? 'This band test confirms your level.'
+							? 'Your level estimate counts this pass. Your known words stay as they were.'
 							: 'A failed band test caps the estimate at the band below.'}
 					</span>
 				</div>
 			</div>
 			{#if appState.me}
+				{@const target = targetBand(appState.me.estimate)}
 				<p class="estimate-line">
 					HSK estimate after this test: <strong>{appState.me.estimate.label}</strong>
-					<span class="muted">· {Math.round(appState.me.estimate.progress * 100)}% to next</span>
+					{#if target}<span class="muted">· HSK {target.label}: {target.known} of {target.total} words known</span>{/if}
 				</p>
 			{/if}
+			{#if result.passed}<Keepsakes after={900} />{/if}
 			<div class="result-actions">
 				<button class="btn btn-primary" type="button" onclick={startTest}>Take another test</button>
 				<a class="btn btn-ghost" href="/study">Back to Study</a>

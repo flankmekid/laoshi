@@ -362,10 +362,14 @@ def mode_practice_prompts(*, words: list[dict[str, Any]]) -> str:
     return (
         "End of the flashcard part of the review. Today's words:\n"
         f"{word_lines}\n\n"
-        "Write 3 to 5 short practice prompts that make the student use these words: a question "
-        "to answer, a sentence to complete, or a tiny translation task. Use each word at most "
-        "once where possible. For every prompt, set \"target_hanzi\" to the today's words it "
-        "practises. Return them in \"prompts\"."
+        "Write 3 to 5 short practice prompts. For each, set target_hanzi to a list "
+        "with ONE word copied exactly from today's list. Vary words where possible. "
+        "Set kind and text as follows. No instructions, labels, hints or answers in text.\n"
+        "translate: a short English sentence that naturally translates using the word.\n"
+        "reply: a simple Chinese question that invites a reply using the word.\n"
+        "gap: a Chinese sentence with the word replaced by exactly one ___ and a "
+        "separate clue field giving its short English meaning in this context.\n"
+        "Leave clue empty for other kinds. Return the list in prompts."
     )
 
 

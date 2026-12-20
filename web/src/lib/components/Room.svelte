@@ -6,7 +6,7 @@
 	import { available, type Shop } from '$lib/ink/cosmetics';
 	import Fireflies from './Fireflies.svelte';
 	import type { DeskItem, WallItem } from '$lib/cosmetics';
-	import { loadManifest, roomAt, roomUrl, type Room } from '$lib/yue/assets';
+	import { bookUrl, loadManifest, roomAt, roomUrl, shelfBooks, type Manifest, type Room } from '$lib/yue/assets';
 
 	let { room, desk: triedDesk, wall: triedWall, glow = false }: {
 		room?: Room;
@@ -40,6 +40,8 @@
 	let still = $state(true);
 	let hidden = $state(false);
 	let fireflies = $state(false);
+	let manifest = $state.raw<Manifest | null>(null);
+	let books = $derived(manifest ? shelfBooks(manifest, appState.me?.keepsakes) : []);
 
 	$effect(() => {
 		fireflies = false;
@@ -83,9 +85,10 @@
 		let stale = false;
 		const [name, upright] = [wanted, portrait];
 		loadManifest()
-			.then(async (manifest) => {
+			.then(async (loaded) => {
+				manifest = loaded;
 				const image = new Image();
-				image.src = roomUrl(manifest, name, upright);
+				image.src = roomUrl(loaded, name, upright);
 				await image.decode();
 				if (!stale) shown = { src: image.src, name, upright };
 			})
@@ -113,6 +116,11 @@
 				<img class="scene" src={shown.src} alt="" />
 				{#if wall !== 'none'}
 					<div class="wall {wall} {shown.name}"><img src="/yue/v1/wall/{wall}.webp" alt="" /></div>
+				{/if}
+				{#if books.length}
+					<div class="books {shown.name}">
+						{#each books as goal (goal)}<img src={bookUrl(goal)} alt="" />{/each}
+					</div>
 				{/if}
 				{#if desk !== 'none'}
 					<img class="clear" src="/yue/v1/clear/{shown.name}-{shown.upright ? 'portrait' : 'landscape'}.webp" alt="" />
@@ -206,6 +214,36 @@
 	.wall img {
 		display: block;
 		height: 100%;
+	}
+
+	/* A stack on top of the bookcase. It grows upwards from the first book. */
+	.books {
+		position: absolute;
+		left: 79%;
+		bottom: 43.6%;
+		display: flex;
+		flex-direction: column-reverse;
+		width: 7.5%;
+		transform: translateX(-50%);
+	}
+
+	.portrait .books {
+		left: 76%;
+		bottom: 43.4%;
+		width: 15%;
+	}
+
+	.books img {
+		display: block;
+		width: 100%;
+	}
+
+	.books img:nth-child(even) {
+		transform: translateX(4%);
+	}
+
+	.books img:nth-child(3n) {
+		transform: translateX(-3%);
 	}
 
 	/* Stands on the front of the desk. Widths follow each object's real size, and include its shadow. */

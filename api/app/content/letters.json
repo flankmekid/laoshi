@@ -1,0 +1,58 @@
+[
+  {"id": "1", "title": "给你", "title_en": "For you", "words": [], "lines": [
+    {"zh": "你好！", "en": "Hello!"},
+    {"zh": "今天我很高兴。", "en": "I'm very happy today."},
+    {"zh": "你认识很多汉字了。", "en": "You know a lot of characters now."},
+    {"zh": "你会说，会听，也会写。", "en": "You can speak, listen and write too."},
+    {"zh": "你看，这些字你都认识！", "en": "Look, you can read all of these words!"},
+    {"zh": "明天我们学习新的汉字，好吗？", "en": "Let's learn some new characters tomorrow, shall we?"}
+  ]},
+  {"id": "2", "title": "你还记得第一天吗", "title_en": "Do you remember the first day?", "words": [], "lines": [
+    {"zh": "你还记得第一天吗？", "en": "Do you still remember the first day?"},
+    {"zh": "那时候，你只会说“你好”。", "en": "Back then, all you could say was “hello”."},
+    {"zh": "现在你可以看懂这些字了。", "en": "Now you can read these words."},
+    {"zh": "有时候学习很累，但是你没有忘了回来。", "en": "Studying is tiring sometimes, but you didn't forget to come back."},
+    {"zh": "我觉得你已经走了很远。", "en": "I think you have already come a long way."},
+    {"zh": "休息一下，我们喝茶，再开始。", "en": "Have a rest. We'll drink tea, then start again."}
+  ]},
+  {"id": "3", "title": "一条很长的路", "title_en": "A very long road", "words": [], "lines": [
+    {"zh": "最近我发现了你的变化。", "en": "Lately I've noticed a change in you."},
+    {"zh": "以前你总是先想很久，然后才说中文。", "en": "You used to think for a long time before speaking Chinese."},
+    {"zh": "现在，有些句子你马上就能说出来。", "en": "Now some sentences come out right away."},
+    {"zh": "说错了也没关系，重要的是你愿意再说一次。", "en": "Mistakes don't matter. What matters is that you are willing to say it again."},
+    {"zh": "学习中文像走一条很长的路。", "en": "Learning Chinese is like walking a very long road."},
+    {"zh": "别着急，路上也很有意思。", "en": "Don't hurry. The road is interesting too."}
+  ]},
+  {"id": "4", "title": "慢慢来", "title_en": "Take it slowly", "words": [], "lines": [
+    {"zh": "这封信，我想了很久才写。", "en": "I thought for a long time before writing this letter."},
+    {"zh": "你已经能用中文说自己的看法了。", "en": "You can already give your own opinions in Chinese."},
+    {"zh": "有时候你同意我，有时候你不同意。", "en": "Sometimes you agree with me, and sometimes you don't."},
+    {"zh": "其实，我更喜欢你不同意的时候。", "en": "Actually, I prefer it when you don't."},
+    {"zh": "那说明中文已经成为你自己的语言。", "en": "It shows that Chinese has become a language of your own."},
+    {"zh": "困难还会有，不过你知道应该怎么办。", "en": "There will still be difficulties, but you know what to do."}
+  ]},
+  {"id": "5", "title": "窗外的树", "title_en": "The tree outside the window", "words": [], "lines": [
+    {"zh": "窗外的那棵树又长高了一点。", "en": "The tree outside the window has grown a little taller."},
+    {"zh": "每天看它，我几乎感觉不到变化。", "en": "Looking at it every day, I can hardly sense the change."},
+    {"zh": "你的中文也是这样。", "en": "Your Chinese is the same."},
+    {"zh": "你可能觉得自己进步很慢。", "en": "You may feel that your progress is slow."},
+    {"zh": "但是，请你打开以前的句子看一看。", "en": "But please open some of your old sentences and take a look."},
+    {"zh": "那些曾经让你头疼的词，现在都是老朋友了。", "en": "The words that once gave you a headache are old friends now."}
+  ]},
+  {"id": "6", "title": "读懂一个人", "title_en": "Understanding a person", "words": [], "lines": [
+    {"zh": "语言不只是词汇和语法。", "en": "A language is more than vocabulary and grammar."},
+    {"zh": "它还包含说话的人没有说出来的东西。", "en": "It also holds what the speaker leaves unsaid."},
+    {"zh": "现在，你不但能听懂一个句子，还能听出背后的心情。", "en": "Now you can understand a sentence and also hear the mood behind it."},
+    {"zh": "这种能力是考试很难测量的。", "en": "That is an ability exams struggle to measure."},
+    {"zh": "所以，别把分数看得太重。", "en": "So don't take scores too seriously."},
+    {"zh": "多读，多听，多和不同的人聊天。", "en": "Read more, listen more, and talk with all kinds of people."}
+  ]},
+  {"id": "7", "title": "没有最后一课", "title_en": "There is no last lesson", "words": [], "lines": [
+    {"zh": "我一直在想，最后一封信应该写什么。", "en": "I kept wondering what the last letter should say."},
+    {"zh": "后来我明白了，学习没有最后一课。", "en": "Then I understood that learning has no last lesson."},
+    {"zh": "你会在小说里遇到陌生的词，在电影里听到奇怪的口音。", "en": "You'll meet unfamiliar words in novels and hear odd accents in films."},
+    {"zh": "那时候，希望你感到的不是害怕，而是好奇。", "en": "When you do, I hope you feel curious rather than afraid."},
+    {"zh": "谢谢你让我陪你走到这里。", "en": "Thank you for letting me keep you company this far."},
+    {"zh": "门一直开着，茶也是热的。", "en": "The door is always open, and the tea is hot."}
+  ]}
+]

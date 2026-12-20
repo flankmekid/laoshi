@@ -13,6 +13,8 @@
 	import type { IdleLine, LessonCard, Progress, ReviewQueue, Suggestion, Token } from '$lib/types';
 	import Icon from '$lib/components/Icon.svelte';
 	import Scene from '$lib/components/Scene.svelte';
+	import WarmupOffer from '$lib/components/WarmupOffer.svelte';
+	import StoryInvitation from '$lib/components/StoryInvitation.svelte';
 	import SpeechBubble from '$lib/components/SpeechBubble.svelte';
 	import Quests from './Quests.svelte';
 	import RoomShop from './RoomShop.svelte';
@@ -186,6 +188,8 @@
 		{#if rewards}
 			<Quests progress={rewards} onshop={() => openShop('Outfits')} onrefresh={refresh} />
 		{/if}
+		<StoryInvitation />
+		<WarmupOffer />
 		<div class="today" use:enter>
 			<a class="next" class:pending={!planned} href={action.href}>
 				<span>

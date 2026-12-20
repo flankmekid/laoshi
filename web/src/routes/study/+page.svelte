@@ -3,9 +3,22 @@
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
-	import type { Word } from '$lib/types';
+	import { nextAction } from '$lib/next';
+	import { sync } from '$lib/offline/sync.svelte';
+	import { bandBar, knownOnly, learning, percent, targetBand, todayLine } from '$lib/study';
+	import type { LessonCard, ReviewQueue, StudyProgress, Word } from '$lib/types';
 	import { bandName, shortBandLabel } from '$lib/format';
 	import Icon from '$lib/components/Icon.svelte';
+	import WarmupOffer from '$lib/components/WarmupOffer.svelte';
+
+	const SHOWN = 'study-shown';
+	const STAGES = [
+		{ id: 'tried', title: 'Tried', about: 'You gave it a real attempt, or placement added it' },
+		{ id: 'recalled', title: 'Recalled', about: 'Right, without help, on one day' },
+		{ id: 'later', title: 'Recalled on a later day', about: 'Right, without help, on two or more days' },
+		{ id: 'known', title: 'Known', about: 'Your flashcard memory is strong enough' }
+	] as const;
+	type Widths = Record<number, { known: number; practised: number }>;
 
 	let pickedBand = $state<number | null>(null);
 	let query = $state('');
@@ -18,19 +31,73 @@
 	let requestId = 0;
 
 	let me = $derived(appState.me);
-	let bands = $derived(me?.estimate.bands ?? []);
+	let study = $state.raw<StudyProgress | null>(null);
+	let bands = $derived(study?.bands ?? (me ? knownOnly(me.estimate) : []));
+	let target = $derived(me && targetBand(me.estimate));
+	/** What the tracks show. It follows the real widths, so a gain is seen once. */
+	let widths = $state.raw<Widths>({});
+	let queue = $state.raw<ReviewQueue | null>(null);
+	let lessons = $state.raw<LessonCard[]>([]);
+	let planned = $state(false);
+	let studyRequest = 0;
 	let effectiveBand = $derived(
 		pickedBand ?? Math.min(7, Math.max(1, me?.estimate.level ?? 1))
 	);
 	let searching = $derived(query.trim().length > 0);
+	let selected = $derived(bands.find((band) => band.band === effectiveBand));
+	let today = $derived(selected && todayLine(selected.today));
+	let action = $derived(nextAction(queue, lessons, 0, Math.max(1, me?.estimate.level ?? 1)));
 
 	let known = $derived(page.url.searchParams.get('known') === '1');
+	let fromToday = $derived(!known && page.url.searchParams.get('today') === '1');
+
+	async function loadStudy() {
+		const id = ++studyRequest;
+		try {
+			const { data } = await sync.read<StudyProgress>('/api/study');
+			const before = await sync.recall<Widths>(SHOWN);
+			if (id !== studyRequest) return;
+			const after: Widths = Object.fromEntries(data.bands.map((band) => {
+				const bar = bandBar(band);
+				return [band.band, { known: bar.known, practised: bar.practised }];
+			}));
+			study = data;
+			if (before && !Object.keys(widths).length) {
+				widths = before;
+				// Two frames, so the browser paints the old widths before they grow.
+				await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+				if (id !== studyRequest) return;
+			}
+			widths = after;
+			await sync.remember(SHOWN, after);
+		} catch {
+			// The known counts from the profile stay on screen.
+		}
+	}
+
+	async function loadPlan() {
+		const [cards, path] = await Promise.allSettled([
+			sync.read<ReviewQueue>('/api/review/queue'),
+			sync.read<{ lessons: LessonCard[] }>('/api/lessons')
+		]);
+		if (cards.status === 'fulfilled') queue = cards.value.data;
+		if (path.status === 'fulfilled') lessons = path.value.data.lessons;
+		planned = cards.status === 'fulfilled' || path.status === 'fulfilled';
+	}
+
+	// Again once queued answers are saved, because only the server's dates count.
+	$effect(() => {
+		if (sync.online && sync.pending) return;
+		void loadStudy();
+		void loadPlan();
+	});
 
 	function filters(offset: number) {
 		const params = new URLSearchParams({ limit: '60', offset: String(offset) });
 		if (known) params.set('known', 'true');
 		if (searching) params.set('q', query.trim());
 		else if (!known) params.set('band', String(effectiveBand));
+		if (fromToday) params.set('today', 'true');
 		return params;
 	}
 
@@ -63,7 +130,7 @@
 	});
 
 	function selectBand(band: number) {
-		if (known) void goto('/study', { noScroll: true });
+		if (known || fromToday) void goto('/study', { noScroll: true });
 		pickedBand = band;
 		query = '';
 	}
@@ -105,7 +172,9 @@
 		{#if me}
 			<div class="estimate" aria-label="Current HSK estimate">
 				<span class="estimate-label">{me.estimate.label}</span>
-				<span class="estimate-sub">{Math.round(me.estimate.progress * 100)}% to next</span>
+				{#if target}
+					<span class="estimate-sub">HSK {target.label}: {target.known} of {target.total} known</span>
+				{/if}
 			</div>
 		{/if}
 	</header>
@@ -113,21 +182,22 @@
 	<section class="bands" aria-label="HSK bands">
 		{#if bands.length}
 			{#each bands as band (band.band)}
+				{@const bar = bandBar(band)}
+				{@const width = widths[band.band] ?? { known: bar.known, practised: 0 }}
 				<button
 					type="button"
 					class="band"
 					class:active={!known && !searching && band.band === effectiveBand}
 					onclick={() => selectBand(band.band)}
 					aria-pressed={!known && !searching && band.band === effectiveBand}
+					aria-label={bar.label}
 				>
-					<span class="band-top">
-						<span class="band-name">HSK {band.label}</span>
-						<span class="band-pct">{Math.round(band.coverage * 100)}%</span>
+					<span class="band-name">HSK {band.label}</span>
+					<span class="band-track">
+						<span class="band-fill" class:started={bar.known > 0} style:width={`${width.known}%`}></span>
+						<span class="band-practised" class:started={bar.practised > 0} style:width={`${width.practised}%`}></span>
 					</span>
-					<span class="band-track" aria-hidden="true">
-						<span class="band-fill" style={`width: ${Math.round(band.coverage * 100)}%`}></span>
-					</span>
-					<span class="band-known">{band.known} / {band.total} known</span>
+					<span class="band-counts"><span>{bar.learning} learning</span> <span>{band.known} known</span></span>
 				</button>
 			{/each}
 		{:else}
@@ -141,11 +211,64 @@
 		{/if}
 	</section>
 
+	{#if selected}
+		<section class="band-detail" aria-label={`HSK ${selected.label} progress`}>
+			<div class="band-now">
+				<p>
+					<strong>HSK {selected.label}</strong> ·
+					{learning(selected)} learning · {selected.known} known · {selected.total} words
+				</p>
+				{#if today}
+					<p>
+						<a href="/study?today=1" data-sveltekit-noscroll>{today}</a>
+					</p>
+				{/if}
+				{#if sync.pending}
+					<p class="small muted">Some answers on this device are not counted yet.</p>
+				{/if}
+				<details>
+					<summary>See formula</summary>
+					{#if study}
+						<table>
+							<thead><tr><th scope="col">Stage</th><th scope="col">Words</th><th scope="col">Weight</th></tr></thead>
+							<tbody>
+								{#each STAGES as stage (stage.id)}
+									<tr>
+										<th scope="row">{stage.title}<small>{stage.about}</small></th>
+										<td>{selected[stage.id]}</td>
+										<td>× {study.weights[stage.id].toFixed(2)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+						<p>
+							Add those up and divide by {selected.total} words: <strong>{percent(selected.fraction)}</strong> study progress.
+						</p>
+						<p class="small muted">
+							This shows the work you have put in, not how likely you are to remember a word. Your HSK
+							estimate uses known words and band tests only. Passing a test raises the estimate and
+							leaves your known words as they are.
+						</p>
+					{:else}
+						<p class="small muted">Connect once to load your study progress.</p>
+					{/if}
+				</details>
+			</div>
+			<div class="band-next">
+				{#if planned}
+					<a class="btn btn-primary" href={action.href}>{action.title}</a>
+					<span class="small muted">{action.detail}</span>
+				{/if}
+			</div>
+		</section>
+	{/if}
+	<WarmupOffer />
+
 	<div class="study-grid">
 		<section class="browser" aria-label="Word browser">
 			<div class="browser-head">
 				<div>
-					<h2 class="section-title">{known ? 'Words I know' : searching ? 'Search results' : `HSK ${shortBandLabel(effectiveBand)} words`}</h2>
+					<h2 class="section-title">{known ? 'Words I know' : fromToday && !searching ? `HSK ${shortBandLabel(effectiveBand)} words from today` : searching ? 'Search results' : `HSK ${shortBandLabel(effectiveBand)} words`}</h2>
 					<p class="muted tiny">
 						{known ? 'Words marked known across all levels.' : searching
 							? `Searching every band and the dictionary for “${query.trim()}”.`
@@ -300,7 +423,7 @@
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 		gap: 8px;
-		margin-bottom: 24px;
+		margin-bottom: 14px;
 	}
 
 	.band {
@@ -330,13 +453,6 @@
 		box-shadow: inset 0 -3px 0 var(--cinnabar);
 	}
 
-	.band-top {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 4px;
-	}
-
 	.band-name {
 		font-family: var(--font-display);
 		font-size: 0.98rem;
@@ -344,35 +460,120 @@
 		white-space: nowrap;
 	}
 
-	.band-pct {
-		font-size: var(--text-xs);
-		font-weight: 700;
-		color: var(--jade-deep);
-		font-variant-numeric: tabular-nums;
-	}
-
 	.band-track {
-		display: block;
-		height: 5px;
+		display: flex;
+		height: 7px;
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--ink) 12%, transparent);
 		overflow: hidden;
 	}
 
-	.band-fill {
-		display: block;
+	.band-fill,
+	.band-practised {
+		flex: none;
 		height: 100%;
-		border-radius: inherit;
-		background: var(--jade);
-		transition: width 500ms ease;
 	}
 
-	.band-known {
-		font-size: 0.66rem;
-		color: var(--muted);
+	.band-fill {
+		background: var(--jade);
+	}
+
+	.band-practised {
+		background: repeating-linear-gradient(
+			-45deg,
+			color-mix(in srgb, var(--jade) 62%, var(--card-bright)) 0 2px,
+			color-mix(in srgb, var(--jade) 26%, var(--card-bright)) 2px 4px
+		);
+	}
+
+	/* One word in a band of thousands is thinner than a pixel. Its start still shows. */
+	.started {
+		min-width: 4px;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.band-fill,
+		.band-practised {
+			transition: width 700ms cubic-bezier(0.2, 0.7, 0.3, 1);
+		}
+	}
+
+	.band-counts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 8px;
+		font-size: var(--text-xs);
+		line-height: 1.3;
+		color: var(--ink-soft);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.band-detail {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 14px 24px;
+		margin-bottom: 22px;
+	}
+
+	.band-now {
+		display: grid;
+		gap: 4px;
+		min-width: 0;
+	}
+
+	.band-now strong {
+		font-family: var(--font-display);
+	}
+
+	.band-next {
+		display: grid;
+		justify-items: end;
+		flex: none;
+		gap: 4px;
+		max-width: 320px;
+	}
+
+	summary {
+		width: fit-content;
+		min-height: 44px;
+		line-height: 44px;
+		color: var(--jade-deep);
+		font-size: var(--text-sm);
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	details[open] {
+		max-width: 560px;
+	}
+
+	table {
+		width: 100%;
+		margin-bottom: 10px;
+		border-collapse: collapse;
+		font-size: var(--text-sm);
+	}
+
+	th,
+	td {
+		padding: 8px 0 8px 14px;
+		border-bottom: 1px solid var(--line);
+		text-align: right;
 		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		font-variant-numeric: tabular-nums;
+	}
+
+	th:first-child {
+		padding-left: 0;
+		text-align: left;
+		white-space: normal;
+	}
+
+	th small {
+		display: block;
+		color: var(--muted);
+		font-weight: 400;
 	}
 
 	.band-skeleton {
@@ -678,8 +879,12 @@
 			font-size: 0.88rem;
 		}
 
-		.band-known {
-			display: none;
+		.band-detail {
+			flex-direction: column;
+		}
+
+		.band-next {
+			justify-items: start;
 		}
 
 		.word-grid {

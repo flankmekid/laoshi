@@ -419,7 +419,9 @@ class ScenarioBatch(BaseModel):
 
 
 class PracticePrompt(BaseModel):
-    text: str = Field(min_length=1)
+    kind: Literal["translate", "reply", "gap", "sentence"] = "sentence"
+    text: str = ""
+    clue: str = ""
     target_hanzi: list[str] = Field(default_factory=list)
 
 

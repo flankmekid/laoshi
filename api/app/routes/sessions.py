@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import random
+import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -15,7 +16,7 @@ from psycopg import AsyncConnection
 from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user, require_llm
-from app.schemas import ChatSummary, PracticeAnswerIn, PracticeGrade, PracticeSet
+from app.schemas import ChatSummary, PracticeAnswerIn, PracticeGrade, PracticePrompt, PracticeSet
 from app.services.context import build_prompt_context, normalize_style, prompt_materials
 from app.services.corrections import guard_corrections
 from app.services.exercises import build_exercise, similar_words
@@ -116,6 +117,42 @@ async def _exercises(
     return [build_exercise(skills[w["id"]], w, others, random.Random()) for w in chosen]
 
 
+def _practice_task(prompt: PracticePrompt, target: str) -> str:
+    """Render the same instruction for tokenization, display and grading."""
+    text = prompt.text.strip()
+    clue = prompt.clue.strip()
+    chinese = re.search(r"[\u3400-\u9fff]", text)
+    if prompt.target_hanzi == [target] and text:
+        if prompt.kind == "translate" and not chinese and re.fullmatch(
+            r"[A-Za-z][^:\n_]*", text
+        ):
+            return f"Translate into Chinese using {target}.\n{text}"
+        if chinese and not re.search(r"[a-zA-Z]", text):
+            if prompt.kind == "reply" and text.endswith(("?", "？")) and "_" not in text:
+                return f"Answer in Chinese using {target}.\n{text}"
+            if (
+                prompt.kind == "gap"
+                and text.count("_") == 3
+                and "___" in text
+                and target not in text
+                and re.search("[a-zA-Z]", clue)
+                and not re.search(r"[\u3400-\u9fff]", clue)
+            ):
+                return f"The missing word means “{clue}”. Write the full sentence in Chinese.\n{text}"
+    return f"Write one Chinese sentence using {target}."
+
+
+def _practice_tasks(value: PracticeSet, words: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    targets = [w["hanzi"] for w in words]
+    tasks = []
+    for index, prompt in enumerate(value.prompts):
+        target = next(
+            (h for h in prompt.target_hanzi if h in targets), targets[index % len(targets)]
+        )
+        tasks.append((_practice_task(prompt, target), target))
+    return tasks
+
+
 async def _write_prompts(
     request: Request,
     conn: AsyncConnection,
@@ -156,45 +193,32 @@ async def _write_prompts(
             {"role": "system", "content": system},
             {"role": "user", "content": "Write the practice prompts now."},
         ],
-        get_texts=lambda v: [p.text for p in v.prompts],
+        get_texts=lambda v: [text for text, _ in _practice_tasks(v, words)],
         temperature=0.7,
         max_tokens=900,
         model=settings.get("llm_model") or None,
     )
 
     by_hanzi = {w["hanzi"]: w["id"] for w in words}
-    used: set[int] = set()
     prompts = []
     async with conn.transaction():
-        for index, (prompt, tokens, result) in enumerate(
-            zip(value.prompts, token_lists, results)
+        for index, ((text, target), tokens, result) in enumerate(
+            zip(_practice_tasks(value, words), token_lists, results)
         ):
-            word_ids: list[int] = []
-            for hanzi in prompt.target_hanzi:
-                word_id = by_hanzi.get(hanzi)
-                if word_id is not None and word_id not in word_ids:
-                    word_ids.append(word_id)
-            if not word_ids:
-                for word in words:
-                    if word["id"] not in used:
-                        word_ids = [word["id"]]
-                        break
-            if not word_ids:
-                word_ids = [words[index % len(words)]["id"]]
-            used.update(word_ids)
+            word_ids = [by_hanzi[target]]
             message = await insert_message(
                 conn,
                 user_id,
                 session_id,
                 "assistant",
-                prompt.text,
+                text,
                 tokens=tokens,
                 expression="neutral",
                 extra={
                     "type": "practice_prompt",
                     "index": index,
                     "target_word_ids": word_ids,
-                    "target_hanzi": prompt.target_hanzi,
+                    "target_hanzi": [target],
                     "validation": {
                         "passed": result.passed,
                         "ratio": result.ratio,
@@ -207,7 +231,7 @@ async def _write_prompts(
                 {
                     "index": index,
                     "message_id": message["id"],
-                    "text": prompt.text,
+                    "text": text,
                     "tokens": tokens,
                     "target_word_ids": word_ids,
                 }

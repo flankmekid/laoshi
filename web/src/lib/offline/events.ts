@@ -60,6 +60,10 @@ export type Change =
 
 export type SyncEvent = Change & { event_id: string; occurred_at: string };
 
+export function confirmed(result: SyncResult | null): boolean {
+	return result?.status === 'applied' || result?.status === 'duplicate';
+}
+
 export interface SyncResult {
 	event_id: string;
 	status: 'applied' | 'duplicate' | 'conflict' | 'rejected' | 'error';

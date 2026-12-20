@@ -1,15 +1,40 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { composite, type FaceAtlas } from './face';
 import { Blinker, MouthDriver } from './motion';
 import { poseFor } from './pose';
-import { roomAt, type Manifest } from './assets';
+import { loadOutfit, loadPose, roomAt, shelfBooks, type Manifest } from './assets';
 import { EXPRESSIONS } from '../types';
-import { OUTFITS } from '../cosmetics';
+import { lookPicture, OUTFITS } from '../cosmetics';
 
 const ROOT = 'static/yue/v1/';
 const read = <T>(path: string): T => JSON.parse(readFileSync(ROOT + path, 'utf8'));
 const manifest = read<Manifest>('manifest.json');
+
+it('requests the entire outfit with a shared revision even behind an old cache-first worker', async () => {
+	const requests: URL[] = [];
+	vi.stubGlobal('fetch', async (path: string) => {
+		const url = new URL(path, 'https://example.test');
+		requests.push(url);
+		return new Response(readFileSync('static' + url.pathname));
+	});
+	vi.stubGlobal('createImageBitmap', async () => ({}));
+	try {
+		const outfit = await loadOutfit('festival');
+		for (const pose of ['book', 'think', 'read']) await loadPose(outfit, pose);
+		expect(requests.map((url) => url.pathname)).toEqual([
+			'/yue/v1/manifest.json', '/yue/v1/festival/manifest.json',
+			'/yue/v1/festival/face.json', '/yue/v1/moonlight/face.png',
+			'/yue/v1/festival/book.webp', '/yue/v1/festival/think.webp', '/yue/v1/festival/read.webp'
+		]);
+		const revision = requests[0].search;
+		expect(revision).toMatch(/^\?v=[a-f0-9]{16}$/);
+		expect(requests.every((url) => url.search === revision)).toBe(true);
+		expect(lookPicture('festival')).toBe('/yue/v1/festival/thumb.webp' + revision);
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
 
 function recorder() {
 	const calls: unknown[][] = [];
@@ -119,4 +144,12 @@ it('only speaks in a pose that has mouth frames', () => {
 			poseFor('talking', expression, manifest.expressions)
 		);
 	}
+});
+
+it('stacks only earned books that have a picture', () => {
+	const earned = ['recalled-10', 'known-50', 'known-10', 'level-1'];
+	expect(shelfBooks({ shelf: ['100', '50', '10'] }, earned)).toEqual(['10', '50']);
+	expect(shelfBooks({ shelf: ['10'] })).toEqual([]);
+	expect(shelfBooks({}, earned)).toEqual([]);
+	for (const goal of manifest.shelf ?? []) expect(existsSync(`${ROOT}shelf/${goal}.webp`)).toBe(true);
 });

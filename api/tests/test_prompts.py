@@ -125,3 +125,21 @@ def test_chat_prompt_has_examples_including_an_off_topic_answer():
     assert "Now say" not in CHAT_EXAMPLES
     chat = mode_chat(topic="food", inline_corrections=True)
     assert CHAT_EXAMPLES in chat
+
+
+def test_practice_tasks_show_the_grading_target_or_a_real_blank():
+    from app.routes.sessions import _practice_tasks
+    from app.schemas import PracticeSet
+
+    prompts = PracticeSet(prompts=[
+        {"kind": "gap", "text": "Complete this: 今天我要去看那个医生。", "target_hanzi": ["医生"]},
+        {"kind": "gap", "text": "今天我要去看那个___。", "clue": "doctor", "target_hanzi": ["医生"]},
+        {"kind": "translate", "text": "She is a doctor.", "target_hanzi": ["医生"]},
+        {"kind": "reply", "text": "你想做什么工作？", "target_hanzi": ["医生"]},
+        {"kind": "reply", "text": "你住在哪里？", "target_hanzi": ["家"]},
+    ])
+    tasks = _practice_tasks(prompts, [word("医生", ["doctor"])])
+    assert tasks[0] == tasks[4] == ("Write one Chinese sentence using 医生.", "医生")
+    assert "doctor" in tasks[1][0] and "___" in tasks[1][0] and "医生" not in tasks[1][0]
+    assert tasks[2][0] == "Translate into Chinese using 医生.\nShe is a doctor."
+    assert tasks[3][0] == "Answer in Chinese using 医生.\n你想做什么工作？"

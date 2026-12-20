@@ -66,7 +66,7 @@
 		{/each}
 	</div>
 	{#if chosen !== null}
-		<p role="status">
+		<p role="status" class:study-success={chosen === answer}>
 			<strong>{chosen === answer ? 'Correct.' : 'Not this time.'}</strong>
 			{why}
 		</p>

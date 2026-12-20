@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { audioPlayer } from '$lib/audio.svelte';
+	import { confirmed } from '$lib/offline/events';
+	import { isPerfect, type Checked } from '$lib/recap';
 	import { onMount } from 'svelte';
 	import { postJson } from '$lib/api';
 	import { avatarState } from '$lib/avatar.svelte';
@@ -8,7 +11,7 @@
 	import ExerciseCard from '$lib/components/ExerciseCard.svelte';
 	import TokenText from '$lib/components/TokenText.svelte';
 
-	let { ondone }: { ondone: () => void } = $props();
+	let { ondone }: { ondone: (saved?: Promise<boolean>, perfect?: boolean) => void } = $props();
 
 	interface Prompt {
 		index: number;
@@ -17,6 +20,8 @@
 	}
 
 	let sessionId = '';
+	const attempts: Promise<boolean>[] = [];
+	const answers: Checked[] = [];
 	let exercises = $state.raw<Exercise[]>([]);
 	let prompts = $state.raw<Prompt[]>([]);
 	let notice = $state<string | null>(null);
@@ -55,13 +60,19 @@
 		error = null;
 		step += 1;
 		if (step < total) return;
-		avatarState.set('proud', 6000);
-		void postJson(`/api/sessions/${sessionId}/end`).catch(() => {});
-		ondone();
+		const completed = answers.length > 0;
+		if (completed) avatarState.set('proud', 6000);
+		const ended = postJson(`/api/sessions/${sessionId}/end`).then(() => true, () => false);
+		if (!completed) return ondone();
+		ondone(
+			Promise.all([...attempts, ended]).then(results => results.every(Boolean)),
+			isPerfect(answers, total - answers.length)
+		);
 	}
 
-	function answered(outcome: Outcome) {
-		void sync.record({
+	function answered(outcome: Outcome, checked: boolean) {
+		answers.push({ outcome, checked });
+		attempts.push(sync.record({
 			attempt: {
 				...outcome,
 				skill: exercise.skill,
@@ -69,7 +80,7 @@
 				word_id: exercise.word_id,
 				session_id: sessionId
 			}
-		});
+		}).then(confirmed));
 		void next();
 	}
 
@@ -83,6 +94,8 @@
 				index: prompt.index,
 				answer: draft.trim()
 			});
+			answers.push({ outcome: { result: feedback.correct ? 'success' : 'fail', assistance: 'none' }, checked: true });
+			audioPlayer.cue(feedback.correct ? 'correct' : 'retry');
 			avatarState.set(feedback.correct ? 'happy' : 'gentle_disappointed', 6000);
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'That answer could not be checked.';
@@ -101,17 +114,20 @@
 		<strong>Practice could not start</strong>
 		<p>{error}</p>
 		<button class="btn btn-primary" type="button" onclick={load}>Try again</button>
-		<button class="btn btn-quiet" type="button" onclick={ondone}>Finish</button>
+		<button class="btn btn-quiet" type="button" onclick={() => ondone()}>Finish</button>
 	</div>
 {:else if !total}
 	<div class="empty-state">
 		<strong>Review a few cards first</strong>
 		<p>Practice uses the words you reviewed today.</p>
-		<button class="btn btn-primary" type="button" onclick={ondone}>Back</button>
+		<button class="btn btn-primary" type="button" onclick={() => ondone()}>Back</button>
 	</div>
 {:else}
 	<div class="practice">
-		<p class="muted small">{step + 1} / {total}</p>
+		<div class="row">
+			<progress max={total} value={step + Number(!!feedback)} aria-label="Practice progress"></progress>
+			<span class="muted small">{step + 1}/{total}</span>
+		</div>
 		{#if notice}<p class="notice">{notice}</p>{/if}
 		{#key step}
 			{#if exercise}
@@ -136,7 +152,7 @@
 				</form>
 				{#if error}<p class="error-box" role="alert">{error}</p>{/if}
 				{#if feedback}
-					<div class="feedback" role="status">
+					<div class="feedback rise-in" class:study-success={feedback.correct} role="status">
 						<strong>{feedback.correct ? 'That works.' : 'Almost.'}</strong>
 						{#if feedback.corrected_sentence}
 							<p lang="zh" class="cjk">{feedback.corrected_sentence}</p>
@@ -145,7 +161,7 @@
 					</div>
 					<button class="btn btn-primary btn-block" type="button" onclick={next}>Next</button>
 				{:else}
-					<button class="btn btn-quiet btn-sm" type="button" onclick={next}>Skip</button>
+					<button class="btn btn-quiet btn-sm" type="button" disabled={grading} onclick={next}>Skip</button>
 				{/if}
 			{/if}
 		{/key}
@@ -162,6 +178,11 @@
 
 	.feedback {
 		gap: 4px;
+	}
+
+	.textarea {
+		min-height: 6.875rem;
+		font-size: 1.125rem;
 	}
 
 	.prompt,

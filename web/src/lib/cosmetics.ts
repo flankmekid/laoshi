@@ -1,3 +1,5 @@
+import { yueUrl } from './yue/url';
+
 export const OUTFITS = {
 	calligraphy: 'Calligraphy studio',
 	moonlight: 'Moonlight',
@@ -88,8 +90,8 @@ export function toggleLook(look: Look, id: string): Partial<Look> | null {
 export function lookPicture(id: string): string | null {
 	const item = place(id);
 	if (!item || item.choice === 'none') return null;
-	if (id === FREE.outfit) return ART + 'thumb.webp';
-	return ART + (item.kind === 'outfit' ? `${id}/thumb.webp` : `${item.kind}/${item.choice}.webp`);
+	if (item.kind === 'outfit') return yueUrl(ART + (id === FREE.outfit ? 'thumb.webp' : `${id}/thumb.webp`));
+	return ART + `${item.kind}/${item.choice}.webp`;
 }
 
 export const GROUPS = ['Outfits', 'Desk', 'Wall', 'Profile frames', 'Ink', 'Window'] as const;

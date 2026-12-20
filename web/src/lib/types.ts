@@ -116,6 +116,8 @@ export interface Me {
 	settings: UserSettings;
 	character: Character;
 	estimate: Estimate;
+	/** Ids of every keepsake, such as known-50. Copies saved by older versions have none. */
+	keepsakes?: string[];
 	translation_mode: TranslationMode;
 }
 
@@ -518,7 +520,48 @@ export interface Quest {
 	coins: number;
 }
 
+export interface StudyDay {
+	/** Like 2026-12-20, in the study time zone. */
+	date: string;
+	studied: boolean;
+	today: boolean;
+}
+
+export interface StudyBand {
+	band: number;
+	label: string;
+	total: number;
+	/** Each word is counted once, at its highest stage. */
+	tried: number;
+	recalled: number;
+	later: number;
+	known: number;
+	/** Weighted share of the band, from 0 to 1. */
+	fraction: number;
+	today: { recalled: number; practised: number; again: number };
+}
+
+export interface StudyProgress {
+	weights: Record<'tried' | 'recalled' | 'later' | 'known', number>;
+	bands: StudyBand[];
+}
+
+export interface Keepsake {
+	id: string;
+	kind: 'recalled' | 'known' | 'level' | 'letter';
+	number: number;
+	title: string;
+	coins: number;
+	words: { id: number; hanzi: string; pinyin: string; meaning: string }[];
+	reached_at: string;
+	seen: boolean;
+}
+
 export interface Progress {
+	receipt: { title: string; coins: number; xp: number }[];
+	studied_today: boolean;
+	/** Monday to Sunday. Copies saved by older versions have none. */
+	week?: StudyDay[];
 	xp: number;
 	coins: number;
 	level: number;

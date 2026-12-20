@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { yueUrl } from '$lib/yue/url';
 	import { auth } from '$lib/auth.svelte';
 	import { supabaseConfigured } from '$lib/supabase';
 	import Icon from '$lib/components/Icon.svelte';
@@ -32,7 +33,7 @@
 				Talk with 林月 about anything. She uses a little more Chinese as you learn it.
 			</p>
 			<div class="portrait">
-				<img src="/yue/v1/welcome.png" alt="林月, your Mandarin teacher" />
+				<img src={yueUrl('/yue/v1/welcome.png')} alt="林月, your Mandarin teacher" />
 				<div class="aside-note">
 					<span class="note-label">Today's first words</span>
 					<span class="cjk-display note-hanzi">你好</span>

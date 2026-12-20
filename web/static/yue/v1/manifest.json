@@ -55,6 +55,7 @@
     "gentle_disappointed": "concern",
     "surprised": "surprise"
   },
+  "shelf": [],
   "outfits": {
     "moonlight": "moonlight/manifest.json",
     "rain": "rain/manifest.json",

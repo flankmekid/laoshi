@@ -1,5 +1,6 @@
 import type { Outfit } from '../cosmetics';
 import type { FaceAtlas } from './face';
+import { yueUrl } from './url';
 
 const ROOT = '/yue/v1/';
 
@@ -25,6 +26,8 @@ export interface Manifest {
 	backgrounds: Scene;
 	backgroundVariants: Record<string, Scene>;
 	outfits: Record<string, string>;
+	/** The milestone books that have a picture, such as "50" for 50 known words. */
+	shelf?: string[];
 }
 
 export interface OutfitAssets {
@@ -38,13 +41,13 @@ export interface OutfitAssets {
 const folder = (path: string): string => path.slice(0, path.lastIndexOf('/') + 1);
 
 async function getJson<T>(url: string): Promise<T> {
-	const response = await fetch(url);
+	const response = await fetch(yueUrl(url));
 	if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
 	return response.json() as Promise<T>;
 }
 
 async function getImage(url: string, signal?: AbortSignal): Promise<ImageBitmap> {
-	const response = await fetch(url, { signal });
+	const response = await fetch(yueUrl(url), { signal });
 	if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
 	return createImageBitmap(await response.blob());
 }
@@ -76,6 +79,12 @@ export const loadOutfit = remembered(async (outfit: Outfit): Promise<OutfitAsset
 	return { manifest, base, atlas, atlasImage: await getImage(folder(atlasUrl) + atlas.image) };
 });
 
+/** Address of one still pose, for a small picture outside the room. */
+export async function poseUrl(outfit: Outfit, pose: string): Promise<string> {
+	const { manifest, base } = await loadOutfit(outfit);
+	return yueUrl(base + (manifest.poses[pose] ?? manifest.poses[manifest.defaultPose]));
+}
+
 export async function loadPose(
 	assets: OutfitAssets,
 	pose: string,
@@ -84,6 +93,15 @@ export async function loadPose(
 	const file = assets.manifest.poses[pose] ?? assets.manifest.poses[assets.manifest.defaultPose];
 	return getImage(assets.base + file, signal);
 }
+
+/** The books on top of the bookcase, lowest first. One without a picture is left out. */
+export function shelfBooks(manifest: Pick<Manifest, 'shelf'>, keepsakes: string[] = []): string[] {
+	return (manifest.shelf ?? [])
+		.filter((goal) => keepsakes.includes(`known-${goal}`))
+		.sort((a, b) => Number(a) - Number(b));
+}
+
+export const bookUrl = (goal: string): string => yueUrl(`${ROOT}shelf/${goal}.webp`);
 
 export function roomUrl(manifest: Manifest, room: Room, portrait: boolean): string {
 	const scene = manifest.backgroundVariants[room] ?? manifest.backgrounds;

@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg import AsyncConnection
 
 from app.auth import AuthUser
@@ -11,6 +11,7 @@ from app.services.serializers import word_with_state
 from app.services.store import ensure_user
 from app.services.tokenize import plain_pinyin
 from app.services.words import UnknownWord, add_words
+from app.timeutil import study_day_start, utcnow
 
 router = APIRouter(prefix="/api")
 
@@ -22,7 +23,9 @@ _WORD_COLUMNS = (
 
 @router.get("/words")
 async def list_words(
+    request: Request,
     known: bool = False,
+    today: bool = False,
     band: int | None = Query(default=None, ge=1, le=7),
     q: str | None = Query(default=None, max_length=60),
     limit: int = Query(default=50, ge=1, le=200),
@@ -38,6 +41,15 @@ async def list_words(
             "where k.user_id = %s and k.word_id = w.id and k.known)"
         )
         params.append(user.id)
+    if today:
+        where.append(
+            "exists (select 1 from public.skill_events e "
+            "where e.user_id = %s and e.word_id = w.id and e.occurred_at >= %s "
+            "and e.result in ('success', 'partial', 'fail') "
+            "and e.assistance not in ('trace', 'lookup') "
+            "and (e.skill <> 'handwriting' or e.character = w.hanzi))"
+        )
+        params.extend([user.id, study_day_start(utcnow(), request.app.state.settings.laoshi_tz)])
     if band is not None:
         where.append("w.hsk_band = %s")
         params.append(band)

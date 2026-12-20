@@ -669,3 +669,38 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
 	background: var(--jade-fill);
 }
+
+/* Lessons and practice have no side rail, so the whole page can grow with the window. */
+@media (min-width: 1000px) {
+	html:has(main.lesson, main.practice-session) {
+		font-size: 115%;
+	}
+}
+
+@media (min-width: 1500px) and (min-height: 850px) {
+	html:has(main.lesson, main.practice-session) {
+		font-size: 137.5%;
+	}
+}
+
+.study-success {
+	border-radius: var(--radius-sm);
+	background: var(--jade-wash);
+	padding: 10px 14px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.study-success {
+		animation: study-glow 460ms ease-out;
+	}
+	.study-card {
+		animation: deal-card 200ms ease-out;
+	}
+	@keyframes study-glow {
+		from { box-shadow: 0 0 0 0 var(--jade); }
+		to { box-shadow: 0 0 0 8px transparent; }
+	}
+	@keyframes deal-card {
+		from { opacity: .65; transform: translateY(6px) rotate(.35deg); }
+	}
+}

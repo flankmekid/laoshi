@@ -6,6 +6,7 @@ from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user
 from app.schemas import ProfilePatch, UserSettings
+from app.services.keepsakes import keepsake_ids
 from app.services.progress import compute_user_estimate, estimate_payload
 from app.services.rewards import catalog, cosmetics_in, unlocked
 from app.services.serializers import character_out
@@ -43,6 +44,7 @@ async def me(
         "settings": settings,
         "character": character_out(character),
         "estimate": estimate_payload(estimate),
+        "keepsakes": await keepsake_ids(conn, user.id),
         "translation_mode": resolve_translation_mode(
             settings.get("translations"), estimate.level
         ),

@@ -11,6 +11,7 @@ from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user
 from app.schemas import MemoryPatch
+from app.services.keepsakes import list_keepsakes, open_keepsakes, read_letter
 from app.services.memories import forget_all, forget_memory, list_memories, update_memory
 from app.services.rewards import (
     PurchaseError,
@@ -22,6 +23,8 @@ from app.services.rewards import (
     totals,
     unlocked,
 )
+from app.services.store import ensure_user, settings_from_profile
+from app.services.study import study_bands, warmup
 
 router = APIRouter(prefix="/api")
 
@@ -91,6 +94,56 @@ async def claim(
         return await claim_achievements(conn, user.id, request.app.state.settings.laoshi_tz, target)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Unknown achievement") from exc
+
+
+@router.get("/study")
+async def read_study(
+    request: Request,
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    return await study_bands(conn, user.id, request.app.state.settings.laoshi_tz)
+
+
+@router.get("/warmup")
+async def read_warmup(
+    request: Request,
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    settings = settings_from_profile(await ensure_user(conn, user.id, user.email))
+    tz = request.app.state.settings.laoshi_tz
+    return {"exercises": await warmup(conn, user.id, tz, voice=settings["voice_enabled"])}
+
+
+@router.get("/keepsakes")
+async def keepsakes(
+    request: Request,
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    return {"items": await list_keepsakes(conn, user.id, request.app.state.settings.laoshi_tz)}
+
+
+@router.post("/keepsakes/{target}/open")
+async def open_keepsake(
+    target: str,
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    return await open_keepsakes(conn, user.id, target)
+
+
+@router.get("/letters/{band}")
+async def letter(
+    band: Annotated[int, Path(ge=1, le=7)],
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    found = await read_letter(conn, user.id, band)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Pass this band test to receive its letter")
+    return found
 
 
 @router.get("/progress/{year}/{month}")

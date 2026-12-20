@@ -57,7 +57,8 @@ class AudioPlayer {
 		this.cue('tap');
 	}
 
-	cue(kind: 'tap' | 'correct' | 'retry' | 'finish') {
+	cue(kind: 'tap' | 'correct' | 'retry' | 'finish' | 'coins' | 'recall' | 'reveal'
+		| 'stamp' | 'perfect' | 'milestone' | 'letter') {
 		this.cueBus?.disconnect();
 		if (!this.effects || this.playing || this.loading) return;
 		try {
@@ -70,15 +71,22 @@ class AudioPlayer {
 			bus.gain.value = this.volume;
 			bus.connect(ctx.destination);
 			this.cueBus = bus;
-			const notes = { tap: [540], correct: [659, 880], retry: [392, 330], finish: [523, 659, 784, 1047] };
-			const length = kind === 'tap' ? 0.055 : 0.18;
+			const notes = {
+				tap: [540], correct: [659, 880], retry: [392, 330],
+				finish: [523, 659, 784, 1047], coins: [1047, 1319, 1568],
+				recall: [587, 784], reveal: [440, 523],
+				stamp: [196, 147], perfect: [659, 784, 988, 1319, 1568],
+				milestone: [392, 523, 659, 784, 1047], letter: [880, 1175, 988]
+			};
+			const quick = kind === 'recall' || kind === 'reveal' || kind === 'stamp';
+			const length = kind === 'tap' ? 0.055 : quick ? 0.11 : 0.18;
 			notes[kind].forEach((frequency, index) => {
-				const at = ctx.currentTime + 0.095 * index;
+				const at = ctx.currentTime + (quick ? 0.045 : 0.095) * index;
 				const tone = ctx.createOscillator();
 				const envelope = ctx.createGain();
 				tone.frequency.value = frequency;
 				envelope.gain.setValueAtTime(0, at);
-				envelope.gain.linearRampToValueAtTime(0.055, at + 0.006);
+				envelope.gain.linearRampToValueAtTime(quick ? 0.033 : 0.055, at + 0.006);
 				envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
 				tone.connect(envelope).connect(bus);
 				tone.start(at);

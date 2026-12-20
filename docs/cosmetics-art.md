@@ -217,6 +217,34 @@ Then run `python web/scripts/cut-art.py wall`. The names, in the same order, are
 
 A flat-on object with straight sides, like the Go board, looks skewed against the desk. That one was slanted to follow the desk's edge and saved as `desk/go.png`.
 
+## Books on the bookcase
+
+Each vocabulary milestone puts one book on top of Yue's bookcase: 10, 50, 100, 250, 500 and 1,000 known words. They aren't in the shop. Until a book has a picture, the room stays as it is and the keepsake shows on the Progress page.
+
+All six fit in one sheet. Attach `web/static/yue/v1/study-landscape.jpg` and save the result as `art-inbox/shelf/sheet-1.png`.
+
+```text
+Draw a sheet of six separate closed books for the top of the bookcase in the attached room, in a grid of 3 columns and 2 rows. Each book is centred in its own square cell, fills about 80 percent of the cell's width, and has clear empty space on every side. Nothing touches or crosses into another cell.
+
+Every book lies flat on its back cover with its spine towards us, seen straight on from exactly the height of the spine, so only the spine and a very thin sliver of the cover are visible. The spine is a long, level, horizontal rectangle, about six times as wide as it is high. The top and bottom edges are perfectly straight and level, so the books can be stacked.
+
+Top row, left to right:
+1. A thin sewn Chinese booklet with a plain indigo paper cover and white stitching.
+2. A slim cloth book in jade green with one narrow cream band.
+3. A cloth book in cinnabar red with two thin gold lines.
+
+Bottom row, left to right:
+4. A thicker book in dark brown leather with raised bands.
+5. A thick cream linen book with a faded plum blossom pattern.
+6. A large traditional book case in deep blue brocade, closed with two small bone clasps.
+
+Style: match the books already in the room. Painted anime background art, thin dark outlines, muted colours, soft daylight from the left. All six clearly belong to one set.
+
+Show only the books. No shelf, no room, no cast shadows, no reflections. Background: one flat, even magenta (#FF00FF) everywhere, with no lines, borders or gaps between the cells. No magenta, pink or purple on the books. No writing on the spines, no labels, no watermark. Landscape 3:2, at the highest resolution you can make.
+```
+
+Then run `python web/scripts/cut-art.py shelf`. It saves the books in `web/static/yue/v1/shelf/` and lists them in `manifest.json`, which switches them on. To fix one book, save it alone as `art-inbox/shelf/<number>.png`, for example `250.png`, and run the command again. You can also start with one book and add the rest later.
+
 ## Profile frames
 
 Rings around the round profile icon. All six fit in one picture, since they are shown small. Save it as `art-inbox/frame/sheet-1.png`. No reference picture is needed.

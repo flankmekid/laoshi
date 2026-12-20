@@ -4,7 +4,9 @@
 	import { sync } from '$lib/offline/sync.svelte';
 	import type { Progress, Skill } from '$lib/types';
 	import Icon from '$lib/components/Icon.svelte';
+	import Keepsakes from '$lib/components/Keepsakes.svelte';
 	import RewardClaims from '$lib/components/RewardClaims.svelte';
+	import WeekStrip from '$lib/components/WeekStrip.svelte';
 
 	interface Month {
 		month: string;
@@ -16,6 +18,9 @@
 		new_words: number;
 		distinct_characters: number;
 		xp: number;
+		words_practised: number;
+		words_recalled: number;
+		example: { id: number; hanzi: string; pinyin: string; example_zh: string; example_en: string | null } | null;
 	}
 	const SKILLS: Record<Skill, string> = {
 		recognition: 'Reading words',
@@ -69,7 +74,7 @@
 	onMount(async () => {
 		await load();
 		await tick();
-		if (location.hash === '#achievements') document.getElementById('achievements')?.scrollIntoView();
+		if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 	});
 </script>
 
@@ -106,8 +111,15 @@
 					Your longest run was {progress.streak.best} days.
 				{/if}
 			</p>
+			{#if progress.week}<WeekStrip week={progress.week} />{/if}
 			<a href="/study?known=1">Words I know</a>
 			<a href="/">Quests and shop in {appState.me?.character.name ?? 'Yue'}’s room</a>
+		</section>
+
+		<section id="keepsakes">
+			<h2 class="section-title">Keepsakes</h2>
+			<p class="muted small">These stay with you, even if you forget a word later.</p>
+			<Keepsakes shelf />
 		</section>
 
 		<section>
@@ -152,15 +164,27 @@
 				>
 			</div>
 			{#if month}
+				{#if latest}<p class="muted small">So far this month.</p>{/if}
 				<dl>
 					<div><dt>Days studied</dt><dd>{month.study_days}</dd></div>
 					<div><dt>Cards reviewed</dt><dd>{month.reviews}</dd></div>
+					{#if month.words_practised !== undefined}
+						<div><dt>Different words practised</dt><dd>{month.words_practised}</dd></div>
+						<div><dt>Words recalled without help</dt><dd>{month.words_recalled}</dd></div>
+					{/if}
 					<div><dt>New words</dt><dd>{month.new_words}</dd></div>
 					<div><dt>Characters from memory</dt><dd>{month.distinct_characters}</dd></div>
 					<div><dt>Messages written</dt><dd>{month.messages}</dd></div>
 					<div><dt>Lessons finished</dt><dd>{month.lessons}</dd></div>
 					<div><dt>Minutes of practice</dt><dd>{month.minutes}</dd></div>
 				</dl>
+				{#if month.example}
+					<a class="example" href={`/study/word/${month.example.id}`}>
+						<span class="small muted">A sentence to revisit, with {month.example.hanzi}</span>
+						<span class="cjk" lang="zh">{month.example.example_zh}</span>
+						{#if month.example.example_en}<span class="small">{month.example.example_en}</span>{/if}
+					</a>
+				{/if}
 			{/if}
 		</section>
 
@@ -256,6 +280,21 @@
 	dd {
 		margin: 0;
 		font-weight: 700;
+	}
+
+	.example {
+		display: grid;
+		gap: 4px;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-sm);
+		background: var(--card);
+		color: var(--ink);
+		text-decoration: none;
+	}
+
+	.example .cjk {
+		font-size: 1.3rem;
 	}
 
 	@media (max-width: 560px) {

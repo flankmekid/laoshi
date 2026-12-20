@@ -383,7 +383,7 @@ async def _practice_goals(
     return await cur.fetchone()
 
 
-async def _scene_rewards(conn: AsyncConnection, user_id: str) -> int:
+async def _scene_rewards(conn: AsyncConnection, user_id: str, receipt: list[dict[str, Any]]) -> int:
     """The scripted exchange only emits a result once the goal is reached.
 
     False means they needed a retry. Skipping leaves no result at that step.
@@ -401,7 +401,8 @@ async def _scene_rewards(conn: AsyncConnection, user_id: str) -> int:
             continue
         results = step_results(lesson, row["results"])
         if any(step["kind"] == "roleplay" and step["id"] in results for step in lesson["steps"]):
-            await award(conn, user_id, f"scene:{lesson['id']}", lesson["title"], coins=10)
+            if await award(conn, user_id, f"scene:{lesson['id']}", lesson["title"], coins=10):
+                receipt.append({"title": lesson["title"], "coins": 10, "xp": 0})
     cur = await conn.execute(
         "select count(*) as n from public.reward_ledger where user_id = %s and ref_key like 'scene:%%'",
         (user_id,),
@@ -416,7 +417,7 @@ async def _settle(
     counts: dict[str, int],
     prefix: str,
     *,
-    automatic: bool = True,
+    receipt: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Pay recurring quests automatically. Achievements wait for an explicit claim."""
     cur = await conn.execute(
@@ -429,8 +430,9 @@ async def _settle(
         key = f"{prefix}:{quest.id}"
         claimed = key in paid
         done = claimed or counts[quest.counter] >= quest.goal
-        if automatic and done and not claimed:
-            await award(conn, user_id, key, quest.title, xp=quest.xp, coins=quest.coins)
+        if receipt is not None and done and not claimed:
+            if await award(conn, user_id, key, quest.title, xp=quest.xp, coins=quest.coins):
+                receipt.append({"title": quest.title, "coins": quest.coins, "xp": quest.xp})
             claimed = True
         out.append(
             {
@@ -503,17 +505,18 @@ async def progress(conn: AsyncConnection, user_id: str, tz: str) -> dict[str, An
         (user_id, week_start),
     )
     week_counts["subjects"] = (await cur.fetchone())["subjects"]
+    receipt: list[dict[str, Any]] = []
     daily = await _settle(
-        conn, user_id, DAILY, day_counts, f"quest:d:{today}"
+        conn, user_id, DAILY, day_counts, f"quest:d:{today}", receipt=receipt
     )
     weekly = await _settle(
-        conn, user_id, WEEKLY, week_counts, f"quest:w:{monday}"
+        conn, user_id, WEEKLY, week_counts, f"quest:w:{monday}", receipt=receipt
     )
     lifetime = await counters(conn, user_id, tz, days=days)
     achievements = await _settle(
-        conn, user_id, ACHIEVEMENTS, lifetime, "achievement", automatic=False
+        conn, user_id, ACHIEVEMENTS, lifetime, "achievement"
     )
-    scenes = await _scene_rewards(conn, user_id)
+    scenes = await _scene_rewards(conn, user_id, receipt)
     total = await totals(conn, user_id)
     level = level_for(total["xp"])
     current, best = streak(days, today)
@@ -525,6 +528,12 @@ async def progress(conn: AsyncConnection, user_id: str, tz: str) -> dict[str, An
     )
     return {
         **total,
+        "receipt": receipt,
+        "studied_today": today in days,
+        "week": [
+            {"date": day, "studied": day in days, "today": day == today}
+            for day in (monday + timedelta(days=n) for n in range(7))
+        ],
         "level": level,
         "level_start": xp_for_level(level),
         "next_level": xp_for_level(level + 1),
@@ -561,7 +570,25 @@ async def monthly_report(
         (user_id, start, end),
     )
     counts["xp"] = int((await cur.fetchone())["xp"])
-    return {"month": f"{year:04d}-{month:02d}", **counts}
+    cur = await conn.execute(
+        "select count(distinct word_id) as words_practised, count(distinct word_id) "
+        "  filter (where result = 'success' and assistance = 'none') as words_recalled "
+        "from public.skill_events where user_id = %s and occurred_at >= %s and occurred_at < %s "
+        "and result in ('success', 'partial', 'fail') and assistance not in ('trace', 'lookup')",
+        (user_id, start, end),
+    )
+    counts.update(await cur.fetchone())
+    # The sentence to revisit belongs to the word that took the most attempts and was recalled.
+    cur = await conn.execute(
+        "select w.id, w.hanzi, w.pinyin, w.example_zh, w.example_en "
+        "from public.skill_events e join public.words w on w.id = e.word_id "
+        "where e.user_id = %s and e.occurred_at >= %s and e.occurred_at < %s "
+        "and e.result in ('success', 'partial', 'fail') and coalesce(w.example_zh, '') <> '' "
+        "group by w.id having bool_or(e.result = 'success' and e.assistance = 'none') "
+        "order by count(*) filter (where e.result <> 'success') desc, count(*) desc, w.id limit 1",
+        (user_id, start, end),
+    )
+    return {"month": f"{year:04d}-{month:02d}", **counts, "example": await cur.fetchone()}
 
 
 async def purchase(

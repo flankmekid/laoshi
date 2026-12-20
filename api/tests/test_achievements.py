@@ -40,8 +40,10 @@ async def test_roleplay_retry_counts_once_skipping_does_not(client):
     assert (await client.get("/api/progress")).json()["scenes"] == 0
     attempt = event(lesson={**data, "results": {"roleplay": False}})
     await sync(client, attempt, attempt)
-    for _ in range(2):
+    payout = {"title": lesson["title"], "coins": 10, "xp": 0}
+    for expected in ([payout], []):
         state = (await client.get("/api/progress")).json()
+        assert state["receipt"] == expected
         assert state["scenes"] == 1
         assert state["coins"] == 10
 

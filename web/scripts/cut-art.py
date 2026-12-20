@@ -3,6 +3,7 @@
     python web/scripts/cut-art.py rain
     python web/scripts/cut-art.py desk
     python web/scripts/cut-art.py wall
+    python web/scripts/cut-art.py shelf
     python web/scripts/cut-art.py frame
     python web/scripts/cut-art.py mug
 
@@ -41,6 +42,8 @@ STILL = {"rain": ["concern"], "festival": ["concern"]}
 # Left to right, top to bottom, one list for each sheet in art-inbox/desk/ and art-inbox/wall/.
 DESK_SHEETS = [["go", "brushpot", "gaiwan", "thermos"], ["vase", "steamer", "tiger", "persimmons"]]
 WALL_SHEETS = [["landscape", "calligraphy", "kite", "knot", "fan", "lanterns"]]
+# One book for each number of known words, the smallest number at the bottom of the stack.
+SHELF_SHEETS = [["10", "50", "100", "250", "500", "1000"]]
 FRAMES = ["clouds", "bamboo", "koi", "plum", "lattice", "moon"]
 # How much of a frame's picture its round opening takes up. ProfileFace.svelte relies on it.
 OPENING = 0.58
@@ -263,6 +266,21 @@ def cut_wall() -> None:
         print(name, item.size)
 
 
+def cut_shelf() -> None:
+    """The books lie directly on each other, so they keep no space for a shadow."""
+    for name, item in items("shelf", SHELF_SHEETS, 3, 400).items():
+        book = ImageOps.crop(item, SHADOW)
+        save(book, YUE / "shelf" / f"{name}.webp")
+        print(name, book.size)
+    # Room.svelte only shows books that the manifest lists.
+    path = YUE / "manifest.json"
+    manifest = json.loads(path.read_text("utf8"))
+    manifest["shelf"] = [
+        name for sheet in SHELF_SHEETS for name in sheet if (YUE / "shelf" / f"{name}.webp").exists()
+    ]
+    path.write_text(json.dumps(manifest, indent=2) + "\n", "utf8")
+
+
 def clear_mug() -> None:
     """Cover the mug with the empty stretch of desk to its left in the landscape picture."""
     manifest = json.loads((YUE / "manifest.json").read_text("utf8"))
@@ -313,5 +331,5 @@ def cut_frames() -> None:
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    commands = {"desk": cut_desk, "wall": cut_wall, "frame": cut_frames, "mug": clear_mug}
+    commands = {"desk": cut_desk, "wall": cut_wall, "shelf": cut_shelf, "frame": cut_frames, "mug": clear_mug}
     commands.get(sys.argv[1], lambda: cut_look(sys.argv[1]))()
