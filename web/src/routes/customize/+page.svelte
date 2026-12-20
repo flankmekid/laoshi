@@ -482,7 +482,7 @@
 									onchange={(e) => chooseVoice(language, e.currentTarget.value)}>
 									<option value="">Default</option>
 									{#each options as voice (voice.id)}
-										<option value={voice.id}>{voice.name || voice.id}</option>
+										<option value={voice.id}>{voice.name || voice.id}{voice.description ? ` · ${voice.description}` : ''}</option>
 									{/each}
 								</select>
 								<button class="btn btn-ghost btn-sm" type="button" disabled={testingVoice}

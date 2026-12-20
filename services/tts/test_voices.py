@@ -18,8 +18,8 @@ class VoiceSelection(unittest.IsolatedAsyncioTestCase):
 
     async def test_mixed(self):
         for provider, zh, en in (
-            (KokoroProvider(), "zm_yunxi", "af_bella"),
-            (EdgeProvider(), "zh-CN-YunxiNeural", "en-US-GuyNeural"),
+            (KokoroProvider(), "zf_xiaoyi", "af_bella"),
+            (EdgeProvider(), "zh-CN-XiaoyiNeural", "en-US-JennyNeural"),
         ):
             provider.synthesize_one = AsyncMock(return_value=self.wav)
             await provider.synthesize("你好! Welcome", f"{zh}|{en}")
@@ -30,8 +30,13 @@ class VoiceSelection(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(provider.resolve_voice("en", en), en)
             self.assertEqual(provider.resolve_voice("zh", en), provider.defaults["zh"])
 
+    def test_removed_voice_uses_default(self):
+        provider = KokoroProvider()
+        self.assertEqual(provider.resolve_voice("zh", "zm_yunxi|am_adam"), provider.defaults["zh"])
+        self.assertEqual(provider.resolve_voice("en", "zm_yunxi|am_adam"), provider.defaults["en"])
+
     async def test_short_word(self):
         provider = EdgeProvider()
         provider.synthesize_one = AsyncMock(return_value=self.wav)
-        await provider.synthesize("买", "zh-CN-YunxiNeural|en-US-GuyNeural")
-        provider.synthesize_one.assert_awaited_once_with("买", "zh-CN-YunxiNeural", "zh", rate="-25%")
+        await provider.synthesize("买", "zh-CN-XiaoyiNeural|en-US-JennyNeural")
+        provider.synthesize_one.assert_awaited_once_with("买", "zh-CN-XiaoyiNeural", "zh", rate="-25%")

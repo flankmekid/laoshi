@@ -162,7 +162,7 @@ docker compose exec stt python benchmark.py /models/sample.wav --models small me
 
 # TTS: test candidate voices on a mixed English + Chinese sentence.
 docker compose exec tts python benchmark.py --providers local edge
-docker compose exec tts python benchmark.py --providers local --voices zf_xiaoxiao zm_yunxi
+docker compose exec tts python benchmark.py --providers local --voices zf_xiaoxiao zf_xiaoyi
 ```
 
 Targets from the plan: STT under 2 seconds for a 5 second clip; reply audio must start under 4

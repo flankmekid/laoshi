@@ -18,6 +18,22 @@
 		glow?: boolean;
 	} = $props();
 
+	const id = $props.id();
+
+	// The panes between the window bars, in pixels of the room pictures. Every room has the same window.
+	const GLASS = {
+		landscape: {
+			width: 700, height: 692,
+			panes: 'M0 0H50L181 44V680L0 692Z M225 60L398 122V661L225 673Z M433 134L565 181V648L433 658Z'
+				+ ' M595 191L695 222V636L595 645Z M243 0H398V61Z M433 0H466L565 49V128L433 80Z M595 65L695 108V180L595 142Z'
+		},
+		portrait: {
+			width: 356, height: 1190,
+			panes: 'M0 352L110 408V1169L0 1190Z M151 430L244 478V1146L151 1163Z M279 496L356 537V1128L279 1140Z'
+				+ ' M0 113L110 193V326L0 258Z M151 223L244 293V407L151 350Z M279 319L356 376V478L279 430Z'
+		}
+	};
+
 	let portrait = $state<boolean | null>(null);
 	let shown = $state<{ src: string; name: Room; upright: boolean }>();
 	let hour = $state(new Date().getHours());
@@ -82,7 +98,15 @@
 </script>
 
 <div class="room" aria-hidden="true">
+	<svg width="0" height="0">
+		{#each Object.entries(GLASS) as [shape, { width, height, panes }] (shape)}
+			<clipPath id="{id}-{shape}" clipPathUnits="objectBoundingBox">
+				<path d={panes} transform="scale({1 / width} {1 / height})" />
+			</clipPath>
+		{/each}
+	</svg>
 	{#if shown}
+		{@const glass = `url(#${id}-${shown.upright ? 'portrait' : 'landscape'})`}
 		{#key shown.src}
 			<div class="plate" class:portrait={shown.upright}
 				in:fade={{ duration: still ? 0 : 650 }} out:fade={{ delay: still ? 0 : 650, duration: 0 }}>
@@ -95,10 +119,10 @@
 					<div class="desk {desk} {shown.name}"><img src="/yue/v1/desk/{desk}.webp" alt="" /></div>
 				{/if}
 				{#if (glow || fireflies) && !hidden}
-					<div class="window"><Fireflies /></div>
+					<div class="window" style:clip-path={glass}><Fireflies /></div>
 				{/if}
 				{#if !still && !hidden && (shown.name === 'winter' || shown.name === 'rainNight')}
-					<div class="window" class:rain={shown.name === 'rainNight'}>
+					<div class="window" class:rain={shown.name === 'rainNight'} style:clip-path={glass}>
 						{#each Array(36) as _, i}
 							<i style:left={(i * 37) % 100 + '%'} style:animation-delay={-i * 1.37 + 's'}
 								style:--speed={0.75 + (i % 7) * 0.1}></i>
@@ -134,16 +158,18 @@
 		aspect-ratio: 9 / 16;
 	}
 
+	/* The same boxes as GLASS, as a share of the picture. */
 	.window {
 		position: absolute;
-		inset: 0 62% 35% 7%;
-		clip-path: polygon(0 0, 100% 23%, 100% 84%, 0 100%);
-		overflow: hidden;
+		left: 0;
+		top: 0;
+		width: 36.458%;
+		height: 64.074%;
 	}
 
 	.portrait .window {
-		inset: 0 68% 45% 0;
-		clip-path: polygon(0 0, 100% 11%, 100% 90%, 0 100%);
+		width: 32.963%;
+		height: 61.979%;
 	}
 
 	/* Hides the mug that is painted into the room. cut-art.py has the same boxes in pixels. */

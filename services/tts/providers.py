@@ -23,13 +23,14 @@ class TTSError(RuntimeError):
     pass
 
 
+# Yue, the tutor, is a woman, so the catalogs list only female voices.
 @dataclass(frozen=True)
 class Voice:
     id: str
     name: str
     provider: str
     language: str  # "zh" or "en"
-    gender: str = ""
+    description: str
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -90,22 +91,21 @@ class KokoroProvider(TTSProvider):
     name = "local"
     defaults = {"zh": "zf_xiaoxiao", "en": "af_heart"}
     voices = [
-        Voice("zf_xiaobei", "Xiaobei", "local", "zh", "female"),
-        Voice("zf_xiaoni", "Xiaoni", "local", "zh", "female"),
-        Voice("zf_xiaoxiao", "Xiaoxiao", "local", "zh", "female"),
-        Voice("zf_xiaoyi", "Xiaoyi", "local", "zh", "female"),
-        Voice("zm_yunjian", "Yunjian", "local", "zh", "male"),
-        Voice("zm_yunxi", "Yunxi", "local", "zh", "male"),
-        Voice("zm_yunxia", "Yunxia", "local", "zh", "male"),
-        Voice("zm_yunyang", "Yunyang", "local", "zh", "male"),
-        Voice("af_heart", "Heart", "local", "en", "female"),
-        Voice("af_bella", "Bella", "local", "en", "female"),
-        Voice("af_nicole", "Nicole", "local", "en", "female"),
-        Voice("af_sarah", "Sarah", "local", "en", "female"),
-        Voice("am_adam", "Adam", "local", "en", "male"),
-        Voice("am_michael", "Michael", "local", "en", "male"),
-        Voice("bf_emma", "Emma", "local", "en", "female"),
-        Voice("bm_george", "George", "local", "en", "male"),
+        Voice("zf_xiaoxiao", "Xiaoxiao", "local", "zh", "Even and steady"),
+        Voice("zf_xiaobei", "Xiaobei", "local", "zh", "Animated, medium pitch"),
+        Voice("zf_xiaoni", "Xiaoni", "local", "zh", "Animated, a little quicker"),
+        Voice("zf_xiaoyi", "Xiaoyi", "local", "zh", "High and bright"),
+        Voice("af_heart", "Heart", "local", "en", "American, natural, best quality"),
+        Voice("af_bella", "Bella", "local", "en", "American, bright and crisp"),
+        Voice("af_sarah", "Sarah", "local", "en", "American, clear, unhurried"),
+        Voice("af_aoede", "Aoede", "local", "en", "American, soft, medium pitch"),
+        Voice("af_nova", "Nova", "local", "en", "American, low and mellow"),
+        Voice("af_alloy", "Alloy", "local", "en", "American, deep and smooth"),
+        Voice("af_kore", "Kore", "local", "en", "American, deep, expressive"),
+        Voice("af_sky", "Sky", "local", "en", "American, low and soft"),
+        Voice("af_nicole", "Nicole", "local", "en", "American, slow whisper"),
+        Voice("bf_emma", "Emma", "local", "en", "British, crisp and even"),
+        Voice("bf_isabella", "Isabella", "local", "en", "British, higher, even"),
     ]
 
     def __init__(self, speed: float | None = None) -> None:
@@ -173,16 +173,26 @@ class EdgeProvider(TTSProvider):
     name = "edge"
     defaults = {"zh": "zh-CN-XiaoxiaoNeural", "en": "en-US-AriaNeural"}
     voices = [
-        Voice("zh-CN-XiaoxiaoNeural", "Xiaoxiao", "edge", "zh", "female"),
-        Voice("zh-CN-XiaoyiNeural", "Xiaoyi", "edge", "zh", "female"),
-        Voice("zh-CN-YunxiNeural", "Yunxi", "edge", "zh", "male"),
-        Voice("zh-CN-YunjianNeural", "Yunjian", "edge", "zh", "male"),
-        Voice("zh-CN-YunyangNeural", "Yunyang", "edge", "zh", "male"),
-        Voice("en-US-AriaNeural", "Aria", "edge", "en", "female"),
-        Voice("en-US-GuyNeural", "Guy", "edge", "en", "male"),
-        Voice("en-US-JennyNeural", "Jenny", "edge", "en", "female"),
-        Voice("en-GB-SoniaNeural", "Sonia", "edge", "en", "female"),
-        Voice("en-GB-RyanNeural", "Ryan", "edge", "en", "male"),
+        Voice("zh-CN-XiaoxiaoNeural", "Xiaoxiao", "edge", "zh", "Warm, standard Mandarin"),
+        Voice("zh-CN-XiaoyiNeural", "Xiaoyi", "edge", "zh", "Lively, standard Mandarin"),
+        Voice("zh-TW-HsiaoChenNeural", "HsiaoChen", "edge", "zh", "Friendly, Taiwanese accent"),
+        Voice("zh-TW-HsiaoYuNeural", "HsiaoYu", "edge", "zh", "Friendly, slower, Taiwanese accent"),
+        Voice("zh-CN-liaoning-XiaobeiNeural", "Xiaobei", "edge", "zh", "Humorous, Northeastern dialect"),
+        Voice("zh-CN-shaanxi-XiaoniNeural", "Xiaoni", "edge", "zh", "Bright, Shaanxi dialect, nonstandard tones"),
+        Voice("en-US-AriaNeural", "Aria", "edge", "en", "American, confident"),
+        Voice("en-US-JennyNeural", "Jenny", "edge", "en", "American, considerate, comforting"),
+        Voice("en-US-AvaNeural", "Ava", "edge", "en", "American, expressive, caring"),
+        Voice("en-US-EmmaNeural", "Emma", "edge", "en", "American, cheerful, conversational"),
+        Voice("en-US-MichelleNeural", "Michelle", "edge", "en", "American, friendly, pleasant"),
+        Voice("en-GB-SoniaNeural", "Sonia", "edge", "en", "British"),
+        Voice("en-GB-HollieNeural", "Hollie", "edge", "en", "British, friendly"),
+        Voice("en-IE-EmilyNeural", "Emily", "edge", "en", "Irish, friendly"),
+        Voice("en-AU-NatashaNeural", "Natasha", "edge", "en", "Australian, friendly"),
+        Voice("en-NZ-MollyNeural", "Molly", "edge", "en", "New Zealand, friendly"),
+        Voice("en-CA-ClaraNeural", "Clara", "edge", "en", "Canadian, friendly"),
+        Voice("en-IN-NeerjaNeural", "Neerja", "edge", "en", "Indian, friendly"),
+        Voice("en-SG-LunaNeural", "Luna", "edge", "en", "Singaporean, friendly"),
+        Voice("en-ZA-LeahNeural", "Leah", "edge", "en", "South African, friendly"),
     ]
 
     async def synthesize(self, text: str, voice_id: str | None = None) -> bytes:

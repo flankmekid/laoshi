@@ -3,7 +3,7 @@
 Run inside the TTS container:
 
     docker compose exec tts python benchmark.py --providers local edge
-    docker compose exec tts python benchmark.py --providers local --voices zf_xiaoxiao zm_yunxi
+    docker compose exec tts python benchmark.py --providers local --voices zf_xiaoxiao zf_xiaoyi
 """
 
 from __future__ import annotations

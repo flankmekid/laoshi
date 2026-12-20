@@ -338,7 +338,7 @@ export interface Voice {
 	name?: string;
 	provider?: string;
 	language?: string;
-	gender?: string;
+	description?: string;
 }
 
 export interface IdleLine {

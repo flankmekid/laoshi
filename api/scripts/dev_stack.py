@@ -283,7 +283,13 @@ async def health():
 
 @stub.get("/voices")
 async def voices():
-    return {"voices": [{"id": "dev", "name": "Dev tone", "provider": "local"}], "providers": ["local"]}
+    return {
+        "voices": [
+            {"id": "dev-zh", "name": "Dev tone", "provider": "local", "language": "zh", "description": "Even hum"},
+            {"id": "dev-en", "name": "Dev tone", "provider": "local", "language": "en", "description": "Even hum"},
+        ],
+        "providers": ["local"],
+    }
 
 
 @stub.post("/synthesize")
