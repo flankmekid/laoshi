@@ -3,7 +3,7 @@
 	import { patchJson } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
-	import { DESK, FRAMES, itemId, OUTFITS, type Look } from '$lib/cosmetics';
+	import { DESK, FRAMES, itemId, lookPicture, OUTFITS, type Look } from '$lib/cosmetics';
 	import { available, type Shop } from '$lib/ink/cosmetics';
 	import type { Room as RoomName } from '$lib/yue/assets';
 	import Room from '$lib/components/Room.svelte';
@@ -76,6 +76,7 @@
 					<fieldset disabled={saving || (kind === 'outfit' && layered)}>
 						<legend class="label">{title}</legend>
 						{#each choices as [choice, name] (choice)}
+							{@const picture = lookPicture(itemId(kind, choice))}
 							<label>
 								<input
 									type="radio"
@@ -83,13 +84,14 @@
 									checked={settings[kind] === choice}
 									onchange={() => look({ [kind]: choice })}
 								/>
+								{#if picture}<img class={kind} src={picture} alt="" loading="lazy" />{/if}
 								{name}
 							</label>
 						{/each}
 					</fieldset>
 				{/if}
 			{/each}
-			<a class="small" href="/progress#shop">More outfits, desk items and frames in the shop</a>
+			<a class="small" href="/?shop=Outfits">Try on more in the shop</a>
 			<fieldset disabled={saving}>
 				<legend class="label">Room</legend>
 				{#each ROOMS as [room, name] (room)}
@@ -163,6 +165,22 @@
 		width: 20px;
 		height: 20px;
 		accent-color: var(--cinnabar);
+	}
+
+	label:has(img) {
+		min-height: 56px;
+	}
+
+	img {
+		width: 48px;
+		height: 48px;
+		border-radius: 10px;
+		object-fit: contain;
+	}
+
+	img.outfit {
+		object-fit: cover;
+		object-position: center top;
 	}
 
 	@media (max-width: 720px) {

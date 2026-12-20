@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextAction } from './next';
+import { nextAction, suggestedLesson } from './next';
 import { queueLeft, repeatLater, type ReviewItem } from './review';
 import type { LessonCard, ReviewQueue } from './types';
 
@@ -39,6 +39,18 @@ describe('offline repeats', () => {
 		const left = queueLeft(queue({ due_total: 9 }), [card(1), card(2, 0), skill(3)]);
 		expect(left.counts).toMatchObject({ due_total: 1, new_returned: 1, skills_due: 1 });
 		expect(left.items).toHaveLength(3);
+	});
+});
+
+describe('suggested lesson', () => {
+	const path = (first?: 'complete') => [
+		{ ...lesson(first), id: 'one', band: 1 },
+		{ ...lesson(), id: 'two', band: 2 }
+	];
+
+	it('finishes the current band before the next one', () => {
+		expect(suggestedLesson(path(), 1)?.id).toBe('one');
+		expect(suggestedLesson(path('complete'), 1)?.id).toBe('two');
 	});
 });
 

@@ -414,9 +414,17 @@ def mode_extraction() -> str:
     )
 
 
-def mode_idle(*, band: int, known: list[dict[str, Any]], due: list[dict[str, Any]], count: int) -> str:
+def mode_idle(
+    *,
+    band: int,
+    known: list[dict[str, Any]],
+    due: list[dict[str, Any]],
+    count: int,
+    existing: list[str] | None = None,
+) -> str:
     known_lines = "\n".join(f"- {format_word(w)}" for w in known[:40]) or "(none yet)"
     due_lines = "\n".join(f"- {format_word(w)}" for w in due[:20]) or "(none)"
+    said = "\n".join(f"- {line}" for line in existing or []) or "(none)"
     return (
         f"Write {count} very short idle lines the character can say while the student looks at "
         f"the home screen. Level: HSK {band}. Lines are 4-12 words, friendly, and each one "
@@ -426,7 +434,8 @@ def mode_idle(*, band: int, known: list[dict[str, Any]], due: list[dict[str, Any
         "Never mention absence, streaks or overdue work in a way that blames the student. "
         "Every line must obey the word context allowance. Set \"text\" and \"expression\" for "
         "each line, set \"translation\" to a complete English translation of the line, and "
-        "return them in \"lines\". Do not repeat a line."
+        "return them in \"lines\". Do not repeat a line. The character already says the lines "
+        f"below, so choose different topics and wording:\n{said}"
     )
 
 

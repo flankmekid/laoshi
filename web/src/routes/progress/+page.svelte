@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { Shop } from '$lib/ink/cosmetics';
-	import CosmeticShop from './CosmeticShop.svelte';
-	import { postJson } from '$lib/api';
+	import { appState } from '$lib/app.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
-	import type { Progress, Quest, Skill } from '$lib/types';
+	import type { Progress, Skill } from '$lib/types';
 	import Icon from '$lib/components/Icon.svelte';
 	import RewardClaims from '$lib/components/RewardClaims.svelte';
 
@@ -30,12 +28,9 @@
 	};
 
 	let progress = $state.raw<Progress | null>(null);
-	let shop = $state.raw<Shop | null>(null);
 	let month = $state.raw<Month | null>(null);
 	let shown = $state(new Date());
 	let error = $state<string | null>(null);
-	let buying = $state<string | null>(null);
-	let shopError = $state<string | null>(null);
 
 	let monthName = $derived(shown.toLocaleDateString('en', { month: 'long', year: 'numeric' }));
 	let latest = $derived(
@@ -47,9 +42,7 @@
 	async function load() {
 		error = null;
 		try {
-			// Reading progress pays out finished quests, so the balance is read after it.
 			progress = await read<Progress>('/api/progress');
-			shop = await read<Shop>('/api/shop');
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Your progress did not load.';
 		}
@@ -73,19 +66,6 @@
 		shown = new Date(shown.getFullYear(), shown.getMonth() + by, 1);
 	};
 
-	async function buy(id: string) {
-		buying = id;
-		shopError = null;
-		try {
-			await postJson(`/api/shop/${id}`);
-			await load();
-		} catch (cause) {
-			shopError = cause instanceof Error ? cause.message : 'That did not work.';
-		} finally {
-			buying = null;
-		}
-	}
-
 	onMount(async () => {
 		await load();
 		await tick();
@@ -96,30 +76,6 @@
 <svelte:head>
 	<title>Progress · laoshi</title>
 </svelte:head>
-
-{#snippet quests(title: string, items: Quest[], achievements = false)}
-	<section id={achievements ? 'achievements' : undefined}>
-		<h2 class="section-title">{title}</h2>
-		{#if achievements}
-			<RewardClaims {items} onrefresh={load} />
-		{/if}
-		<ul>
-			{#each items as quest (quest.id)}
-				<li class:finished={quest.done}>
-					<span>{quest.title}</span>
-					{#if quest.done}
-						<span class="small"><Icon name="check" size={16} />
-							{achievements ? (quest.claimed ? 'Claimed' : 'Ready') : 'Done'}</span>
-					{:else}
-						<progress max={quest.goal} value={quest.progress} aria-label={quest.title}></progress>
-						<span class="small number">{quest.progress} / {quest.goal}</span>
-					{/if}
-					<span class="small muted number">{quest.xp ? `${quest.xp} XP, ` : ''}{quest.coins} coins</span>
-				</li>
-			{/each}
-		</ul>
-	</section>
-{/snippet}
 
 <main class="page progress">
 	<h1 class="page-title">Progress</h1>
@@ -151,12 +107,9 @@
 				{/if}
 			</p>
 			<a href="/study?known=1">Words I know</a>
-			{#if shop}<a href="#shop">Shop · {shop.coins} coins</a>{/if}
-			<a href="#achievements">Achievements and shop</a>
+			<a href="/">Quests and shop in {appState.me?.character.name ?? 'Yue'}’s room</a>
 		</section>
 
-		{@render quests('Today', progress.daily)}
-		{@render quests('This week', progress.weekly)}
 		<section>
 			<h2 class="section-title">Lesson scenes</h2>
 			<p>Earn 10 coins the first time you finish each lesson’s roleplay. Hints and retries count.</p>
@@ -211,11 +164,24 @@
 			{/if}
 		</section>
 
-		{@render quests('Achievements', progress.achievements, true)}
-
-		{#if shop}
-			<CosmeticShop {shop} {buying} {buy} {shopError} />
-		{/if}
+		<section id="achievements">
+			<h2 class="section-title">Achievements</h2>
+			<RewardClaims items={progress.achievements} onrefresh={load} />
+			<ul>
+				{#each progress.achievements as quest (quest.id)}
+					<li class:finished={quest.done}>
+						<span>{quest.title}</span>
+						{#if quest.done}
+							<span class="small"><Icon name="check" size={16} /> {quest.claimed ? 'Claimed' : 'Ready'}</span>
+						{:else}
+							<progress max={quest.goal} value={quest.progress} aria-label={quest.title}></progress>
+							<span class="small number">{quest.progress} / {quest.goal}</span>
+						{/if}
+						<span class="small muted number">{quest.xp ? `${quest.xp} XP, ` : ''}{quest.coins} coins</span>
+					</li>
+				{/each}
+			</ul>
+		</section>
 	{/if}
 </main>
 

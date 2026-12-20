@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { Tween } from 'svelte/motion';
 	import { postJson } from '$lib/api';
+	import { audioPlayer } from '$lib/audio.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
 	import type { Quest } from '$lib/types';
 	import Icon from './Icon.svelte';
@@ -7,23 +9,35 @@
 	let { items, onrefresh }: { items: Quest[]; onrefresh: () => Promise<void> } = $props();
 	let sheet: HTMLDialogElement;
 	let pending = $state<string | null>(null);
-	let receipt = $state('');
+	let receipt = $state<{ coins: number; xp: number; total: number } | null>(null);
+	let notice = $state('');
+	const balance = new Tween(0, { duration: 900 });
 	let error = $state('');
 	let paid = $state<string[]>([]);
 	let ready = $derived(items.filter((q) => q.done && q.claimed === false && !paid.includes(q.id)));
+
+	function celebrate(claimed: string[], total: number) {
+		const won = items.filter((item) => claimed.includes(item.id));
+		const coins = won.reduce((sum, item) => sum + item.coins, 0);
+		receipt = { coins, xp: won.reduce((sum, item) => sum + item.xp, 0), total };
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		void balance.set(total - coins, { duration: 0 });
+		void balance.set(total, still ? { duration: 0 } : undefined);
+		audioPlayer.cue('finish');
+	}
 
 	async function claim(target: string) {
 		if (!sync.online || pending) return;
 		pending = target;
 		error = '';
+		notice = '';
 		try {
 			const result = await postJson<{ claimed: string[]; coins: number }>(
 				`/api/achievements/${target}/claim`
 			);
+			if (result.claimed.length) celebrate(result.claimed, result.coins);
+			else notice = 'No new rewards to collect.';
 			paid = [...paid, ...result.claimed];
-			receipt = result.claimed.length
-				? `Reward collected. You now have ${result.coins} coins.`
-				: 'No new rewards to collect.';
 			await onrefresh();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Could not collect this reward. Try again.';
@@ -38,7 +52,7 @@
 		class="btn rewards"
 		type="button"
 		aria-haspopup="dialog"
-		onclick={() => { error = ''; receipt = ''; sheet.showModal(); }}
+		onclick={() => { error = ''; notice = ''; receipt = null; sheet.showModal(); }}
 	>
 		<Icon name="coin" size={18} />
 		{ready.length} {ready.length === 1 ? 'reward' : 'rewards'} ready
@@ -52,6 +66,21 @@
 			<Icon name="x" size={20} />
 		</button>
 	</header>
+	{#if receipt}
+		{#key receipt}
+			<div class="won">
+				<div class="burst" aria-hidden="true">
+					{#each Array(12) as _, i}
+						<i style:--angle={`${i * 30}deg`} style:--reach={`${72 + (i % 3) * 24}px`}></i>
+					{/each}
+					<span class="medal"><Icon name="coin" size={44} /></span>
+				</div>
+				<strong class="amount">+{receipt.coins} coins</strong>
+				{#if receipt.xp}<span class="small">+{receipt.xp} XP</span>{/if}
+				<span class="muted total" aria-hidden="true">{Math.round(balance.current)} coins</span>
+			</div>
+		{/key}
+	{/if}
 	{#each ready as quest (quest.id)}
 		<div class="reward">
 			<div>
@@ -73,8 +102,10 @@
 	{/if}
 	{#if !sync.online}<p class="small muted">Connect to collect your rewards.</p>{/if}
 	{#if error}<p class="error-box" role="alert">{error}</p>{/if}
-	<p role="status">{receipt}</p>
-	<a href="/progress#achievements" onclick={() => sheet.close()}>See all achievements and shop</a>
+	<p role="status" class:sr-only={!!receipt}>
+		{receipt ? `Reward collected. You now have ${receipt.total} coins.` : notice}
+	</p>
+	<a href="/progress#achievements" onclick={() => sheet.close()}>See all achievements</a>
 </dialog>
 
 <style>
@@ -108,6 +139,51 @@
 		justify-content: space-between;
 		align-items: center;
 		gap: 12px;
+	}
+	.won {
+		display: grid;
+		justify-items: center;
+		padding: 34px 0 22px;
+	}
+	.burst {
+		position: relative;
+		display: grid;
+		place-items: center;
+		margin-bottom: 18px;
+	}
+	.burst i {
+		position: absolute;
+		width: 15px;
+		height: 15px;
+		border-radius: 50%;
+		background: var(--amber);
+		opacity: 0;
+		animation: scatter 800ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
+	}
+	.burst i:nth-child(3n) { background: var(--cinnabar); }
+	.medal {
+		display: grid;
+		place-items: center;
+		width: 76px;
+		height: 76px;
+		border-radius: 50%;
+		background: var(--amber);
+		color: #3b2a12;
+		animation: land 620ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
+	}
+	.amount {
+		font-family: var(--font-display);
+		font-size: var(--text-2xl);
+		line-height: 1.2;
+	}
+	.total { font-variant-numeric: tabular-nums; }
+	@keyframes land {
+		from { transform: translateY(-40px) rotateY(540deg) scale(0.3); opacity: 0; }
+	}
+	@keyframes scatter {
+		0% { transform: rotate(var(--angle)) translateX(20px) scale(1); opacity: 0; }
+		20%, 60% { opacity: 1; }
+		100% { transform: rotate(var(--angle)) translateX(var(--reach)) scale(0.4); opacity: 0; }
 	}
 	.reward { padding: 14px 0; border-top: 1px solid var(--line); }
 	.btn-primary { width: 100%; }

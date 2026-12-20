@@ -20,7 +20,7 @@
 
 	let bands = $derived([...new Set(lessons.map((lesson) => lesson.band ?? 1))].sort((a, b) => a - b));
 	let choice = $state<number>();
-	let recommended = $derived(Math.min(7, (appState.me?.estimate.level ?? 0) + 1));
+	let recommended = $derived(Math.max(1, appState.me?.estimate.level ?? 1));
 	let band = $derived(choice ?? suggestedLesson(lessons, recommended)?.band ?? bands[0]);
 	let path = $derived(lessons.filter((lesson) => (lesson.band ?? 1) === band));
 	let current = $derived(suggestedLesson(path, band));

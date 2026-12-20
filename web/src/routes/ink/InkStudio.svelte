@@ -400,7 +400,7 @@
 					</label>
 				{/if}
 			</div>
-			<a href="/progress#shop">Browse ink, paper and seals</a>
+			<a href="/?shop=Ink">Browse ink, paper and seals</a>
 		</details>
 	{/if}
 

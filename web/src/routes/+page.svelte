@@ -1,17 +1,21 @@
 <script lang="ts">
 	import { enter } from '$lib/enter';
 	import { onMount } from 'svelte';
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { postJson } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
+	import { GROUPS, tryOn, type Group } from '$lib/cosmetics';
 	import { nextAction } from '$lib/next';
 	import { sync } from '$lib/offline/sync.svelte';
 	import type { IdleLine, LessonCard, Progress, ReviewQueue, Suggestion, Token } from '$lib/types';
-	import RewardClaims from '$lib/components/RewardClaims.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Scene from '$lib/components/Scene.svelte';
 	import SpeechBubble from '$lib/components/SpeechBubble.svelte';
+	import Quests from './Quests.svelte';
+	import RoomShop from './RoomShop.svelte';
 
 	interface Thread {
 		id: string;
@@ -32,10 +36,14 @@
 	let planned = $state(false);
 	let rewards = $state.raw<Progress | null>(null);
 	let audioError = $state<string | null>(null);
+	/** Other pages link to a part of the shop with ?shop=. */
+	let shopAt = $state(GROUPS.find((group) => group === page.url.searchParams.get('shop')) ?? null);
+	let trying = $state<string | null>(null);
+	let tried = $derived(trying ? tryOn(trying) : {});
 
 	let me = $derived(appState.me);
 	let spoken = $derived(thread ?? line);
-	let action = $derived(nextAction(queue, lessons, waiting, Math.min(7, (me?.estimate.level ?? 0) + 1)));
+	let action = $derived(nextAction(queue, lessons, waiting, Math.max(1, me?.estimate.level ?? 1)));
 
 	// Refresh after queued offline work has landed. Never delay the main action.
 	$effect(() => {
@@ -46,6 +54,21 @@
 		});
 		return () => { stale = true; };
 	});
+
+	async function refresh() {
+		rewards = await quietly<Progress>('/api/progress');
+	}
+
+	function openShop(group: Group) {
+		trying = null;
+		shopAt = group;
+	}
+
+	function closeShop() {
+		trying = null;
+		shopAt = null;
+		if (page.url.search) replaceState('/', page.state);
+	}
 
 	/** A missing idle line or plan never blocks Home, so failures only leave a gap. */
 	async function quietly<T>(path: string): Promise<T | null> {
@@ -122,7 +145,18 @@
 	<title>laoshi · 老师</title>
 </svelte:head>
 
-<Scene activity={reading && !thread ? 'reading' : 'resting'}>
+{#snippet shop()}
+	{#if shopAt}<RoomShop bind:group={shopAt} bind:trying onclose={closeShop} onspend={refresh} />{/if}
+{/snippet}
+
+<Scene
+	activity={reading && !thread ? 'reading' : 'resting'}
+	outfit={tried.outfit}
+	desk={tried.desk}
+	glow={trying === 'room-fireflies'}
+	onpick={openShop}
+	panel={shopAt ? shop : undefined}
+>
 	{#snippet talk()}
 		{#if spoken}
 			<SpeechBubble
@@ -148,9 +182,9 @@
 		{/if}
 	{/snippet}
 	{#snippet below()}
-		<RewardClaims items={rewards?.achievements ?? []} onrefresh={async () => {
-			rewards = await quietly<Progress>('/api/progress');
-		}} />
+		{#if rewards}
+			<Quests progress={rewards} onshop={() => openShop('Outfits')} onrefresh={refresh} />
+		{/if}
 		<div class="today" use:enter>
 			<a class="next" class:pending={!planned} href={action.href}>
 				<span>

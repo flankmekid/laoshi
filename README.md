@@ -19,10 +19,10 @@ the tutor and adjust the teaching style, voice and appearance.
 ## Getting around
 
 - **Home** suggests a next activity and links to speaking practice and your HSK estimate.
-  Collect achievement rewards there when they are ready.
-- **Progress** has daily and weekly quests, achievements and the shop, where coins buy
-  outfits for Yue, things for her desk, profile frames, inks, papers and seals. Coins come
-  only from studying.
+  Daily and weekly quests, achievement rewards and the shop are there too. Click Yue or her
+  desk to try things on in the room. Coins buy outfits, things for her desk, profile frames,
+  inks, papers and seals, and come only from studying.
+- **Progress** has your level, skills, monthly history and achievements.
 - **Review** starts with due cards. Choose a time budget for a shorter session or follow
   up with guided practice. FSRS schedules the next review from your recall grades.
 - **Learn** has a path of ten situations for each HSK band, such as ordering food or

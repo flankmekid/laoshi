@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DESK, FRAMES, itemId, lookPicture, OUTFITS, shelves, toggleLook, type Look } from './cosmetics';
+import { DESK, FRAMES, itemId, lookPicture, OUTFITS, shelves, toggleLook, tryOn, type Look } from './cosmetics';
 
 const look: Look = { outfit: 'rain', desk: 'none', frame: 'koi' };
 const ids = [
@@ -20,6 +20,12 @@ describe('cosmetics', () => {
 		expect(toggleLook(look, 'desk-cat')).toEqual({ desk: 'cat' });
 		expect(toggleLook(look, 'frame-koi')).toEqual({ frame: 'none' });
 		expect(toggleLook(look, 'ink-plum')).toBeNull();
+	});
+
+	it('tries on items that change the look', () => {
+		expect(tryOn('hanfu')).toEqual({ outfit: 'hanfu' });
+		expect(tryOn('desk-cat')).toEqual({ desk: 'cat' });
+		expect(tryOn('ink-plum')).toEqual({});
 	});
 
 	it('sorts the shop into shelves, cheapest first', () => {

@@ -51,6 +51,12 @@ function place(id: string): { kind: keyof Look; choice: string } | null {
 	return kind === 'desk' || kind === 'frame' ? { kind, choice } : null;
 }
 
+/** The part of the look an item changes, to try it on. */
+export function tryOn(id: string): Partial<Look> {
+	const item = place(id);
+	return item ? { [item.kind]: item.choice } : {};
+}
+
 export const wearing = (look: Look, id: string): boolean => {
 	const item = place(id);
 	return !!item && look[item.kind] === item.choice;
@@ -65,13 +71,15 @@ export function toggleLook(look: Look, id: string): Partial<Look> | null {
 
 export function lookPicture(id: string): string | null {
 	const item = place(id);
-	if (!item) return null;
+	if (!item || item.choice === 'none') return null;
+	if (item.choice === FREE.outfit) return ART + 'thumb.webp';
 	return ART + (item.kind === 'outfit' ? `${id}/thumb.webp` : `${item.kind}/${item.choice}.webp`);
 }
 
-const GROUPS = ['Outfits', 'Desk', 'Profile frames', 'Ink', 'Window'] as const;
+export const GROUPS = ['Outfits', 'Desk', 'Profile frames', 'Ink', 'Window'] as const;
+export type Group = (typeof GROUPS)[number];
 
-function groupOf(id: string): (typeof GROUPS)[number] {
+function groupOf(id: string): Group {
 	const kind = place(id)?.kind;
 	if (kind) return ({ outfit: 'Outfits', desk: 'Desk', frame: 'Profile frames' } as const)[kind];
 	return id.startsWith('room-') ? 'Window' : 'Ink';

@@ -90,7 +90,7 @@
 
 	.options {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(12.5rem, 100%), 1fr));
 		gap: 8px;
 	}
 

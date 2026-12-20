@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -19,8 +19,13 @@ from app.timeutil import study_day
 log = logging.getLogger("laoshi.idle")
 
 INITIAL_BATCH = 12
-DAILY_REFRESH = 4
+DAILY_REFRESH = 6
+POOL_MIN = 12
 POOL_MAX = 24
+RETRY_AFTER = timedelta(hours=1)
+
+# When each pool last asked for lines. Home polls, so a failing refresh must not run every time.
+_asked: dict[tuple[str, int, str], datetime] = {}
 
 
 class IdleError(RuntimeError):
@@ -35,6 +40,7 @@ async def _generate(
     character: dict[str, Any],
     settings: dict[str, Any],
     count: int,
+    existing: list[str],
 ) -> list[dict[str, Any]]:
     llm = request.app.state.llm
     if llm is None:
@@ -58,6 +64,7 @@ async def _generate(
             known=context.document.get("known") or [],
             due=context.document.get("targets") or [],
             count=count,
+            existing=existing,
         ),
     )
     with purpose("idle"):
@@ -77,11 +84,16 @@ async def _generate(
             model=settings.get("llm_model") or None,
         )
     valid: list[dict[str, Any]] = []
+    seen = set(existing)
     for line, tokens, result in zip(value.lines, token_lists, results):
+        text = line.text.strip()
+        if text in seen:
+            continue
         if result.passed:
+            seen.add(text)
             valid.append(
                 {
-                    "text": line.text.strip(),
+                    "text": text,
                     "translation": line.translation.strip(),
                     "expression": line.expression,
                     "tokens": tokens,
@@ -119,18 +131,6 @@ async def _insert_lines(
             )
 
 
-async def _pool_info(
-    conn: AsyncConnection, user_id: str, band: int, character_id: str
-) -> tuple[int, datetime | None]:
-    cur = await conn.execute(
-        "select count(*) as n, max(created_at) as newest from public.idle_lines "
-        "where user_id = %s and hsk_band = %s and character_id = %s",
-        (user_id, band, character_id),
-    )
-    row = await cur.fetchone()
-    return int(row["n"]), row["newest"]
-
-
 async def ensure_pool(
     request,
     conn: AsyncConnection,
@@ -139,48 +139,46 @@ async def ensure_pool(
     character: dict[str, Any],
     settings: dict[str, Any],
 ) -> None:
-    count, newest = await _pool_info(conn, user_id, band, str(character["id"]))
-    tz = request.app.state.settings.laoshi_tz
-    if count == 0:
-        lines = await _generate(request, conn, user_id, band, character, settings, INITIAL_BATCH)
-        if not lines:
-            raise IdleError("the model did not produce a valid idle line")
-        await _insert_lines(conn, user_id, band, str(character["id"]), lines[:POOL_MAX])
-        return
+    """Fill a short pool and add a few new lines each day. Old lines make room for new ones."""
+    pool = (user_id, band, str(character["id"]))
+    cur = await conn.execute(
+        "select text, created_at from public.idle_lines "
+        "where user_id = %s and hsk_band = %s and character_id = %s order by created_at desc",
+        pool,
+    )
+    rows = await cur.fetchall()
+    now = datetime.now(ZoneInfo("UTC"))
+    if rows:
+        tz = request.app.state.settings.laoshi_tz
+        fresh = study_day(rows[0]["created_at"], tz) >= study_day(now, tz)
+        if fresh and len(rows) >= POOL_MIN:
+            return
+        if pool in _asked and now - _asked[pool] < RETRY_AFTER:
+            return
+    _asked[pool] = now
 
-    today = study_day(datetime.now(ZoneInfo("UTC")), tz)
-    newest_day = study_day(newest.astimezone(ZoneInfo("UTC")), tz) if newest else today
-    if newest_day >= today:
-        return
-
-    lines = await _generate(request, conn, user_id, band, character, settings, DAILY_REFRESH)
-    if not lines:
-        return
-    # Refresh part of the pool: drop the least-used/oldest lines, then add new ones.
-    async with conn.transaction():
-        await conn.execute(
-            "delete from public.idle_lines where id in ("
-            "  select id from public.idle_lines "
-            "  where user_id = %s and hsk_band = %s and character_id = %s "
-            "  order by used_count asc, created_at asc limit %s"
-            ")",
-            (user_id, band, str(character["id"]), len(lines)),
+    count = DAILY_REFRESH if len(rows) >= POOL_MIN else INITIAL_BATCH
+    try:
+        lines = await _generate(
+            request, conn, user_id, band, character, settings, count,
+            [row["text"] for row in rows],
         )
-        for line in lines:
-            await conn.execute(
-                    "insert into public.idle_lines "
-                    "(user_id, hsk_band, character_id, text, translation, tokens, expression) "
-                    "values (%s, %s, %s, %s, %s, %s::jsonb, %s)",
-                    (
-                        user_id,
-                        band,
-                        str(character["id"]),
-                        line["text"],
-                        line["translation"],
-                        _json(line["tokens"]),
-                    line["expression"],
-                ),
-            )
+    except Exception:
+        if not rows:
+            raise
+        log.warning("idle lines were not refreshed", exc_info=True)
+        return
+    if not lines and not rows:
+        raise IdleError("the model did not produce a valid idle line")
+    await _insert_lines(conn, *pool, lines)
+    await conn.execute(
+        "delete from public.idle_lines where id in ("
+        "  select id from public.idle_lines "
+        "  where user_id = %s and hsk_band = %s and character_id = %s "
+        "  order by created_at desc, id desc offset %s"
+        ")",
+        (*pool, POOL_MAX),
+    )
 
 
 async def serve_line(
@@ -195,7 +193,7 @@ async def serve_line(
     cur = await conn.execute(
         "select id, text, translation, tokens, expression, used_count from public.idle_lines "
         "where user_id = %s and hsk_band = %s and character_id = %s "
-        "order by used_count asc, random() limit 1",
+        "order by last_used asc nulls first, random() limit 1",
         (user_id, band, str(character["id"])),
     )
     row = await cur.fetchone()

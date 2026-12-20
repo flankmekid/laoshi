@@ -1,31 +1,150 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import type { DeskItem, Group, Outfit } from '$lib/cosmetics';
 	import type { Activity } from '$lib/yue/pose';
 	import Room from './Room.svelte';
 	import Teacher from './Teacher.svelte';
 
 	let {
 		activity = 'resting',
+		outfit,
+		desk,
+		glow,
+		onpick,
 		talk,
-		below
+		below,
+		panel
 	}: {
 		activity?: Activity;
+		outfit?: Outfit;
+		desk?: DeskItem;
+		glow?: boolean;
+		/** Makes her and the desk open their part of the shop. */
+		onpick?: (group: Group) => void;
 		/** Speech bubble. It stays clear of her face. */
 		talk?: Snippet;
 		/** Controls at the bottom edge, in front of her. */
 		below?: Snippet;
+		/** Takes the place of the bubble and controls, beside her or under her. */
+		panel?: Snippet;
 	} = $props();
 	let talkHeight = $state(0);
 </script>
 
-<Room />
-<main>
-	<div class="talk" bind:clientHeight={talkHeight}>{@render talk?.()}</div>
-	<div class="teacher" style:--talk={talkHeight + 'px'}><Teacher {activity} /></div>
-	<div class="below">{@render below?.()}</div>
+<div class="backdrop" class:shared={panel}>
+	<Room {desk} {glow} />
+	{#if onpick}
+		<div class="plate">
+			<button class="spot" type="button" aria-label="Choose something for the desk" onclick={() => onpick('Desk')}>
+				<span class="chip">Desk</span>
+			</button>
+		</div>
+	{/if}
+</div>
+<main class:shared={panel}>
+	<div class="talk" bind:clientHeight={talkHeight}>{#if !panel}{@render talk?.()}{/if}</div>
+	<div class="teacher" style:--talk={talkHeight + 'px'}>
+		<Teacher {activity} {outfit} />
+		{#if onpick}
+			<button class="spot her" type="button" aria-label="Choose an outfit" onclick={() => onpick('Outfits')}>
+				<span class="chip">Outfits</span>
+			</button>
+		{/if}
+	</div>
+	<div class="below">{#if !panel}{@render below?.()}{/if}</div>
 </main>
+{#if panel}<aside>{@render panel()}</aside>{/if}
 
 <style>
+	.backdrop {
+		position: absolute;
+		inset: 0;
+		container-type: size;
+	}
+
+	/* Follows the picture in Room, so the desk stays under the button when the room is cropped. */
+	.plate {
+		position: absolute;
+		bottom: 0;
+		left: 50%;
+		transform: translateX(-50%);
+		width: max(100cqw, 177.778cqh);
+		aspect-ratio: 16 / 9;
+		pointer-events: none;
+	}
+
+	.spot {
+		position: absolute;
+		left: 6%;
+		bottom: 14%;
+		width: 22%;
+		height: 17%;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-lg);
+		background: none;
+		pointer-events: auto;
+		cursor: pointer;
+	}
+
+	.her {
+		left: 50%;
+		bottom: 0;
+		width: auto;
+		height: 92%;
+		aspect-ratio: 2 / 5;
+		transform: translateX(-50%);
+	}
+
+	.spot .chip {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		background: var(--card-bright);
+		opacity: 0;
+		transition: opacity 160ms ease;
+	}
+
+	.spot:hover .chip,
+	.spot:focus-visible .chip {
+		opacity: 1;
+	}
+
+	.shared .chip {
+		display: none;
+	}
+
+	aside {
+		position: absolute;
+		/* In front of the phone dock. */
+		z-index: 60;
+		inset: auto 0 0;
+		height: 54dvh;
+	}
+
+	@media (orientation: portrait) {
+		.plate {
+			width: max(100cqw, 56.25cqh);
+			aspect-ratio: 9 / 16;
+		}
+
+		.plate .spot {
+			left: 4%;
+			bottom: 24%;
+			width: 34%;
+			height: 13%;
+		}
+
+		.backdrop.shared {
+			bottom: 54dvh;
+		}
+
+		main.shared {
+			margin-bottom: 54dvh;
+		}
+	}
+
 	main {
 		position: relative;
 		flex: 1;
@@ -35,6 +154,13 @@
 		min-height: 0;
 		overflow: hidden;
 		padding: 0 var(--gutter);
+		/* The desk behind it can be clicked. */
+		pointer-events: none;
+	}
+
+	.talk,
+	.below {
+		pointer-events: auto;
 	}
 
 	.talk {
@@ -52,7 +178,6 @@
 		width: min(120vw, 100dvh);
 		left: 50%;
 		transform: translateX(-50%);
-		pointer-events: none;
 	}
 
 	.teacher :global(button) { pointer-events: auto; }
@@ -67,6 +192,12 @@
 
 	/* Beside her on wide screens, so the bubble never crowds her face. */
 	@media (orientation: landscape) {
+		aside {
+			inset: calc(72px + var(--safe-top)) var(--gutter) calc(20px + var(--scene-dock, 0px)) auto;
+			width: min(420px, 42vw);
+			height: auto;
+		}
+
 		.talk {
 			justify-self: end;
 			align-self: center;
@@ -87,6 +218,11 @@
 	}
 
 	@media (orientation: landscape) and (max-width: 999px) {
+		aside {
+			inset: 8px 8px 8px auto;
+			width: 54%;
+		}
+
 		.teacher {
 			left: 23%;
 			width: 48%;

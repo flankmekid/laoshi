@@ -25,7 +25,7 @@
 	/** Scored steps, by step id. Skipped ones are absent. */
 	let results = $state<Record<string, boolean>>({});
 	let model = $state.raw<Character | null>(null);
-	let writing = $state(false);
+	let stage = $state<'watch' | 'trace' | 'recall'>('watch');
 	let questionsLeft = $state(0);
 
 	let step = $derived(lesson?.steps[at]);
@@ -37,6 +37,8 @@
 	let group = $state(0);
 	let groups = $derived(lesson && step?.kind === 'words' ? wordGroups(lesson.words, step.words) : []);
 	let scored = $derived(Object.values(results));
+	let correct = $derived(scored.filter(Boolean).length);
+	let shaky = $derived(correct < scored.length * 0.7);
 	let waiting = $derived(
 		step !== undefined &&
 			(step.kind === 'reading'
@@ -76,14 +78,17 @@
 	function enter(index: number) {
 		at = index;
 		group = 0;
-		writing = false;
+		stage = 'watch';
 		model = null;
 		const next = lesson!.steps[index];
 		questionsLeft = next.kind === 'reading' ? next.questions.length : 0;
 		if (next.kind === 'write') {
 			void loadCharacter(next.character).then(
-				(found) => (model = found),
-				() => (writing = true)
+				(found) => {
+					model = found;
+					if (!found) stage = 'recall';
+				},
+				() => (stage = 'recall')
 			);
 		}
 		scrollTo({ top: 0 });
@@ -164,17 +169,20 @@
 		<div class="wait" aria-busy="true"><span class="spinner"></span></div>
 	{:else if finished}
 		<section class="body">
-			<h1 class="page-title">You can now do this in Chinese</h1>
+			<h1 class="page-title">
+				{!scored.length ? 'Lesson finished' : shaky ? 'Worth another go' : 'You can now do this in Chinese'}
+			</h1>
+			{#if !scored.length || shaky}<p>This lesson was about:</p>{/if}
 			<ul class="points">
 				{#each lesson.objectives as objective (objective)}<li>{objective}</li>{/each}
 			</ul>
 			{#if scored.length}
-				<p>{scored.filter(Boolean).length} of {scored.length} exercises right the first time.</p>
+				<p>{correct} of {scored.length} exercises right the first time.</p>
 			{/if}
 			<div class="row wrap">
-				<a class="btn btn-primary" href="/learn">Done</a>
+				<a class="btn {shaky ? 'btn-ghost' : 'btn-primary'}" href="/learn">Done</a>
 				<button
-					class="btn btn-ghost"
+					class="btn {shaky ? 'btn-primary' : 'btn-ghost'}"
 					type="button"
 					onclick={() => {
 						finished = false;
@@ -249,36 +257,42 @@
 					<Order {step} onanswer={(right) => evidence(scoredStep.skill, scoredStep.word, right)} />
 				{:else if step.kind === 'write'}
 					{@const character = step.character}
-					<p>{step.note}</p>
-					{#if !writing}
+					<!-- The note prints the character, so it stays hidden during recall. -->
+					{#if stage !== 'recall' || results[key] !== undefined}<p>{step.note}</p>{/if}
+					{#if stage === 'watch'}
 						<div class="demo">
 							{#if model}<StrokeDemo character={model} />{:else}<div class="skeleton square"></div>{/if}
-							<button class="btn btn-primary" type="button" onclick={() => (writing = true)}>
-								Write it from memory
+							<button class="btn btn-primary" type="button" onclick={() => (stage = 'trace')}>
+								Write it yourself
 							</button>
 						</div>
 					{:else if results[key] === undefined}
-						<WriteCharacter
-							{character}
-							word={lesson.words.find((word) => word.hanzi === step.word)}
-							onfinish={(outcome, strokes) => {
-								results[key] = outcome.result === 'success';
-								void sync.record({
-									attempt: { ...outcome, skill: 'handwriting', source: 'lesson', character }
-								});
-								if (strokes.length) {
+						<h2 class="section-title">{stage === 'trace' ? 'Trace it first' : 'Now from memory'}</h2>
+						{#key stage}
+							<WriteCharacter
+								{character}
+								word={lesson.words.find((word) => word.hanzi === step.word)}
+								trace={stage === 'trace'}
+								onfinish={(outcome, strokes) => {
+									if (stage === 'trace') stage = 'recall';
+									else results[key] = outcome.result === 'success';
 									void sync.record({
-										ink: {
-											id: crypto.randomUUID(),
-											mode: outcome.assistance === 'trace' ? 'trace' : 'recall',
-											text: character,
-											strokes,
-											settings: {}
-										}
+										attempt: { ...outcome, skill: 'handwriting', source: 'lesson', character }
 									});
-								}
-							}}
-						/>
+									if (strokes.length) {
+										void sync.record({
+											ink: {
+												id: crypto.randomUUID(),
+												mode: outcome.assistance === 'trace' ? 'trace' : 'recall',
+												text: character,
+												strokes,
+												settings: {}
+											}
+										});
+									}
+								}}
+							/>
+						{/key}
 					{:else}
 						<p role="status">Saved in your Ink gallery.</p>
 					{/if}
@@ -327,9 +341,27 @@
 		display: grid;
 		grid-template-rows: auto 1fr auto;
 		gap: 18px;
-		width: min(680px, 100%);
+		width: min(42.5rem, 100%);
 		margin: 0 auto;
 		padding: calc(10px + var(--safe-top)) var(--gutter) calc(16px + var(--safe-bottom));
+	}
+
+	/* Lessons have no side rail, so the whole page can grow with the window. */
+	@media (min-width: 1000px) {
+		:global(html:has(main.lesson)) {
+			font-size: 115%;
+		}
+	}
+
+	@media (min-width: 1500px) and (min-height: 850px) {
+		:global(html:has(main.lesson)) {
+			font-size: 137.5%;
+		}
+
+		.lesson {
+			grid-template-rows: auto minmax(28rem, auto) auto;
+			align-content: center;
+		}
 	}
 
 	header {
@@ -372,7 +404,7 @@
 	.words,
 	.signs {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
 		gap: 0 20px;
 		margin: 0;
 		padding: 0;
@@ -408,7 +440,7 @@
 	}
 
 	.signs {
-		grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(8.75rem, 1fr));
 		gap: 10px;
 	}
 
@@ -436,7 +468,7 @@
 
 	.demo > :global(.demo),
 	.square {
-		width: min(320px, 100%);
+		width: min(20rem, 100%);
 	}
 
 	.square {

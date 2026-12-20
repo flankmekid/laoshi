@@ -5,9 +5,16 @@
 	import { sync } from '$lib/offline/sync.svelte';
 	import { available, type Shop } from '$lib/ink/cosmetics';
 	import Fireflies from './Fireflies.svelte';
+	import type { DeskItem } from '$lib/cosmetics';
 	import { loadManifest, roomAt, roomUrl, type Room } from '$lib/yue/assets';
 
-	let { room }: { room?: Room } = $props();
+	let { room, desk: tried, glow = false }: {
+		room?: Room;
+		/** Try an item on the desk without owning it. */
+		desk?: DeskItem;
+		/** Show the fireflies without owning them. */
+		glow?: boolean;
+	} = $props();
 
 	let portrait = $state<boolean | null>(null);
 	let shown = $state<{ src: string; name: Room; upright: boolean }>();
@@ -27,7 +34,7 @@
 			.catch(() => {});
 		return () => { stale = true; };
 	});
-	let desk = $derived(appState.me?.settings.desk ?? 'none');
+	let desk = $derived(tried ?? appState.me?.settings.desk ?? 'none');
 	let wanted = $derived(roomAt(room ?? appState.me?.settings.room ?? 'overcast', hour));
 
 	onMount(() => {
@@ -80,7 +87,7 @@
 				{#if desk !== 'none'}
 					<div class="desk {desk} {shown.name}"><img src="/yue/v1/desk/{desk}.webp" alt="" /></div>
 				{/if}
-				{#if fireflies && !hidden}
+				{#if (glow || fireflies) && !hidden}
 					<div class="window"><Fireflies /></div>
 				{/if}
 				{#if !still && !hidden && (shown.name === 'winter' || shown.name === 'rainNight')}

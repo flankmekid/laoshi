@@ -6,7 +6,7 @@ export interface NextAction {
 	detail: string;
 }
 
-/** Resume before starting a new scenario. Keep earlier bands available for revision. */
+/** Resume first, then finish the learner's own band before moving to a higher one. */
 export function suggestedLesson(lessons: LessonCard[], band = 1) {
 	const started = lessons.filter((lesson) => lesson.progress?.status === 'started');
 	const options = started.length ? started : lessons.filter((lesson) => !lesson.progress);

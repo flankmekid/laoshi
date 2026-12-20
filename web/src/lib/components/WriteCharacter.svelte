@@ -194,7 +194,7 @@
 	.write {
 		display: grid;
 		gap: 14px;
-		width: min(420px, 100%);
+		width: min(26.25rem, 100%);
 		margin: 0 auto;
 	}
 
