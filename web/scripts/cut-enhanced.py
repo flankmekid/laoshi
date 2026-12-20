@@ -1,8 +1,9 @@
 """Slice a magenta 4 x 3 sheet from art-inbox/enhanced/<outfit>.png.
 
 python web/scripts/cut-enhanced.py festival [--apply]
+For a 2 x 2 sheet named festival-batch1.png, add --batch 1 (or 2 or 3).
 Review the staged images in art-inbox/enhanced/<outfit>/ before applying.
-The standalone book is retained in production. All twelve cells are exported.
+The standalone book is retained unless --include-book is passed.
 """
 import argparse
 import json
@@ -60,18 +61,22 @@ def match_face(figure, target, face):
     return Image.fromarray(current)
 
 
-def process(look, apply):
+def process(look, apply, batch=None, include_book=False):
     folder = art["YUE"] / look
     base = art["YUE"] / "moonlight" if look in art["NO_GLASSES"] else art["YUE"]
     faces = json.loads((folder/"face.json").read_text())["poses"]
-    stage = root / look
+    stem = f"{look}-batch{batch}" if batch else look
+    selected = art["SHEETS"][batch-1] if batch else poses
+    stage = root / stem
     stage.mkdir(exist_ok=True)
-    sheet = Image.open(root/f"{look}.png").convert("RGB")
-    w, h = sheet.width/4, sheet.height/3
-    preview = Image.new("RGB", (640, 800), "#decfbf")
-    detail = Image.new("RGB", (840, 240), "#decfbf")
-    for i, pose in enumerate(poses):
-        j, k = i % 4, i // 4
+    sheet = Image.open(root/f"{stem}.png").convert("RGB")
+    cols, rows = (2, 2) if batch else (4, 3)
+    w, h = sheet.width/cols, sheet.height/rows
+    bands = len(selected)//4
+    preview = Image.new("RGB", (640, 200*bands+12+61*bands), "#decfbf")
+    detail = Image.new("RGB", (840, 80*bands), "#decfbf")
+    for i, pose in enumerate(selected):
+        j, k = i % cols, i // cols
         tile = sheet.crop((round(j*w), round(k*h), round((j+1)*w), round((k+1)*h)))
         # Stop any sliver from the following row being stretched at the hem.
         tile = tile.crop((0, 0, tile.width, tile.height-3))
@@ -96,6 +101,7 @@ def process(look, apply):
                 raise ValueError(f"{look}/{pose} needs manual face alignment")
             figure = match_face(figure, target, face)
         figure.save(stage/f"{pose}.webp", quality=96, method=5)
+        j, k = i % 4, i // 4
         small = figure.resize((150,200), Image.Resampling.LANCZOS)
         preview.paste(small, (j*160+5,k*200), small)
         if pose == "welcome":
@@ -114,11 +120,11 @@ def process(look, apply):
                 patch = frame.crop(box).resize((105,80))
                 detail.paste(patch, (j*210+n*105,k*80), patch)
     print()
-    preview.paste(detail.resize((640,183)), (0,612))
-    preview.save(root/f"{look}-check.png")
+    preview.paste(detail.resize((640,61*bands)), (0,200*bands+12))
+    preview.save(root/f"{stem}-check.png")
     if apply:
-        for name in poses + ["thumb"]:
-            if name != "book":
+        for name in selected + (["thumb"] if "welcome" in selected else []):
+            if name != "book" or include_book:
                 (folder/f"{name}.webp").write_bytes((stage/f"{name}.webp").read_bytes())
 
 
@@ -126,6 +132,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("look", nargs="+", choices=["festival","hanfu","rain","weekend","winter"])
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--batch", type=int, choices=(1, 2, 3))
+    parser.add_argument("--include-book", action="store_true")
     args = parser.parse_args()
     for outfit in args.look:
-        process(outfit, args.apply)
+        process(outfit, args.apply, args.batch, args.include_book)
