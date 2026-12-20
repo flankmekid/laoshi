@@ -133,6 +133,29 @@ async def test_unreadable_first_answer_recovers_with_one_json_call(client, model
     assert history[-1]["expression"] == "neutral"
 
 
+async def test_past_replies_are_sent_back_in_the_output_format(client, model):
+    correction = {
+        "original": "三个书", "corrected": "三本书", "note": "", "category": "measure_word",
+    }
+    model.stream = lambda body: [
+        phrase('You can say "好".', 'You can say "good".'),
+        phrase("Arm out.", bubble=2),
+        closing("happy", corrections=[correction]),
+    ]
+    chat_id = await new_chat(client)
+    await send(client, chat_id, "我有三个书")
+    await send(client, chat_id, 'how do i say "ok" in 中文?')
+
+    _, first, reply, second = model.chats()[-1]["messages"]
+    assert (first["content"], second["content"]) == ("我有三个书", 'how do i say "ok" in 中文?')
+    assert reply["role"] == "assistant"
+    assert [json.loads(line) for line in reply["content"].splitlines()] == [
+        {"b": 1, "t": 'You can say "好".', "en": 'You can say "good".'},
+        {"b": 2, "t": "Arm out."},
+        {"done": True, "expression": "happy", "corrections": [correction], "tips": []},
+    ]
+
+
 async def test_empty_stream_and_invalid_fallback_leave_retry_available(client, model):
     model.stream = lambda body: []
     model.reply = lambda system, body: {"t": "  "}

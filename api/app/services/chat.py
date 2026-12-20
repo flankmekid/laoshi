@@ -15,6 +15,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
+from itertools import groupby
 from typing import Any
 from uuid import UUID
 
@@ -257,10 +258,35 @@ async def turn_messages(conn: AsyncConnection, turn_id: UUID) -> list[dict[str, 
     return await with_images(conn, [message_public(row) for row in await cur.fetchall()])
 
 
+def _reply_lines(rows: list[dict[str, Any]], learner: dict[str, Any] | None) -> str:
+    """One past reply in CHAT_LINE_FORMAT. Shown as prose, the model copies that and drops JSON."""
+    lines: list[dict[str, Any]] = []
+    for bubble, row in enumerate(rows, 1):
+        phrases = row["extra"].get("phrases") or [
+            {"text": row["text"], "en": row["translation"] or ""}
+        ]
+        for phrase in phrases:
+            line = {"b": bubble, "t": phrase["text"]}
+            if phrase["en"]:
+                line["en"] = phrase["en"]
+            lines.append(line)
+    notes = learner["extra"] if learner else {}
+    lines.append(
+        {
+            "done": True,
+            "expression": rows[-1]["expression"] or "neutral",
+            "corrections": notes.get("corrections") or [],
+            "tips": notes.get("tips") or [],
+        }
+    )
+    return "\n".join(json.dumps(line, ensure_ascii=False) for line in lines)
+
+
 async def _history(conn: AsyncConnection, session: dict[str, Any]) -> list[dict[str, Any]]:
     """Recent messages in model form. Older ones are covered by the rolling summary."""
     cur = await conn.execute(
-        "select id, role, text from public.messages where session_id = %s and id > %s "
+        "select id, role, text, translation, expression, extra, turn_id "
+        "from public.messages where session_id = %s and id > %s "
         "and role in ('user', 'assistant') and not memory_excluded order by id desc limit %s",
         (session["id"], session["rolling_summary_until"], HISTORY_MESSAGES),
     )
@@ -287,11 +313,21 @@ async def _history(conn: AsyncConnection, session: dict[str, Any]) -> list[dict[
             }
         )
     out = []
-    for row in reversed(rows):
-        content: Any = row["text"]
-        if row["id"] in images:
-            content = [{"type": "text", "text": row["text"] or "(image)"}, *images[row["id"]]]
-        out.append({"role": row["role"], "content": content})
+    learner = None
+    # The bubbles of one turn were one model reply. Messages without a turn stand alone.
+    for (role, _), group in groupby(
+        reversed(rows), key=lambda row: (row["role"], row["turn_id"] or row["id"])
+    ):
+        messages = list(group)
+        if role == "assistant":
+            out.append({"role": role, "content": _reply_lines(messages, learner)})
+            learner = None
+            continue
+        learner = messages[0]
+        content: Any = learner["text"]
+        if learner["id"] in images:
+            content = [{"type": "text", "text": content or "(image)"}, *images[learner["id"]]]
+        out.append({"role": role, "content": content})
     return out
 
 
