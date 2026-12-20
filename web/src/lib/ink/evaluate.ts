@@ -1,6 +1,11 @@
 import type { InkStroke, Point } from './strokes';
 
 export interface InkReport {
+	/** Approximate shape match out of 100, independent of order and pressure. */
+	score: number;
+	/** Reference stroke with the weakest coverage, for focused practice. */
+	weakest: number | null;
+	excessInk: boolean;
 	/** Can someone read it? Depends only on the shape, never on order or brush. */
 	legibility: 'clear' | 'uncertain' | 'unclear';
 	/** Reference strokes that the ink barely covers. */
@@ -46,11 +51,21 @@ function resample(line: Point[], count: number): Point[] {
 const sample = (line: Point[]): Point[] =>
 	resample(line, Math.max(2, Math.ceil(length(line) / STEP)));
 
-/** Share of `points` that have something from `target` close by. */
-function covered(points: Point[], target: Point[]): number {
-	if (!points.length) return 0;
-	const hits = points.filter((point) => target.some((other) => distance(point, other) <= NEAR));
-	return hits.length / points.length;
+/** Keep the existing pass/fail tolerance, but give progressively less credit for
+ * points farther from the model. A half-sample gap can be resampling noise. */
+function compare(points: Point[], target: Point[]) {
+	let hits = 0;
+	let credit = 0;
+	for (const point of points) {
+		let nearest = Infinity;
+		for (const other of target) {
+			nearest = Math.min(nearest, distance(point, other));
+			if (nearest <= STEP / 2) break;
+		}
+		if (nearest <= NEAR) hits++;
+		credit += Math.max(0, 1 - Math.max(0, nearest - STEP / 2) / NEAR);
+	}
+	return { hits, credit, count: points.length };
 }
 
 function bounds(lines: Point[][]) {
@@ -107,37 +122,51 @@ export function evaluate(
 	const drawn = strokes
 		.filter((stroke) => stroke.length)
 		.map((stroke) => stroke.map(([x, y]): Point => [x, y]));
-	if (!drawn.length) {
+	const expectedLength = reference.reduce((sum, line) => sum + length(line), 0);
+	if (!drawn.length || !expectedLength) {
 		const missing = reference.map((_, index) => index);
-		return { legibility: 'unclear', missing, order: null, firstMoved: null };
+		return {
+			score: 0, weakest: null, excessInk: false,
+			legibility: 'unclear', missing, order: null, firstMoved: null
+		};
 	}
 	const ink = aligned ? drawn : fit(drawn, reference);
 	const inkPoints = ink.flatMap(sample);
-	const perStroke = reference.map((line) => covered(sample(line), inkPoints));
-	const coverage = covered(reference.flatMap(sample), inkPoints);
-	const precision = covered(inkPoints, reference.flatMap(sample));
-	const missing = perStroke.flatMap((share, index) => (share < 0.5 ? [index] : []));
+	const samples = reference.map(sample);
+	const referencePoints = samples.flat();
+	const perStroke = samples.map((line) => compare(line, inkPoints));
+	const drawnMatch = compare(inkPoints, referencePoints);
+	const coverage = perStroke.reduce((sum, line) => sum + line.hits, 0) / referencePoints.length;
+	const precision = drawnMatch.hits / drawnMatch.count;
+	const missing = perStroke.flatMap(({ hits, count }, index) => (hits < count / 2 ? [index] : []));
 
 	// A scribble covers everything, but it needs far more ink than the character has.
-	const amount =
-		ink.reduce((sum, line) => sum + length(line), 0) /
-		reference.reduce((sum, line) => sum + length(line), 0);
+	const amount = ink.reduce((sum, line) => sum + length(line), 0) / expectedLength;
 	const scribbled = amount > 1.9;
+
+	// Each reference stroke counts equally, even small dots. The harmonic mean
+	// rewards both covering the model and keeping extra ink close to it.
+	const shares = perStroke.map(({ credit, count }) => credit / count);
+	const recall = shares.reduce((sum, share) => sum + share, 0) / shares.length;
+	const accuracy = drawnMatch.credit / drawnMatch.count;
+	const match = recall + accuracy ? (2 * recall * accuracy) / (recall + accuracy) : 0;
+	const score = Math.round(100 * match / Math.max(1, amount / 1.3));
+	const weakest = shares.indexOf(Math.min(...shares));
 
 	let legibility: InkReport['legibility'] = 'uncertain';
 	if (!scribbled && !missing.length && coverage >= 0.88 && precision >= 0.85) legibility = 'clear';
 	else if (scribbled || coverage < 0.6 || precision < 0.55) legibility = 'unclear';
 
 	const matched = matchStrokes(ink, reference);
+	const shape = { score, weakest, excessInk: amount > 1.3, legibility, missing };
 	const paired = matched.filter((index): index is number => index !== null);
 	if (paired.length !== reference.length || ink.length !== reference.length) {
 		// Joined or extra strokes are normal handwriting. There is no order to compare.
-		return { legibility, missing, order: null, firstMoved: null };
+		return { ...shape, order: null, firstMoved: null };
 	}
 	const moved = paired.findIndex((index, position) => index !== position);
 	return {
-		legibility,
-		missing,
+		...shape,
 		order: moved < 0 ? 'standard' : 'different',
 		firstMoved: moved < 0 ? null : moved
 	};

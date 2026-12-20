@@ -3,10 +3,10 @@ import type { InkPoint, InkStroke } from './strokes';
 export interface InkSettings {
 	brush: 'brush' | 'pen';
 	size: number;
-	color: 'ink' | 'cinnabar' | 'jade';
+	color: keyof typeof COLORS;
 	grid: 'rice' | 'cross' | 'none';
-	/** Moon paper is earned in the shop. */
-	paper: 'plain' | 'xuan' | 'night' | 'moon';
+	paper: keyof typeof PAPERS;
+	seal?: 'none' | keyof typeof SEALS;
 }
 
 export const DEFAULT_INK: InkSettings = {
@@ -17,13 +17,30 @@ export const DEFAULT_INK: InkSettings = {
 	paper: 'xuan'
 };
 
-const COLORS = { ink: '#22261f', cinnabar: '#b23a26', jade: '#2e6b5b' };
-const PAPERS = {
+export const COLORS = {
+	ink: '#22261f', cinnabar: '#b23a26', jade: '#2e6b5b',
+	indigo: '#263f85', plum: '#782c60', amber: '#844314'
+};
+const NIGHT_COLORS: typeof COLORS = {
+	ink: '#f3eadc', cinnabar: '#f08a78', jade: '#88c9b2',
+	indigo: '#a5baff', plum: '#f2a6d8', amber: '#ffcb66'
+};
+export const SEALS = {
+	yue: { glyph: '月', fill: COLORS.cinnabar },
+	spring: { glyph: '春', fill: COLORS.jade }
+};
+export const PAPERS = {
 	plain: { fill: '#fffdf8', line: '#22261f' },
 	xuan: { fill: '#f3e6cb', line: '#8b2c1c' },
 	night: { fill: '#1d1a16', line: '#d8b577' },
-	moon: { fill: '#d5dfe6', line: '#4f6d84' }
+	moon: { fill: '#d5dfe6', line: '#4f6d84' },
+	bamboo: { fill: '#dbead6', line: '#285941' },
+	peach: { fill: '#ffe1d8', line: '#944027' }
 };
+
+export function inkColor(settings: InkSettings): string {
+	return (settings.paper === 'night' ? NIGHT_COLORS : COLORS)[settings.color];
+}
 
 /**
  * Pressure for a pointer that does not report any. Mice and fingers send 0 or a flat
@@ -35,6 +52,20 @@ export function pressureOf(
 ): number {
 	if (event.pointerType === 'pen' && event.pressure > 0) return event.pressure;
 	return Math.max(0.25, Math.min(0.8, 0.8 - speed * 0.22));
+}
+
+/** Smooth the previous sample when its neighbour arrives, keeping the tip under the
+ * pointer. Limit the correction to 0.6% of the square to preserve deliberate hooks. */
+export function appendPoint(stroke: InkStroke, point: InkPoint): void {
+	const a = stroke.at(-2);
+	const b = stroke.at(-1);
+	if (a && b) {
+		const dx = (a[0] + point[0]) / 2 - b[0];
+		const dy = (a[1] + point[1]) / 2 - b[1];
+		const weight = Math.min(0.5, 0.006 / Math.hypot(dx, dy));
+		stroke[stroke.length - 1] = [b[0] + dx * weight, b[1] + dy * weight, b[2]];
+	}
+	stroke.push(point);
 }
 
 function widthAt(point: InkPoint, settings: InkSettings, square: number): number {
@@ -49,8 +80,7 @@ export function drawStrokes(
 	settings: InkSettings,
 	square: number
 ): void {
-	const color =
-		settings.paper === 'night' && settings.color === 'ink' ? '#f3eadc' : COLORS[settings.color];
+	const color = inkColor(settings);
 	context.fillStyle = context.strokeStyle = color;
 	context.lineCap = context.lineJoin = 'round';
 	for (const stroke of strokes) {
@@ -101,23 +131,22 @@ export function drawPaper(
 	context.restore();
 }
 
-/** A carved red seal with 月 in the lower left corner. */
-function drawSeal(context: CanvasRenderingContext2D, square: number): void {
+function drawSeal(context: CanvasRenderingContext2D, square: number, seal: keyof typeof SEALS): void {
 	const side = square * 0.1;
 	const [x, y] = [square * 0.06, square * 0.84];
-	context.fillStyle = COLORS.cinnabar;
+	context.fillStyle = SEALS[seal].fill;
 	context.fillRect(x, y, side, side);
 	context.fillStyle = '#fffdf8';
 	context.font = `${side * 0.74}px "Songti SC", SimSun, serif`;
 	context.textAlign = 'center';
 	context.textBaseline = 'middle';
-	context.fillText('月', x + side / 2, y + side / 2);
+	context.fillText(SEALS[seal].glyph, x + side / 2, y + side / 2);
 }
 
 export function exportPng(
 	strokes: InkStroke[],
 	settings: InkSettings,
-	seal: boolean,
+	seal: InkSettings['seal'],
 	square = 1080
 ): Promise<Blob | null> {
 	const canvas = document.createElement('canvas');
@@ -125,7 +154,7 @@ export function exportPng(
 	const context = canvas.getContext('2d')!;
 	drawPaper(context, { ...settings, grid: 'none' }, square);
 	drawStrokes(context, strokes, settings, square);
-	if (seal) drawSeal(context, square);
+	if (seal && seal !== 'none') drawSeal(context, square, seal);
 	return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 

@@ -19,6 +19,8 @@ from app.deps import current_user, require_llm
 from app.schemas import ChatStartIn, RoleplayIn, SessionPatch, TurnIn
 from app.services.chat import FAILURES, TurnBusy, get_turn, open_turn, release_expired, with_images
 from app.services.chat_titles import user_title
+from app.services.content import lesson_scene
+from app.services.friendship import STORIES, friendship
 from app.services.images import ImageError, prepare_image
 from app.services.memories import delete_chat
 from app.services.scenarios import (
@@ -31,12 +33,13 @@ from app.services.scenarios import (
 from app.services.sessions import (
     MESSAGE_COLUMNS,
     create_session,
+    insert_message,
     message_public,
     require_session,
     session_public,
 )
 from app.services.speech import audio_url
-from app.services.store import ensure_user, get_active_character, settings_from_profile
+from app.services.store import ensure_user, get_active_character, segment_with_status, settings_from_profile
 from app.services.usage import purpose
 from app.timeutil import study_day_end, utcnow
 
@@ -104,6 +107,35 @@ async def start_chat(
     return {"session": session_public(await _require_chat(conn, user.id, body.id))}
 
 
+@router.get("/friendship")
+async def friendship_status(
+    user: AuthUser = Depends(current_user), conn: AsyncConnection = Depends(get_conn)
+) -> dict:
+    character = await get_active_character(conn, user.id)
+    return await friendship(conn, user.id, character)
+
+
+@router.post("/friendship/stories/{story_id}", status_code=201)
+async def start_story(
+    story_id: int, request: Request,
+    user: AuthUser = Depends(current_user), conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    character = await get_active_character(conn, user.id)
+    state = await friendship(conn, user.id, character)
+    if not any(s["id"] == story_id and s["available"] for s in state["stories"]):
+        raise HTTPException(status_code=404, detail="This story is not available yet.")
+    require_llm(request)
+    title, opening = STORIES[story_id]
+    tokens = await segment_with_status(conn, user.id, opening)
+    async with conn.transaction():
+        session = await create_session(
+            conn, user.id, "chat", title, str(character["id"]), meta={"story_id": story_id}
+        )
+        await insert_message(conn, user.id, str(session["id"]), "assistant", opening,
+                             tokens=tokens, extra={"type": "chat_reply"})
+    return {"session": session_public(session)}
+
+
 @router.post("/chats/roleplay", status_code=201)
 async def start_roleplay(
     body: RoleplayIn,
@@ -115,7 +147,15 @@ async def start_roleplay(
     character = await get_active_character(conn, user.id)
     topic = body.topic.strip()
     category = resolve_category(body.category, topic)
-    scenario = await _pick_scenario(request, conn, user.id, category, topic)
+    if body.lesson_id:
+        scenario = lesson_scene(body.lesson_id)
+        if scenario is None:
+            raise HTTPException(status_code=404, detail="lesson scene not found")
+        require_llm(request)
+        topic = scenario["topic"]
+        category = resolve_category(scenario["category"], topic)
+    else:
+        scenario = await _pick_scenario(request, conn, user.id, category, topic)
     session = await create_session(
         conn,
         user.id,

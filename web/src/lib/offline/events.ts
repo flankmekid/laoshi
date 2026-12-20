@@ -36,6 +36,7 @@ export type Change =
 			lesson: {
 				lesson_id: string;
 				step: number;
+				step_id?: string;
 				status: 'started' | 'skipped' | 'complete';
 				results?: Record<string, boolean>;
 			};

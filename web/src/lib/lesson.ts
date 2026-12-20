@@ -23,8 +23,9 @@ export interface Exchange {
 	replies: (Line & { good: boolean; why?: string })[];
 }
 
-export type Step =
-	| { kind: 'words'; title: string; note: string }
+/** `part` titles a short stretch of a longer lesson, on its first step. */
+export type Step = { id?: string; part?: string } & (
+	| { kind: 'words'; title: string; note: string; words?: string[] }
 	| { kind: 'grammar'; title: string; explain: string; examples: Line[] }
 	| ChooseStep
 	| OrderStep
@@ -44,15 +45,34 @@ export type Step =
 			setting: string;
 			exchanges: Exchange[];
 	  }
-	| { kind: 'recap'; points: string[] };
+	| { kind: 'recap'; points: string[] }
+);
 
 export interface Lesson {
 	id: string;
+	band?: number;
 	title: string;
 	title_zh: string;
 	objectives: string[];
 	words: Word[];
 	steps: Step[];
+	/** Step ids in the order that progress was counted before steps had ids. */
+	legacy_steps?: string[];
+}
+
+/** Find a saved place. Older versions of the app saved a number instead of an id. */
+export function stepAt(lesson: Lesson, saved: string | number | undefined): number {
+	const id = typeof saved === 'number' && lesson.legacy_steps ? lesson.legacy_steps[saved] : saved;
+	const index = typeof id === 'number' ? id : lesson.steps.findIndex((step) => id && step.id === id);
+	return Math.min(Math.max(index, 0), lesson.steps.length - 1);
+}
+
+/** Page older cached lessons without shifting the stored exercise indexes. */
+export function wordGroups(words: Word[], subset?: string[]): Word[][] {
+	const selected = subset ? subset.flatMap((hanzi) => words.find((word) => word.hanzi === hanzi) ?? []) : words;
+	const groups: Word[][] = [];
+	for (let i = 0; i < selected.length; i += 3) groups.push(selected.slice(i, i + 3));
+	return groups;
 }
 
 /** Characters whose strokes a lesson needs, so they can be saved with it. */

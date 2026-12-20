@@ -26,7 +26,7 @@ IMAGE_TOKENS = 1100
 MESSAGE_OVERHEAD_TOKENS = 16
 
 # Nice-to-have work stops at the daily target and leaves the rest for the learner.
-OPTIONAL_PURPOSES = frozenset({"idle", "teacher_thread", "title"})
+OPTIONAL_PURPOSES = frozenset({"idle", "teacher_thread", "title", "starters"})
 
 
 class BudgetExceeded(RuntimeError):

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg import AsyncConnection
 
+from app.services.content import lessons, step_results
 from app.timeutil import study_day, study_day_start, utcnow
 
 
@@ -34,11 +35,14 @@ DAILY = (
     Quest("cards", "Review 10 cards", "reviews", 10, 15, 10),
     Quest("ink", "Write 3 characters from memory", "unaided_characters", 3, 15, 10),
     Quest("talk", "Say 3 things to your teacher", "messages", 3, 10, 5),
+    Quest("reuse", "Use yesterday’s word in a different exercise", "reuse", 1, 0, 5),
+    Quest("retry", "Correct a past mistake", "retry", 1, 0, 5),
 )
 WEEKLY = (
     Quest("days", "Study on 4 days", "study_days", 4, 60, 40),
     Quest("skills", "Practise 3 different skills", "skills", 3, 40, 25),
     Quest("lesson", "Finish a lesson", "lessons", 1, 50, 35),
+    Quest("subjects", "Reply on 3 different chat subjects", "subjects", 3, 0, 20),
 )
 ACHIEVEMENTS = (
     Quest("first-review", "First card", "reviews", 1, 10, 10),
@@ -47,19 +51,139 @@ ACHIEVEMENTS = (
     Quest("first-ink", "First character from memory", "unaided_characters", 1, 10, 10),
     Quest("ink-30", "Thirty characters from memory", "distinct_characters", 30, 100, 80),
     Quest("first-lesson", "First lesson", "lessons", 1, 30, 30),
-    Quest("three-lessons", "Ready to travel", "lessons", 3, 100, 100),
+    Quest("three-lessons", "Finish three lessons", "lessons", 3, 100, 100),
     Quest("seven-days", "Seven days of study", "study_days", 7, 50, 50),
     Quest("thirty-days", "Thirty days of study", "study_days", 30, 200, 200),
-    Quest("first-talk", "First conversation", "messages", 1, 10, 10),
+    Quest("first-talk", "Send your first message", "messages", 1, 10, 10),
 )
 
 
 def catalog(moonlight_price: int) -> dict[str, dict[str, Any]]:
     return {
+        "ink-indigo": {
+            "title": "Indigo ink",
+            "description": "Deep blue brush and pen strokes.",
+            "price": 30,
+        },
+        "ink-plum": {
+            "title": "Plum ink",
+            "description": "A violet wash for your handwriting.",
+            "price": 45,
+        },
+        "ink-amber": {
+            "title": "Amber ink",
+            "description": "Burnt honey that turns gold on night paper.",
+            "price": 60,
+        },
+        "seal-spring": {
+            "title": "Spring seal",
+            "description": "A jade 春 stamp for your exported pieces.",
+            "price": 75,
+        },
+        "paper-bamboo": {
+            "title": "Bamboo paper",
+            "description": "Pale green paper with pine guidelines.",
+            "price": 150,
+        },
+        "paper-peach": {
+            "title": "Peach paper",
+            "description": "Warm pink paper with russet guidelines.",
+            "price": 180,
+        },
+        "room-fireflies": {
+            "title": "Firefly window",
+            "description": "Golden lights drift outside the window in any room.",
+            "price": 400,
+        },
         "moonlight": {
             "title": "Moonlight",
             "description": "Yue's evening look: hair down, crescent clip, no glasses.",
             "price": moonlight_price,
+        },
+        "rain": {
+            "title": "Rainy day",
+            "description": "A yellow raincoat, a grey jumper and one loose braid.",
+            "price": 400,
+        },
+        "weekend": {
+            "title": "Weekend",
+            "description": "A big navy sweatshirt, jeans and a messy bun.",
+            "price": 400,
+        },
+        "winter": {
+            "title": "Winter coat",
+            "description": "A camel coat and a red scarf, with her hair down.",
+            "price": 500,
+        },
+        "festival": {
+            "title": "Festival",
+            "description": "A red jacket with plum blossoms and a gold hairpin.",
+            "price": 600,
+        },
+        "hanfu": {
+            "title": "Hanfu",
+            "description": "Pale green Song-style robes and a jade pin.",
+            "price": 700,
+        },
+        "desk-teapot": {
+            "title": "Clay teapot",
+            "description": "A Yixing pot and two cups on a bamboo tray.",
+            "price": 120,
+        },
+        "desk-brushes": {
+            "title": "Brush stand",
+            "description": "Four calligraphy brushes and an inkstone.",
+            "price": 140,
+        },
+        "desk-bonsai": {
+            "title": "Little pine",
+            "description": "A pine bonsai in a blue pot.",
+            "price": 160,
+        },
+        "desk-goldfish": {
+            "title": "Goldfish bowl",
+            "description": "Two goldfish to keep her company.",
+            "price": 200,
+        },
+        "desk-radio": {
+            "title": "Cassette radio",
+            "description": "An old radio with a stack of tapes.",
+            "price": 220,
+        },
+        "desk-cat": {
+            "title": "Sleeping cat",
+            "description": "A grey tabby that has claimed the desk.",
+            "price": 250,
+        },
+        "frame-clouds": {
+            "title": "Cloud frame",
+            "description": "Curling clouds around your profile icon.",
+            "price": 50,
+        },
+        "frame-bamboo": {
+            "title": "Bamboo frame",
+            "description": "A green stem bent into a ring.",
+            "price": 50,
+        },
+        "frame-lattice": {
+            "title": "Lattice frame",
+            "description": "The pattern of an old wooden window.",
+            "price": 60,
+        },
+        "frame-koi": {
+            "title": "Koi frame",
+            "description": "Two koi chasing each other.",
+            "price": 80,
+        },
+        "frame-plum": {
+            "title": "Plum blossom frame",
+            "description": "Seven red blossoms on a dark branch.",
+            "price": 80,
+        },
+        "frame-moon": {
+            "title": "Moon phase frame",
+            "description": "From new moon to full and back.",
+            "price": 80,
         },
         "paper-moon": {
             "title": "Moonlit paper",
@@ -72,6 +196,14 @@ def catalog(moonlight_price: int) -> dict[str, dict[str, Any]]:
             "price": 80,
         },
     }
+
+
+def cosmetics_in(settings: dict[str, Any]) -> set[str]:
+    """The shop items that these profile settings put on."""
+    items = {f"{kind}-{settings[kind]}" for kind in ("desk", "frame") if settings[kind] != "none"}
+    if settings["outfit"] != "calligraphy":
+        items.add(settings["outfit"])
+    return items
 
 
 def xp_for_level(level: int) -> int:
@@ -128,6 +260,8 @@ async def counters(
     tz: str,
     start: datetime | None = None,
     end: datetime | None = None,
+    *,
+    days: set[date] | None = None,
 ) -> dict[str, int]:
     start = start or datetime(2000, 1, 1, tzinfo=utcnow().tzinfo)
     end = end or utcnow() + timedelta(minutes=1)
@@ -158,9 +292,70 @@ async def counters(
     )
     counts["lessons"] = int((await cur.fetchone())["n"])
     first, last = study_day(start, tz), study_day(end, tz)
-    days = await study_days(conn, user_id, tz)
+    if days is None:
+        days = await study_days(conn, user_id, tz)
     counts["study_days"] = sum(1 for day in days if first <= day <= last)
     return counts
+
+
+async def _practice_goals(
+    conn: AsyncConnection, user_id: str, today: date, tz: str, now: datetime
+) -> dict[str, int]:
+    # A new skill or source is evidence of a different exercise. Replaying a
+    # flashcard, looking up a word or viewing its answer is not.
+    yesterday = datetime.combine(today - timedelta(days=1), datetime.min.time(), ZoneInfo(tz))
+    cur = await conn.execute(
+        """
+        select
+          count(*) filter (where e.word_id is not null and exists (
+            select 1 from public.skill_events p
+            where p.user_id = e.user_id and p.word_id = e.word_id
+              and p.occurred_at >= %(yesterday)s and p.occurred_at < %(start)s
+              and p.result in ('success', 'partial', 'fail')
+              and (p.skill <> e.skill or p.source <> e.source)
+          )) as reuse,
+          count(*) filter (where (
+            select p.result from public.skill_events p
+            where p.user_id = e.user_id and p.skill = e.skill
+              and p.occurred_at < e.occurred_at
+              and p.result in ('success', 'fail')
+              and (case when e.skill = 'handwriting' then p.character = e.character
+                        else p.word_id = e.word_id end)
+            order by p.occurred_at desc, p.id desc limit 1
+          ) = 'fail') as retry
+        from public.skill_events e
+        where e.user_id = %(user)s and e.occurred_at between %(start)s and %(now)s
+          and e.result = 'success' and e.assistance not in ('trace', 'lookup')
+        """,
+        {"user": user_id, "yesterday": yesterday, "start": study_day_start(now, tz), "now": now},
+    )
+    return await cur.fetchone()
+
+
+async def _scene_rewards(conn: AsyncConnection, user_id: str) -> int:
+    """The scripted exchange only emits a result once the goal is reached.
+
+    False means they needed a retry. Skipping leaves no result at that step.
+    """
+    cur = await conn.execute(
+        "select lesson_id, results from public.lesson_progress p where p.user_id = %s "
+        "and status <> 'skipped' and results <> '{}'::jsonb "
+        "and not exists (select 1 from public.reward_ledger l where l.user_id = p.user_id "
+        "and l.ref_key = 'scene:' || p.lesson_id)",
+        (user_id,),
+    )
+    for row in await cur.fetchall():
+        lesson = lessons().get(row["lesson_id"])
+        if not lesson:
+            continue
+        results = step_results(lesson, row["results"])
+        if any(step["kind"] == "roleplay" and step["id"] in results for step in lesson["steps"]):
+            await award(conn, user_id, f"scene:{lesson['id']}", lesson["title"], coins=10)
+    cur = await conn.execute(
+        "select count(*) as n from public.reward_ledger where user_id = %s and ref_key like 'scene:%%'",
+        (user_id,),
+    )
+    return (await cur.fetchone())["n"]
 
 
 async def _settle(
@@ -169,27 +364,57 @@ async def _settle(
     quests: tuple[Quest, ...],
     counts: dict[str, int],
     prefix: str,
+    *,
+    automatic: bool = True,
 ) -> list[dict[str, Any]]:
-    """Award every finished quest once and describe the whole set."""
+    """Pay recurring quests automatically. Achievements wait for an explicit claim."""
+    cur = await conn.execute(
+        "select ref_key from public.reward_ledger where user_id = %s and ref_key = any(%s)",
+        (user_id, [f"{prefix}:{quest.id}" for quest in quests]),
+    )
+    paid = {row["ref_key"] for row in await cur.fetchall()}
     out = []
     for quest in quests:
-        done = counts[quest.counter] >= quest.goal
-        if done:
-            await award(
-                conn, user_id, f"{prefix}:{quest.id}", quest.title, xp=quest.xp, coins=quest.coins
-            )
+        key = f"{prefix}:{quest.id}"
+        claimed = key in paid
+        done = claimed or counts[quest.counter] >= quest.goal
+        if automatic and done and not claimed:
+            await award(conn, user_id, key, quest.title, xp=quest.xp, coins=quest.coins)
+            claimed = True
         out.append(
             {
                 "id": quest.id,
                 "title": quest.title,
-                "progress": min(counts[quest.counter], quest.goal),
+                "progress": quest.goal if done else counts[quest.counter],
                 "goal": quest.goal,
                 "done": done,
+                "claimed": claimed,
                 "xp": quest.xp,
                 "coins": quest.coins,
             }
         )
     return out
+
+
+async def claim_achievements(
+    conn: AsyncConnection, user_id: str, tz: str, target: str
+) -> dict[str, Any]:
+    selected = [q for q in ACHIEVEMENTS if target in ("all", q.id)]
+    if not selected:
+        raise KeyError(target)
+    claimed = []
+    async with conn.transaction():
+        await conn.execute(
+            "select 1 from public.profiles where user_id = %s for update", (user_id,)
+        )
+        counts = await counters(conn, user_id, tz)
+        for quest in selected:
+            if counts[quest.counter] >= quest.goal and await award(
+                conn, user_id, f"achievement:{quest.id}", quest.title,
+                xp=quest.xp, coins=quest.coins,
+            ):
+                claimed.append(quest.id)
+        return {"claimed": claimed, **await totals(conn, user_id)}
 
 
 async def totals(conn: AsyncConnection, user_id: str) -> dict[str, int]:
@@ -214,18 +439,33 @@ async def progress(conn: AsyncConnection, user_id: str, tz: str) -> dict[str, An
     today = study_day(now, tz)
     day_start = study_day_start(now, tz)
     monday = today - timedelta(days=today.weekday())
-    week_start = study_day_start(now - timedelta(days=today.weekday()), tz)
+    week_start = datetime.combine(monday, datetime.min.time(), ZoneInfo(tz))
+    days = await study_days(conn, user_id, tz)
+    day_counts = await counters(conn, user_id, tz, day_start, days=days)
+    day_counts.update(await _practice_goals(conn, user_id, today, tz, now))
+    week_counts = await counters(conn, user_id, tz, week_start, days=days)
+    cur = await conn.execute(
+        "select count(distinct nullif(lower(trim(coalesce(s.meta ->> 'starter_subject', s.topic))), '')) "
+        "as subjects from public.sessions s join public.messages m on m.session_id = s.id "
+        "where s.user_id = %s and m.user_id = s.user_id and s.kind = 'chat' "
+        "and m.role = 'user' and m.created_at >= %s and trim(m.text) <> ''",
+        (user_id, week_start),
+    )
+    week_counts["subjects"] = (await cur.fetchone())["subjects"]
     daily = await _settle(
-        conn, user_id, DAILY, await counters(conn, user_id, tz, day_start), f"quest:d:{today}"
+        conn, user_id, DAILY, day_counts, f"quest:d:{today}"
     )
     weekly = await _settle(
-        conn, user_id, WEEKLY, await counters(conn, user_id, tz, week_start), f"quest:w:{monday}"
+        conn, user_id, WEEKLY, week_counts, f"quest:w:{monday}"
     )
-    lifetime = await counters(conn, user_id, tz)
-    achievements = await _settle(conn, user_id, ACHIEVEMENTS, lifetime, "achievement")
+    lifetime = await counters(conn, user_id, tz, days=days)
+    achievements = await _settle(
+        conn, user_id, ACHIEVEMENTS, lifetime, "achievement", automatic=False
+    )
+    scenes = await _scene_rewards(conn, user_id)
     total = await totals(conn, user_id)
     level = level_for(total["xp"])
-    current, best = streak(await study_days(conn, user_id, tz), today)
+    current, best = streak(days, today)
     cur = await conn.execute(
         "select skill, count(*) filter (where assistance = 'none' and result = 'success') as unaided, "
         "count(*) as attempts from public.skill_events "
@@ -241,6 +481,7 @@ async def progress(conn: AsyncConnection, user_id: str, tz: str) -> dict[str, An
         "daily": daily,
         "weekly": weekly,
         "achievements": achievements,
+        "scenes": scenes,
         "skills": {
             row["skill"]: {"unaided": row["unaided"], "attempts": row["attempts"]}
             for row in await cur.fetchall()

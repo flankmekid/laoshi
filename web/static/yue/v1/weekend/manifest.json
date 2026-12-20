@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "kind": "static-poses",
+  "canvas": {
+    "width": 768,
+    "height": 1024
+  },
+  "anchor": {
+    "y": 1,
+    "x": 0.5
+  },
+  "defaultPose": "book",
+  "poses": {
+    "book": "book.webp",
+    "welcome": "welcome.webp",
+    "listen": "listen.webp",
+    "explain": "explain.webp",
+    "think": "think.webp",
+    "concern": "concern.webp",
+    "laugh": "laugh.webp",
+    "proud": "proud.webp",
+    "read": "read.webp",
+    "surprise": "surprise.webp",
+    "tease": "tease.webp",
+    "wry": "wry.webp"
+  },
+  "faceAtlas": "face.json",
+  "expressions": {
+    "surprised": "surprise",
+    "happy": "laugh",
+    "thinking": "think",
+    "proud": "proud",
+    "neutral": "listen",
+    "gentle_disappointed": "concern"
+  }
+}

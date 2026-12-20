@@ -1,4 +1,5 @@
-import type { Outfit, Room } from './yue/assets';
+import type { Look } from './cosmetics';
+import type { Room } from './yue/assets';
 
 export type Expression =
 	| 'neutral'
@@ -46,7 +47,9 @@ export interface UserSettings {
 	memory_enabled: boolean;
 	teacher_messages: boolean;
 	web_lookup: boolean;
-	outfit: Outfit;
+	outfit: Look['outfit'];
+	desk: Look['desk'];
+	frame: Look['frame'];
 	room: Room;
 }
 
@@ -461,12 +464,20 @@ export interface ReviewSummary {
 
 export interface LessonCard {
 	id: string;
+	band?: number;
 	title: string;
 	title_zh: string;
 	summary: string;
 	minutes: number;
 	steps: number;
-	progress: { status: 'started' | 'skipped' | 'complete'; step: number } | null;
+	progress: {
+		status: 'started' | 'skipped' | 'complete';
+		step: number;
+		step_id?: string;
+		/** Where that step sits in a lesson long enough to be split up. */
+		part?: { number: number; of: number; title: string } | null;
+		completed_at?: string | null;
+	} | null;
 }
 
 export interface ReadingCard {
@@ -501,6 +512,7 @@ export interface Quest {
 	progress: number;
 	goal: number;
 	done: boolean;
+	claimed: boolean;
 	xp: number;
 	coins: number;
 }
@@ -515,6 +527,7 @@ export interface Progress {
 	daily: Quest[];
 	weekly: Quest[];
 	achievements: Quest[];
+	scenes: number;
 	skills: Partial<Record<Skill, { unaided: number; attempts: number }>>;
 	unlocked: string[];
 }

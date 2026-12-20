@@ -100,7 +100,15 @@ class UserSettings(BaseModel):
     memory_enabled: bool = True
     teacher_messages: bool = True
     web_lookup: bool = True
-    outfit: Literal["calligraphy", "moonlight"] = "calligraphy"
+    outfit: Literal[
+        "calligraphy", "moonlight", "rain", "winter", "festival", "hanfu", "weekend"
+    ] = "calligraphy"
+    desk: Literal[
+        "none", "teapot", "brushes", "bonsai", "goldfish", "radio", "cat"
+    ] = "none"
+    frame: Literal[
+        "none", "clouds", "bamboo", "koi", "plum", "lattice", "moon"
+    ] = "none"
     room: Literal["auto", "overcast", "morning", "sunset", "rainNight", "winter"] = "overcast"
 
     @field_validator("learning_steps")
@@ -194,6 +202,7 @@ class OfflineReview(BaseModel):
 class LessonStepIn(BaseModel):
     lesson_id: str = Field(min_length=1, max_length=60)
     step: int = Field(ge=0, le=100)
+    step_id: str | None = Field(default=None, min_length=1, max_length=40)
     status: Literal["started", "skipped", "complete"] = "started"
     results: dict[str, bool] = Field(default_factory=dict, max_length=100)
 
@@ -297,6 +306,7 @@ class SyncIn(BaseModel):
 
 
 class RoleplayIn(BaseModel):
+    lesson_id: str | None = Field(default=None, min_length=1, max_length=60)
     topic: str = Field(default="", max_length=300)
     category: str | None = Field(default=None, max_length=40)
 

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { composite, CANVAS, type Eyes, type Mouth } from '$lib/yue/face';
-	import { loadManifest, loadOutfit, loadPose, roomUrl, type Outfit, type Room } from '$lib/yue/assets';
+	import { OUTFITS as NAMES, type Outfit } from '$lib/cosmetics';
+	import { loadManifest, loadOutfit, loadPose, roomUrl, type Room } from '$lib/yue/assets';
 
-	const OUTFITS: Outfit[] = ['calligraphy', 'moonlight'];
+	const OUTFITS = Object.keys(NAMES) as Outfit[];
 	const EYES: Eyes[] = ['open', 'half', 'closed'];
 	const MOUTHS: Mouth[] = ['rest', 'parted', 'open'];
 	const ROOMS: Room[] = ['overcast', 'morning', 'sunset', 'rainNight', 'winter'];

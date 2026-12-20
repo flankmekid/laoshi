@@ -23,7 +23,16 @@ from app.services.store import get_profile
 
 log = logging.getLogger("laoshi.scenarios")
 
-FIXED_CATEGORIES = ("daily", "technology", "food", "travel", "school")
+FIXED_CATEGORIES = (
+    "daily", "technology", "food", "travel", "school",
+    "friends", "stories", "shopping", "making", "culture", "work",
+)
+# Category names that say too little on their own in a generation prompt.
+SUBJECTS = {
+    "stories": "films, music, games and books",
+    "making": "cooking, drawing, photography, repairs and coding",
+    "culture": "Chinese festivals, manners, poetry and customs",
+}
 TOPIC_CATEGORIES = {
     "daily vocabulary": "daily",
     "daily": "daily",
@@ -33,6 +42,12 @@ TOPIC_CATEGORIES = {
     "food": "food",
     "travel": "travel",
     "school": "school",
+    "friends": "friends",
+    "stories": "stories",
+    "shopping": "shopping",
+    "making": "making",
+    "culture": "culture",
+    "work": "work",
     "custom": "custom",
 }
 _SCENARIO_COLUMNS = (
@@ -247,7 +262,7 @@ async def generate_extra_scenarios(
                 {
                     "role": "system",
                     "content": mode_scenario_pool(
-                        category=category,
+                        category=SUBJECTS.get(category, category),
                         level=level,
                         count=GENERATE_COUNT,
                         existing=existing_settings,

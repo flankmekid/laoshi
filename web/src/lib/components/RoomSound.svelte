@@ -53,7 +53,7 @@
 		const room = roomAt(appState.me?.settings.room ?? 'overcast', hour);
 		const time = context.currentTime;
 		filter.frequency.setTargetAtTime(room === 'rainNight' ? 2300 : room === 'winter' ? 410 : 650, time, 0.4);
-		gain.gain.setTargetAtTime(hidden || audioPlayer.playing ? 0 : 0.035, time, 0.09);
+		gain.gain.setTargetAtTime(hidden || audioPlayer.playing ? 0 : 0.035 * audioPlayer.volume, time, 0.09);
 	});
 
 	onDestroy(stop);

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { appState } from '$lib/app.svelte';
+	import { bandName } from '$lib/format';
+	import { suggestedLesson } from '$lib/next';
+	import Recall from './Recall.svelte';
 	import { downloadAll, type DownloadState } from '$lib/offline/download';
 	import { sync } from '$lib/offline/sync.svelte';
 	import type { LessonCard, ReadingCard } from '$lib/types';
@@ -15,7 +18,13 @@
 	let downloading = $state(false);
 	let downloadError = $state<string | null>(null);
 
-	const STATUS = { started: 'Started', skipped: 'Skipped', complete: 'Done' };
+	let bands = $derived([...new Set(lessons.map((lesson) => lesson.band ?? 1))].sort((a, b) => a - b));
+	let choice = $state<number>();
+	let recommended = $derived(Math.min(7, (appState.me?.estimate.level ?? 0) + 1));
+	let band = $derived(choice ?? suggestedLesson(lessons, recommended)?.band ?? bands[0]);
+	let path = $derived(lessons.filter((lesson) => (lesson.band ?? 1) === band));
+	let current = $derived(suggestedLesson(path, band));
+	let done = $derived(path.filter((lesson) => lesson.progress?.status === 'complete').length);
 
 	async function load() {
 		loading = true;
@@ -34,10 +43,18 @@
 		}
 	}
 
+	function place({ progress, steps }: LessonCard) {
+		return progress?.part
+			? `Part ${progress.part.number} of ${progress.part.of} · ${progress.part.title}`
+			: `Step ${(progress?.step ?? 0) + 1} of ${steps}`;
+	}
+
 	function skip(lesson: LessonCard) {
+		choice = band;
 		const status = lesson.progress?.status === 'skipped' ? 'started' : 'skipped';
-		lesson.progress = { status, step: 0 };
-		void sync.record({ lesson: { lesson_id: lesson.id, step: 0, status } });
+		lesson.progress = { ...lesson.progress, status, step: lesson.progress?.step ?? 0 };
+		const { step, step_id } = lesson.progress;
+		void sync.record({ lesson: { lesson_id: lesson.id, step, step_id, status } });
 	}
 
 	async function save() {
@@ -61,7 +78,17 @@
 </svelte:head>
 
 <main class="page learn">
-	<h1 class="page-title">Learn</h1>
+	<header>
+		<h1 class="page-title">Learn</h1>
+		{#if bands.length}
+			<select class="select" aria-label="Lesson level" value={band}
+				onchange={(event) => (choice = Number(event.currentTarget.value))}>
+				{#each bands as level (level)}
+					<option value={level}>{bandName(level)}</option>
+				{/each}
+			</select>
+		{/if}
+	</header>
 
 	{#if error}
 		<p class="error-box" role="alert">
@@ -71,24 +98,38 @@
 	{:else if loading}
 		<div class="skeleton" style="height: 260px"></div>
 	{:else}
+		{#if current}
+			<a class="resume" href={`/learn/${current.id}`}>
+				<span class="small">{current.progress ? 'Continue' : 'Start'} · {place(current)}</span>
+				<strong class="section-title">{current.title}</strong>
+				<Icon name="chevron-right" size={24} />
+			</a>
+		{/if}
+		<Recall {lessons} />
 		<section aria-labelledby="lessons">
-			<h2 class="section-title" id="lessons">Lessons</h2>
+			<header>
+				<h2 class="section-title" id="lessons">{bandName(band)} path</h2>
+				<span class="small muted" role="status">{done} of {path.length} done</span>
+			</header>
 			<ol class="lessons">
-				{#each lessons as lesson (lesson.id)}
-					<li class:past={lesson.progress && lesson.progress.status !== 'started'}>
+				{#each path as lesson, index (lesson.id)}
+					<li class:past={lesson.progress?.status === 'complete'} class:active={lesson.id === current?.id}>
+						<span class="marker" aria-hidden="true">{lesson.progress?.status === 'complete' ? '✓' : index + 1}</span>
 						<a href={`/learn/${lesson.id}`}>
 							<span class="zh cjk-display" lang="zh">{lesson.title_zh}</span>
 							<span>
 								<strong>{lesson.title}</strong>
 								<span class="muted small">{lesson.summary}</span>
 								<span class="small">
-									{lesson.minutes} min{lesson.progress ? `, ${STATUS[lesson.progress.status].toLowerCase()}` : ''}
+									{lesson.minutes} min · {lesson.progress?.status === 'started'
+										? place(lesson)
+										: lesson.progress?.status === 'complete' ? 'Done' : lesson.progress?.status === 'skipped' ? 'Skipped' : `${lesson.steps} steps`}
 								</span>
 							</span>
 						</a>
 						{#if lesson.progress?.status !== 'complete'}
 							<button class="btn btn-quiet btn-sm" type="button" onclick={() => skip(lesson)}>
-								{lesson.progress?.status === 'skipped' ? 'Bring back' : 'Skip'}
+								{lesson.progress?.status === 'skipped' ? 'Restore' : 'Skip'}
 							</button>
 						{/if}
 					</li>
@@ -180,11 +221,48 @@
 	.learn,
 	section {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 14px;
 	}
 
 	.learn {
-		gap: 36px;
+		gap: 24px;
+		max-width: 860px;
+	}
+
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	select {
+		width: auto;
+		font-weight: 700;
+	}
+
+	.resume {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 4px 12px;
+		padding: 16px 18px;
+		border-radius: var(--radius-lg);
+		background: var(--cinnabar-fill);
+		color: var(--white);
+		text-decoration: none;
+	}
+
+	.resume strong {
+		grid-column: 1;
+		color: inherit;
+	}
+
+	.resume :global(svg) {
+		grid-column: 2;
+		grid-row: 1 / 3;
 	}
 
 	ol,
@@ -195,14 +273,51 @@
 	}
 
 	.lessons li {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		border-top: 1px solid var(--line);
+	}
+
+	.lessons li:not(:last-child)::before {
+		content: '';
+		position: absolute;
+		top: 30px;
+		left: 15px;
+		height: 100%;
+		width: 1px;
+		background: var(--line-strong);
+	}
+
+	.marker {
+		position: relative;
+		align-self: flex-start;
+		flex: none;
+		display: grid;
+		place-items: center;
+		margin-top: 15px;
+		width: 31px;
+		height: 31px;
+		border: 1px solid var(--line-strong);
+		border-radius: 50%;
+		background: var(--card);
+		font-size: var(--text-sm);
+		font-weight: 700;
+	}
+
+	.active .marker {
+		background: var(--cinnabar-fill);
+		color: var(--white);
+	}
+
+	.past .marker {
+		background: var(--jade-fill);
+		color: var(--white);
 	}
 
 	.lessons a {
 		flex: 1;
+		min-width: 0;
 		display: grid;
 		grid-template-columns: minmax(84px, 130px) minmax(0, 1fr);
 		align-items: center;
@@ -212,8 +327,18 @@
 	}
 
 	@media (max-width: 560px) {
+		.lessons li {
+			align-items: flex-start;
+		}
+
+		.lessons button {
+			margin-top: 6px;
+			padding-inline: 8px;
+			min-width: 44px;
+		}
+
 		.lessons a {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 			gap: 6px;
 		}
 	}
@@ -245,11 +370,9 @@
 
 	/* Spines on a shelf: titles of poems are written downwards. */
 	.shelf {
-		display: flex;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
 		gap: 12px;
-		overflow-x: auto;
-		margin: 0 calc(var(--gutter) * -1);
-		padding: 2px var(--gutter) 10px;
 	}
 
 	.shelf a {
@@ -257,8 +380,7 @@
 		grid-template-rows: 1fr auto auto;
 		justify-items: center;
 		gap: 2px;
-		width: 132px;
-		height: 244px;
+		min-height: 220px;
 		padding: 18px 10px 14px;
 		border: 1px solid var(--line-strong);
 		border-radius: 4px;

@@ -6,6 +6,7 @@ export interface PersonalityPreset {
 	text: string;
 }
 
+/** The API knows these texts too. Keep MANNER_PRESETS in api/app/services/prompts.py the same. */
 export const PERSONALITY_PRESETS: PersonalityPreset[] = [
 	{
 		id: 'warm',

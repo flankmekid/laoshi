@@ -1,21 +1,25 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import Starters from '../Starters.svelte';
 	import { postJson, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { SessionInfo } from '$lib/types';
 
+	const browse = $derived(page.url.searchParams.has('browse'));
 	const topics = [
-		{
-			name: 'Daily vocabulary',
-			category: 'daily',
-			hanzi: '日常',
-			hint: 'The words you meet most days'
-		},
+		{ name: 'Daily life', category: 'daily', hanzi: '日常', hint: 'Home, weather and weekend plans' },
+		{ name: 'Friends', category: 'friends', hanzi: '朋友', hint: 'Roommates, parties and falling out' },
 		{ name: 'Technology', category: 'technology', hanzi: '科技', hint: 'Phones, apps and computers' },
 		{ name: 'Food', category: 'food', hanzi: '食物', hint: 'Meals, tastes and ordering' },
+		{ name: 'Shopping', category: 'shopping', hanzi: '购物', hint: 'Sizes, bargains and returns' },
 		{ name: 'Travel', category: 'travel', hanzi: '旅行', hint: 'Stations, hotels and directions' },
-		{ name: 'School', category: 'school', hanzi: '学校', hint: 'Classes, teachers and study' }
+		{ name: 'School', category: 'school', hanzi: '学校', hint: 'Classes, teachers and study' },
+		{ name: 'Work', category: 'work', hanzi: '工作', hint: 'First days, deadlines and interviews' },
+		{ name: 'Films, music and books', category: 'stories', hanzi: '故事', hint: 'Tastes, spoilers and arguments' },
+		{ name: 'Making things', category: 'making', hanzi: '动手', hint: 'Cooking, drawing, photos and code' },
+		{ name: 'Culture', category: 'culture', hanzi: '文化', hint: 'Festivals, manners and poems' }
 	];
 
 	let custom = $state('');
@@ -43,11 +47,19 @@
 </script>
 
 <svelte:head>
-	<title>Play a scene · laoshi</title>
+	<title>{browse ? 'All topics' : 'Play a scene'} · laoshi</title>
 </svelte:head>
 
 <main class="page">
 	<a class="back-link" href="/chat"><Icon name="arrow-left" size={18} /> Chat</a>
+	{#if browse}
+		<div class="page-head">
+			<h1 class="page-title">All topics</h1>
+			<button class="btn btn-primary btn-sm" type="button"
+				onclick={() => goto('/chat/session/' + crypto.randomUUID() + '?new')}>Write your own</button>
+		</div>
+		<Starters browse />
+	{:else}
 	<div class="page-head">
 		<div>
 			<h1 class="page-title">Play a scene</h1>
@@ -106,11 +118,13 @@
 			</button>
 		</div>
 	</form>
+	{/if}
 </main>
 
 <style>
 	.topics {
 		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
 		gap: 10px;
 	}
 

@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { appear } from '$lib/enter';
 	import { appState } from '$lib/app.svelte';
 	import { profileIconId } from '$lib/profileIcons';
 	import Icon from './Icon.svelte';
-	import ProfileIcon from './ProfileIcon.svelte';
+	import ProfileFace from './ProfileFace.svelte';
 	import SignOut from './SignOut.svelte';
 
-	let open = $state(false);
 	let details = $state<HTMLDetailsElement | null>(null);
 
 	let user = $derived(appState.me?.user);
@@ -14,21 +12,25 @@
 	let icon = $derived(profileIconId(user?.avatar_url));
 
 	function close() {
-		open = false;
 		if (details) details.open = false;
 	}
 
-	function toggle(event: Event) {
-		const target = event.currentTarget as HTMLDetailsElement;
-		open = target.open;
-		const menu = target.querySelector<HTMLElement>('.menu');
-		if (open && menu) appear(menu, -6);
+	function dismiss(event: Event) {
+		if (details?.open && !event.composedPath().includes(details)) close();
+	}
+
+	function escape(event: KeyboardEvent) {
+		if (event.key !== 'Escape' || !details?.open) return;
+		close();
+		details.querySelector('summary')?.focus();
 	}
 </script>
 
-<details class="user-menu" bind:this={details} ontoggle={toggle}>
+<svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
+
+<details class="user-menu" bind:this={details}>
 	<summary class="trigger" aria-label="Your profile menu">
-		<span class="face" aria-hidden="true"><ProfileIcon name={icon} size={22} /></span>
+		<ProfileFace {icon} frame={appState.me?.settings.frame} />
 		<span class="name">{displayName}</span>
 		<Icon name="chevron-right" size={15} />
 	</summary>
@@ -81,25 +83,31 @@
 
 	.trigger > :global(svg) {
 		transform: rotate(90deg);
+		transition: transform 180ms ease-out;
 		color: var(--muted);
+	}
+
+	details[open] .trigger > :global(svg) {
+		transform: rotate(270deg);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		details[open] .menu {
+			transform-origin: 24px top;
+			animation: unfold 190ms cubic-bezier(0.2, 0.75, 0.25, 1);
+		}
+	}
+
+	@keyframes unfold {
+		from {
+			opacity: 0;
+			transform: translateY(-5px) scale(0.975);
+		}
 	}
 
 	details[open] .trigger {
 		background: var(--card-bright);
 		border-color: var(--line-strong);
-	}
-
-	.face {
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		border-radius: 50%;
-		background: var(--solid);
-		color: var(--on-solid);
-		font-family: var(--font-body);
-		font-size: 0.95rem;
-		font-weight: 700;
 	}
 
 	.name {
@@ -114,7 +122,11 @@
 		z-index: 50;
 		top: calc(100% + 8px);
 		left: 0;
-		width: 252px;
+		width: min(268px, calc(100vw - 2 * var(--gutter)));
+		max-height: calc(100dvh - var(--safe-top) - var(--dock) - 78px);
+		overflow-y: auto;
+		overflow-wrap: anywhere;
+		overscroll-behavior: contain;
 		padding: 10px;
 		background: var(--card);
 		border: 1px solid var(--line);

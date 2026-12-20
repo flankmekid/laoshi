@@ -17,7 +17,7 @@
 		created_at: string;
 	}
 
-	let { text, seal, version }: { text: string; seal: boolean; version: number } = $props();
+	let { text, seal, version }: { text: string; seal: InkSettings['seal']; version: number } = $props();
 
 	const MODES = { trace: 'Traced', recall: 'From memory', free: 'Free' };
 

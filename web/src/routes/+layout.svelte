@@ -160,6 +160,11 @@
 
 	/* The writing square needs the height on small screens. Ink has its own way back. */
 	@media (max-width: 999px) {
+		.app-shell:not(.focused, .writing) > :global(.page) {
+			/* The app header has already cleared the notch. */
+			padding-block: 14px 12px;
+		}
+
 		.writing {
 			--dock: 0px;
 		}

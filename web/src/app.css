@@ -122,6 +122,9 @@
 html {
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
+	scroll-padding-bottom: var(--dock);
+	/* Avoid sideways bounce at the edges without disabling pinch zoom. */
+	overscroll-behavior-x: none;
 }
 
 html,
@@ -181,6 +184,17 @@ textarea {
 
 button {
 	cursor: pointer;
+}
+
+/* Preserve long-press selection in lessons, messages and editable fields. */
+:where(button, summary, a, select, [role='button']) {
+	touch-action: manipulation;
+}
+
+:where(.btn:not([lang]), summary, nav a, [role='menuitem'], button[aria-pressed], a[aria-label]:has(> svg:only-child)) {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
 }
 
 button:disabled {
@@ -330,6 +344,7 @@ button:disabled {
 .select,
 .textarea {
 	width: 100%;
+	min-width: 0;
 	min-height: 48px;
 	padding: 10px 14px;
 	border-radius: var(--radius-sm);
@@ -475,10 +490,12 @@ button:disabled {
 	width: min(1000px, 100%);
 	margin: 0 auto;
 	padding: calc(18px + var(--safe-top)) var(--gutter) 36px;
+	overflow-wrap: anywhere;
 }
 
 .page-head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: 16px;

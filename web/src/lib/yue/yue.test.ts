@@ -5,6 +5,7 @@ import { Blinker, MouthDriver } from './motion';
 import { poseFor } from './pose';
 import { roomAt, type Manifest } from './assets';
 import { EXPRESSIONS } from '../types';
+import { OUTFITS } from '../cosmetics';
 
 const ROOT = 'static/yue/v1/';
 const read = <T>(path: string): T => JSON.parse(readFileSync(ROOT + path, 'utf8'));
@@ -26,8 +27,10 @@ describe('artwork', () => {
 		]);
 		expect(roomAt('winter', 18)).toBe('winter');
 	});
-	const outfits = { calligraphy: '', moonlight: 'moonlight/' };
-	it.each(Object.entries(outfits))('%s has 12 poses and 8 animated faces', (_name, folder) => {
+	// These looks keep the face they were drawn with when she is worried.
+	const still = ['rain', 'festival'];
+	it.each(Object.keys(OUTFITS))('%s has 12 poses and an animated face for each speaking pose', (name) => {
+		const folder = name === 'calligraphy' ? '' : `${name}/`;
 		const own = folder ? read<Manifest>(`${folder}manifest.json`) : manifest;
 		const atlas = read<FaceAtlas>(`${folder}face.json`);
 		expect(Object.keys(own.poses)).toHaveLength(12);
@@ -35,7 +38,9 @@ describe('artwork', () => {
 			expect(existsSync(ROOT + folder + file), file).toBe(true);
 		}
 		expect(Object.keys(atlas.poses).sort()).toEqual(
-			['book', 'concern', 'explain', 'listen', 'proud', 'read', 'tease', 'welcome']
+			['book', 'concern', 'explain', 'listen', 'proud', 'read', 'tease', 'welcome'].filter(
+				(pose) => pose !== 'concern' || !still.includes(name)
+			)
 		);
 	});
 

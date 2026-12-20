@@ -1,4 +1,5 @@
-import { loadOutfit, loadPose, type Outfit, type OutfitAssets } from './assets';
+import type { Outfit } from '../cosmetics';
+import { loadOutfit, loadPose, type OutfitAssets } from './assets';
 import { CANVAS, composite, type Eyes, type Mouth } from './face';
 import { Blinker, MouthDriver } from './motion';
 

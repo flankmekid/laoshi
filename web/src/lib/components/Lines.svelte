@@ -26,7 +26,7 @@
 			<div>
 				<p class="zh"><TokenText tokens={line.tokens} {source} /></p>
 				{#if modern && line.modern}<p lang="zh" class="cjk modern">{line.modern}</p>{/if}
-				{#if translated}<p class="muted small">{line.en}</p>{/if}
+				{#if translated && line.en}<p class="muted small">{line.en}</p>{/if}
 			</div>
 			<SpeakButton text={line.zh} name={`Hear line ${index + 1}`} />
 		</li>

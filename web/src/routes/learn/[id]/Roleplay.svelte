@@ -7,9 +7,10 @@
 	import Lines from '$lib/components/Lines.svelte';
 
 	let {
+		lessonId,
 		step,
 		onfinish
-	}: { step: Extract<Step, { kind: 'roleplay' }>; onfinish: (right: boolean) => void } = $props();
+	}: { lessonId: string; step: Extract<Step, { kind: 'roleplay' }>; onfinish: (right: boolean) => void } = $props();
 
 	let turn = $state(0);
 	/** The reply picked in each exchange. */
@@ -32,6 +33,7 @@
 		error = null;
 		try {
 			const { session } = await postJson<{ session: { id: string } }>('/api/chats/roleplay', {
+				lesson_id: lessonId,
 				topic: step.topic,
 				category: step.category
 			});

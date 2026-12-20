@@ -3,6 +3,8 @@ import random
 from app.schemas import ScenarioDraft
 from app.services.prompts import mode_chat, mode_roleplay_opening, mode_scenario_custom, mode_scenario_pool
 from app.services.scenarios import (
+    FIXED_CATEGORIES,
+    POOL_REFILL_THRESHOLD,
     clean_scenario_draft,
     eligible_scenarios,
     pick_scenario,
@@ -106,3 +108,14 @@ def test_scenario_generation_prompts_ask_for_the_same_structure():
     assert "buying tea" in custom
     assert "HSK 2" in custom
     assert "laoshi_role" in custom
+
+
+async def test_every_category_has_enough_authored_beginner_scenes(conn):
+    cur = await conn.execute(
+        "select category, count(*) as n from chat_scenarios "
+        "where user_id is null and hsk_band = 1 group by category"
+    )
+    counts = {row["category"]: row["n"] for row in await cur.fetchall()}
+    assert set(counts) == set(FIXED_CATEGORIES)
+    # Below this a beginner would wait for generated scenes on their first visit.
+    assert min(counts.values()) >= POOL_REFILL_THRESHOLD

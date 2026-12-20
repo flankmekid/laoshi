@@ -10,11 +10,11 @@ service over HTTP and caches audio by `hash(provider, voice, text)`.
 | `local` | Kokoro-82M on CPU | Chinese + English voice sets. Default. |
 | `edge` | edge-tts (Microsoft cloud neural voices) | Cloud fallback. Needs internet and `ffmpeg`. |
 
-A character has one `voice_id`. A mixed sentence is split into Chinese and English runs. Each
-run uses the selected voice if it is for that language, otherwise that provider's default for
-the other language. So a Chinese voice reads English runs with the default English voice
-(`af_heart` for local, `en-US-AriaNeural` for edge) and vice versa. This avoids the common
-problem of a Chinese voice mangling English.
+A character's `voice_id` stores a single voice ID or a pair such as `zm_yunxi|af_bella`
+(Mandarin first, English second). A mixed sentence is split into language runs. Each run
+uses the chosen voice for its language, falling back to the provider default when there
+is no matching selection. Existing single IDs keep working and the entire choice is part
+of the cache key.
 
 Kokoro's model and voice packs download on first start into the `laoshi-tts-models` volume.
 `TTS_PRELOAD=1` (default) warms both language pipelines at startup so the first real reply is

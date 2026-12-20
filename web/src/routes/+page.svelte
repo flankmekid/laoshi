@@ -7,7 +7,8 @@
 	import { avatarState } from '$lib/avatar.svelte';
 	import { nextAction } from '$lib/next';
 	import { sync } from '$lib/offline/sync.svelte';
-	import type { IdleLine, LessonCard, ReviewQueue, Suggestion, Token } from '$lib/types';
+	import type { IdleLine, LessonCard, Progress, ReviewQueue, Suggestion, Token } from '$lib/types';
+	import RewardClaims from '$lib/components/RewardClaims.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Scene from '$lib/components/Scene.svelte';
 	import SpeechBubble from '$lib/components/SpeechBubble.svelte';
@@ -29,11 +30,22 @@
 	let lessons = $state<LessonCard[]>([]);
 	let waiting = $state(0);
 	let planned = $state(false);
+	let rewards = $state.raw<Progress | null>(null);
 	let audioError = $state<string | null>(null);
 
 	let me = $derived(appState.me);
 	let spoken = $derived(thread ?? line);
-	let action = $derived(nextAction(queue, lessons, waiting));
+	let action = $derived(nextAction(queue, lessons, waiting, Math.min(7, (me?.estimate.level ?? 0) + 1)));
+
+	// Refresh after queued offline work has landed. Never delay the main action.
+	$effect(() => {
+		if (!sync.online || sync.pending) return;
+		let stale = false;
+		void quietly<Progress>('/api/progress').then((data) => {
+			if (!stale) rewards = data;
+		});
+		return () => { stale = true; };
+	});
 
 	/** A missing idle line or plan never blocks Home, so failures only leave a gap. */
 	async function quietly<T>(path: string): Promise<T | null> {
@@ -136,6 +148,9 @@
 		{/if}
 	{/snippet}
 	{#snippet below()}
+		<RewardClaims items={rewards?.achievements ?? []} onrefresh={async () => {
+			rewards = await quietly<Progress>('/api/progress');
+		}} />
 		<div class="today" use:enter>
 			<a class="next" class:pending={!planned} href={action.href}>
 				<span>

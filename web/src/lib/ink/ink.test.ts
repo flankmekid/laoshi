@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { compact, pressureOf } from './brush';
+import { appendPoint, compact, pressureOf } from './brush';
 import { COMPONENTS } from './components';
 import { evaluate } from './evaluate';
 import { hanziIn, parseCharacter, type InkStroke, type Point } from './strokes';
@@ -21,6 +21,24 @@ const shaky = ([x, y]: Point): Point => [
 const COMMON = ['人', '口', '水', '月', '亮', '好', '学', '我', '茶', '谢', '喜', '国'];
 
 describe('legibility', () => {
+	it('scores closeness gradually and treats writing from memory as position-independent', () => {
+		const { lines } = character('好');
+		const shifted = write(lines, ([x, y]) => [x + 0.04, y]);
+		expect(evaluate(shifted, lines).score).toBe(100);
+		const aligned = evaluate(shifted, lines, true);
+		expect(aligned.score).toBeGreaterThan(0);
+		expect(aligned.score).toBeLessThan(100);
+		expect(evaluate(write(lines), lines, true).score).toBe(100);
+		expect(evaluate([], lines).score).toBe(0);
+	});
+
+	it('penalizes excess ink even if every stroke is covered', () => {
+		const { lines } = character('月');
+		const report = evaluate(write([...lines, ...lines, ...lines]), lines);
+		expect(report.score).toBeLessThan(50);
+		expect(report.excessInk).toBe(true);
+	});
+
 	it.each(COMMON)('reads a shaky %s', (name) => {
 		const { lines } = character(name);
 		const report = evaluate(write(lines, shaky), lines);
@@ -41,6 +59,7 @@ describe('legibility', () => {
 		const report = evaluate(write(backwards), lines);
 		expect(report.legibility).toBe('clear');
 		expect(report.order).toBe('different');
+		expect(report.score).toBe(100);
 		expect(report.firstMoved).toBe(0);
 	});
 
@@ -57,6 +76,8 @@ describe('legibility', () => {
 		const report = evaluate(write(lines.slice(0, -2)), lines, true);
 		expect(report.legibility).not.toBe('clear');
 		expect(report.missing.length).toBeGreaterThan(0);
+		expect(report.score).toBeLessThan(100);
+		expect(report.missing).toContain(report.weakest);
 	});
 
 	it('rejects another character, a scribble and an empty page', () => {
@@ -68,6 +89,25 @@ describe('legibility', () => {
 		]);
 		expect(evaluate(write([scribble]), lines).legibility).toBe('unclear');
 		expect(evaluate([], lines).legibility).toBe('unclear');
+	});
+});
+
+describe('brush stabilization', () => {
+	it('softens jitter while preserving pressure, the start and the live tip', () => {
+		const stroke: InkStroke = [];
+		appendPoint(stroke, [0.1, 0.5, 0.2]);
+		appendPoint(stroke, [0.2, 0.51, 0.3]);
+		appendPoint(stroke, [0.3, 0.5, 0.4]);
+		expect(stroke[0]).toEqual([0.1, 0.5, 0.2]);
+		expect(stroke[1][1]).toBeCloseTo(0.505, 4);
+		expect(stroke[1][2]).toBe(0.3);
+		expect(stroke[2]).toEqual([0.3, 0.5, 0.4]);
+	});
+
+	it('limits smoothing on a sharp corner', () => {
+		const stroke: InkStroke = [[0, 0, 1], [1, 0, 1]];
+		appendPoint(stroke, [1, 1, 1]);
+		expect(Math.hypot(1 - stroke[1][0], stroke[1][1])).toBeCloseTo(0.006, 5);
 	});
 });
 

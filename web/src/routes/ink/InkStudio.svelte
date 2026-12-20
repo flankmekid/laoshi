@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { appState } from '$lib/app.svelte';
 	import { compact, DEFAULT_INK, type InkSettings } from '$lib/ink/brush';
+	import { available, inkKey, INKS, readInk, SHEETS, type Shop } from '$lib/ink/cosmetics';
 	import { COMPONENTS } from '$lib/ink/components';
 	import { hanziIn, loadCharacter, type Character, type InkStroke } from '$lib/ink/strokes';
 	import type { Outcome } from '$lib/offline/events';
@@ -24,7 +25,7 @@
 		{ mode: 'recall', name: 'From memory' },
 		{ mode: 'free', name: 'Free' }
 	];
-	const SETTINGS_KEY = 'laoshi-ink';
+	let loadedFor = $state<string | null>(null);
 
 	let mode = $state<Mode>('watch');
 	let picked = $state(0);
@@ -73,7 +74,12 @@
 	});
 
 	$effect(() => {
-		localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+		if (!loadedFor || loadedFor !== appState.me?.user.id) return;
+		try {
+			localStorage.setItem(inkKey(loadedFor), JSON.stringify(settings));
+		} catch {
+			// A temporary brush still works with storage disabled.
+		}
 	});
 
 	/** Reading and meaning. Writing works without them. */
@@ -145,12 +151,6 @@
 	}
 
 	onMount(() => {
-		try {
-			const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-			settings = { ...DEFAULT_INK, ...saved };
-		} catch {
-			// Broken settings fall back to the defaults.
-		}
 		void sync.read<ReviewQueue>(QUEUE).then(
 			({ data }) => {
 				const words = [...data.due, ...data.new].map((item) => item.word.hanzi);
@@ -158,12 +158,28 @@
 			},
 			() => {}
 		);
-		void sync.read<{ items: { id: string; owned: boolean }[]; preview: boolean }>('/api/shop').then(
-			({ data }) => {
-				owned = data.items.filter((item) => item.owned || data.preview).map((item) => item.id);
-			},
-			() => {}
-		);
+	});
+
+	$effect(() => {
+		const user = appState.me?.user.id;
+		loadedFor = null;
+		owned = [];
+		settings = { ...DEFAULT_INK };
+		if (!user) return;
+		let stale = false;
+		void sync.read<Shop>('/api/shop')
+			.then(({ data }) => data)
+			.catch(() => sync.recall<Shop>('/api/shop'))
+			.catch(() => undefined)
+			.then((shop) => {
+				if (stale) return;
+				const unlocked = shop ? available(shop) : [];
+				owned = unlocked;
+				settings = readInk(localStorage, user, unlocked);
+				// Don't erase saved cosmetics if ownership couldn't be checked.
+				if (shop) loadedFor = user;
+			});
+		return () => { stale = true; };
 	});
 </script>
 
@@ -349,6 +365,9 @@
 						<option value="ink">Black</option>
 						<option value="cinnabar">Cinnabar</option>
 						<option value="jade">Jade</option>
+						{#each Object.entries(INKS) as [key, label]}
+							{#if owned.includes('ink-' + key)}<option value={key}>{label}</option>{/if}
+						{/each}
 					</select>
 				</label>
 				<label>
@@ -365,17 +384,30 @@
 						<option value="xuan">Xuan</option>
 						<option value="plain">White</option>
 						<option value="night">Night</option>
-						{#if owned.includes('paper-moon')}<option value="moon">Moonlit</option>{/if}
+						{#each Object.entries(SHEETS) as [key, label]}
+							{#if owned.includes('paper-' + key)}<option value={key}>{label}</option>{/if}
+						{/each}
 					</select>
 				</label>
+				{#if owned.some((id) => id.startsWith('seal-'))}
+					<label>
+						Export seal
+						<select class="select" bind:value={settings.seal}>
+							<option value="none">None</option>
+							{#if owned.includes('seal-yue')}<option value="yue">Study 月</option>{/if}
+							{#if owned.includes('seal-spring')}<option value="spring">Spring 春</option>{/if}
+						</select>
+					</label>
+				{/if}
 			</div>
+			<a href="/progress#shop">Browse ink, paper and seals</a>
 		</details>
 	{/if}
 
 	{#if appState.me}
 		<Gallery
 			text={mode === 'free' ? '' : (character ?? '')}
-			seal={owned.includes('seal-yue')}
+			seal={settings.seal}
 			version={galleryVersion}
 		/>
 	{/if}
@@ -423,6 +455,10 @@
 		flex: 1 1 260px;
 		gap: 8px;
 		max-width: 420px;
+	}
+
+	form .btn {
+		flex: none;
 	}
 
 	.modes {

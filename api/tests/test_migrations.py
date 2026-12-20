@@ -63,7 +63,7 @@ def test_v1_data_survives_the_upgrade(postgres, tmp_path):
         )
 
     applied = apply_migrations(uri, MIGRATIONS)
-    assert [name[:4] for name in applied] == ["0010", "0011", "0012", "0013"]
+    assert [name[:4] for name in applied] == ["0010", "0011", "0012", "0013", "0014", "0015", "0016"]
     assert apply_migrations(uri, MIGRATIONS) == []
 
     with psycopg.connect(uri, autocommit=True, row_factory=dict_row) as conn:

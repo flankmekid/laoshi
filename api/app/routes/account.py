@@ -15,6 +15,7 @@ from app.services.memories import forget_all, forget_memory, list_memories, upda
 from app.services.rewards import (
     PurchaseError,
     catalog,
+    claim_achievements,
     monthly_report,
     progress,
     purchase,
@@ -77,6 +78,19 @@ async def read_progress(
     conn: AsyncConnection = Depends(get_conn),
 ) -> dict:
     return await progress(conn, user.id, request.app.state.settings.laoshi_tz)
+
+
+@router.post("/achievements/{target}/claim")
+async def claim(
+    target: str,
+    request: Request,
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    try:
+        return await claim_achievements(conn, user.id, request.app.state.settings.laoshi_tz, target)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unknown achievement") from exc
 
 
 @router.get("/progress/{year}/{month}")

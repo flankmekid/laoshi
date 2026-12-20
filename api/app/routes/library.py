@@ -67,16 +67,28 @@ async def list_lessons(
     user: AuthUser = Depends(current_user), conn: AsyncConnection = Depends(get_conn)
 ) -> dict:
     cur = await conn.execute(
-        "select lesson_id, status, step, completed_at from public.lesson_progress "
+        "select lesson_id, status, step, step_id, completed_at from public.lesson_progress "
         "where user_id = %s",
         (user.id,),
     )
-    progress = {row["lesson_id"]: row for row in await cur.fetchall()}
+    progress = {}
+    for row in await cur.fetchall():
+        lesson = content.lessons().get(row["lesson_id"])
+        if lesson:
+            index = content.step_index(lesson, row["step"], row["step_id"])
+            progress[lesson["id"]] = {
+                "status": row["status"],
+                "step": index,
+                "step_id": lesson["steps"][index]["id"],
+                "part": content.lesson_part(lesson, index),
+                "completed_at": row["completed_at"],
+            }
     return {
         "lessons": [
             {
                 **{k: lesson[k] for k in ("id", "title", "title_zh", "summary", "minutes")},
                 "steps": len(lesson["steps"]),
+                "band": lesson.get("band", 1),
                 "progress": progress.get(lesson["id"]),
             }
             for lesson in content.lessons().values()

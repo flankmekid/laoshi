@@ -2,6 +2,9 @@
 	import { onMount } from 'svelte';
 	import { appState } from '$lib/app.svelte';
 	import { fade } from 'svelte/transition';
+	import { sync } from '$lib/offline/sync.svelte';
+	import { available, type Shop } from '$lib/ink/cosmetics';
+	import Fireflies from './Fireflies.svelte';
 	import { loadManifest, roomAt, roomUrl, type Room } from '$lib/yue/assets';
 
 	let { room }: { room?: Room } = $props();
@@ -11,6 +14,20 @@
 	let hour = $state(new Date().getHours());
 	let still = $state(true);
 	let hidden = $state(false);
+	let fireflies = $state(false);
+
+	$effect(() => {
+		fireflies = false;
+		if (!appState.me) return;
+		let stale = false;
+		void Promise.all([sync.recall<boolean>('room-fireflies'), sync.recall<Shop>('/api/shop')])
+			.then(([active, shop]) => {
+				if (!stale && active && shop) fireflies = available(shop).includes('room-fireflies');
+			})
+			.catch(() => {});
+		return () => { stale = true; };
+	});
+	let desk = $derived(appState.me?.settings.desk ?? 'none');
 	let wanted = $derived(roomAt(room ?? appState.me?.settings.room ?? 'overcast', hour));
 
 	onMount(() => {
@@ -59,7 +76,13 @@
 		{#key shown.src}
 			<div class="plate" class:portrait={shown.upright}
 				in:fade={{ duration: still ? 0 : 650 }} out:fade={{ delay: still ? 0 : 650, duration: 0 }}>
-				<img src={shown.src} alt="" />
+				<img class="scene" src={shown.src} alt="" />
+				{#if desk !== 'none'}
+					<div class="desk {desk} {shown.name}"><img src="/yue/v1/desk/{desk}.webp" alt="" /></div>
+				{/if}
+				{#if fireflies && !hidden}
+					<div class="window"><Fireflies /></div>
+				{/if}
 				{#if !still && !hidden && (shown.name === 'winter' || shown.name === 'rainNight')}
 					<div class="window" class:rain={shown.name === 'rainNight'}>
 						{#each Array(36) as _, i}
@@ -109,6 +132,45 @@
 		clip-path: polygon(0 0, 100% 11%, 100% 90%, 0 100%);
 	}
 
+	/* Stands on the front of the desk. Widths follow each object's real size. */
+	.desk {
+		--size: 1;
+		position: absolute;
+		left: 13.3%;
+		bottom: 18.5%;
+		width: calc(9.5% * var(--size));
+		transform: translateX(-50%);
+	}
+
+	.portrait .desk {
+		left: 20%;
+		bottom: 26.6%;
+		width: calc(17% * var(--size));
+	}
+
+	.desk::before {
+		content: '';
+		position: absolute;
+		inset: auto -4% -3%;
+		height: 14%;
+		border-radius: 50%;
+		background: radial-gradient(closest-side, #1a0f0a99, transparent);
+	}
+
+	.desk img {
+		position: relative;
+		display: block;
+		width: 100%;
+	}
+
+	.brushes { --size: 0.8; }
+	.teapot { --size: 1.35; }
+	.radio { --size: 1.25; }
+	.cat { --size: 1.4; }
+
+	.sunset img { filter: brightness(0.86) sepia(0.22); }
+	.rainNight img { filter: brightness(0.6) saturate(0.85); }
+
 	i {
 		position: absolute;
 		width: 3px;
@@ -130,7 +192,7 @@
 		to { transform: translate(-18px, 70cqh); }
 	}
 
-	img {
+	.scene {
 		display: block;
 		position: absolute;
 		inset: 0;

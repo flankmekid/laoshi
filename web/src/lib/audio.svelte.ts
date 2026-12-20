@@ -23,12 +23,30 @@ export async function speechUrl(text: string): Promise<string> {
 
 class AudioPlayer {
 	effects = $state(true);
+	volume = $state(1);
+	private speechBus: GainNode | null = null;
 	private cueBus: GainNode | null = null;
 
 	restoreEffects() {
 		try {
 			this.effects = localStorage.getItem('laoshi-effects') !== 'off';
+			const volume = localStorage.getItem('laoshi-volume');
+			if (volume !== null) this.applyVolume(Number(volume));
 		} catch { /* Device storage may be disabled. */ }
+	}
+
+	private applyVolume(value: number) {
+		this.volume = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+		if (this.cueBus) this.cueBus.gain.value = this.volume;
+		if (this.speechBus) this.speechBus.gain.value = this.volume;
+		else if (this.audio) this.audio.volume = this.volume;
+	}
+
+	setVolume(value: number) {
+		this.applyVolume(value);
+		try {
+			localStorage.setItem('laoshi-volume', String(this.volume));
+		} catch { /* Keep the preference for this session. */ }
 	}
 
 	setEffects(enabled: boolean) {
@@ -49,6 +67,7 @@ class AudioPlayer {
 			if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
 			// Route around the speech analyser so Yue never mouths UI sounds.
 			const bus = ctx.createGain();
+			bus.gain.value = this.volume;
 			bus.connect(ctx.destination);
 			this.cueBus = bus;
 			const notes = { tap: [540], correct: [659, 880], retry: [392, 330], finish: [523, 659, 784, 1047] };
@@ -83,6 +102,7 @@ class AudioPlayer {
 		if (typeof window === 'undefined') return null;
 		if (!this.audio) {
 			this.audio = new Audio();
+			this.audio.volume = this.volume;
 			this.audio.preload = 'auto';
 			this.audio.addEventListener('ended', () => {
 				this.playing = false;
@@ -113,7 +133,11 @@ class AudioPlayer {
 				this.analyser.fftSize = 1024;
 				this.analyser.smoothingTimeConstant = 0.65;
 				source.connect(this.analyser);
-				this.analyser.connect(this.context.destination);
+				// Apply gain after analysis so quiet playback keeps the same lip sync.
+				this.speechBus = this.context.createGain();
+				this.speechBus.gain.value = this.volume;
+				this.analyser.connect(this.speechBus).connect(this.context.destination);
+				audio.volume = 1;
 				this.data = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
 			} catch {
 				// The element is already connected to a context; keep using it.

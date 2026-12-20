@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { drawPaper, drawStrokes, pressureOf, DEFAULT_INK, type InkSettings } from '$lib/ink/brush';
+	import { appendPoint, drawPaper, drawStrokes, pressureOf, DEFAULT_INK, type InkSettings } from '$lib/ink/brush';
 	import type { Character, InkPoint, InkStroke } from '$lib/ink/strokes';
 
 	let {
@@ -76,7 +76,7 @@
 		const before = live.at(-1)?.[2];
 		// A little smoothing hides sensor noise in the stroke width.
 		const point: InkPoint = [x, y, before === undefined ? pressure : before * 0.6 + pressure * 0.4];
-		live.push(point);
+		appendPoint(live, point);
 		last = { x: event.clientX, y: event.clientY, at: event.timeStamp };
 	}
 
@@ -102,6 +102,9 @@
 
 	function finish(event: PointerEvent) {
 		if (event.pointerId !== pointer) return;
+		if (event.type === 'pointerup' && (event.clientX !== last.x || event.clientY !== last.y)) {
+			extend(event, canvas!.getBoundingClientRect());
+		}
 		pointer = null;
 		const stroke = live;
 		live = [];

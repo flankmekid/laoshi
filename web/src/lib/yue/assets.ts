@@ -1,8 +1,8 @@
+import type { Outfit } from '../cosmetics';
 import type { FaceAtlas } from './face';
 
 const ROOT = '/yue/v1/';
 
-export type Outfit = 'calligraphy' | 'moonlight';
 export type Room = 'auto' | 'overcast' | 'morning' | 'sunset' | 'rainNight' | 'winter';
 
 export function roomAt(room: Room, hour: number): Exclude<Room, 'auto'> {

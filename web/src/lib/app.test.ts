@@ -37,6 +37,8 @@ function me(known: number, learning: number): Me {
 			teacher_messages: true,
 			web_lookup: true,
 			outfit: 'calligraphy',
+			desk: 'none',
+			frame: 'none',
 			room: 'overcast'
 		},
 		character: {

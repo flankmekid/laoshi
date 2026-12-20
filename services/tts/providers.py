@@ -44,9 +44,11 @@ class TTSProvider(ABC):
         self._by_id = {voice.id: voice for voice in self.voices}
 
     def resolve_voice(self, language: str, requested: str | None) -> str:
-        voice = self._by_id.get(requested or "")
-        if voice is not None and voice.language == language:
-            return voice.id
+        # A saved choice can contain one ID (legacy) or a Mandarin|English pair.
+        for candidate in (requested or "").split("|", 1):
+            voice = self._by_id.get(candidate)
+            if voice is not None and voice.language == language:
+                return voice.id
         return self.defaults.get(language) or self.voices[0].id
 
     async def synthesize(self, text: str, voice_id: str | None = None) -> bytes:

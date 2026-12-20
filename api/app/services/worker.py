@@ -13,6 +13,7 @@ from app.services.chat import release_expired
 from app.services.context import build_prompt_context, prompt_materials
 from app.services.extraction import drop_unanswered, extract_session, inactive_chat_sessions
 from app.services.generation import complete_validated
+from app.services.friendship import friendship, guidance
 from app.services.prompts import mode_teacher_thread
 from app.services.sessions import create_session, insert_message
 from app.services.store import get_active_character, get_profile, settings_from_profile
@@ -90,6 +91,7 @@ async def open_teacher_thread(state: Any, conn: AsyncConnection, user_id: str) -
         mode=mode_teacher_thread(due=context.document["targets"]),
         familiarity=settings["familiarity"],
     )
+    system += guidance(await friendship(conn, user_id, character), settings["familiarity"])
     value, tokens, _ = await complete_validated(
         llm=state.llm,
         conn=conn,

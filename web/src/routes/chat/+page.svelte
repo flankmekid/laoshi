@@ -7,6 +7,8 @@
 	import { sync } from '$lib/offline/sync.svelte';
 	import type { ChatHistoryItem } from '$lib/types';
 	import Icon from '$lib/components/Icon.svelte';
+	import Friendship from '$lib/components/Friendship.svelte';
+	import Starters from './Starters.svelte';
 
 	let chats = $state.raw<ChatHistoryItem[]>([]);
 	let query = $state('');
@@ -17,6 +19,7 @@
 	let removing = $state<ChatHistoryItem | null>(null);
 	let dialog = $state<HTMLDialogElement>();
 	let busy = $state(false);
+	let starterVersion = $state(0);
 
 	let name = $derived(appState.me?.character.name ?? 'laoshi');
 
@@ -69,6 +72,7 @@
 		try {
 			await api(`/api/sessions/${chat.id}?forget=${forget}`, { method: 'DELETE' });
 			chats = chats.filter((other) => other.id !== chat.id);
+			starterVersion += 1;
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'That chat could not be deleted.';
 		} finally {
@@ -90,12 +94,16 @@
 			{label('newChat', appState.me?.settings.ui_immersion).main}
 		</button>
 	</header>
+	<Friendship compact />
 	<div class="ways">
 		<a href="/voice"><Icon name="mic" size={20} /> Talk out loud</a>
 		<a href="/chat/topic"><Icon name="lightbulb" size={20} /> Play a scene</a>
 		<a href="/memories"><Icon name="eye" size={20} /> What {name} remembers</a>
 	</div>
 
+	{#key starterVersion}
+		<div hidden={!!query.trim()}><Starters /></div>
+	{/key}
 	<input
 		class="input"
 		type="search"
@@ -183,12 +191,15 @@
 <style>
 	.chats {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 16px;
 		max-width: 780px;
 	}
 
 	header {
 		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
 		align-items: center;
 		justify-content: space-between;
 	}
@@ -222,6 +233,7 @@
 	li > a {
 		flex: 1;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		min-width: 0;
 		padding: 14px 12px 14px 0;
 		text-decoration: none;
@@ -260,6 +272,7 @@
 	li form {
 		display: flex;
 		flex: 1;
+		min-width: 0;
 		gap: 6px;
 		padding: 10px 0;
 	}
@@ -283,6 +296,20 @@
 	}
 
 	@media (max-width: 520px) {
+		.chats {
+			gap: 10px;
+		}
+
+		.ways {
+			gap: 0 16px;
+			font-size: var(--text-sm);
+		}
+
+		li form {
+			flex-wrap: wrap;
+			justify-content: flex-end;
+		}
+
 		li > .small {
 			display: none;
 		}

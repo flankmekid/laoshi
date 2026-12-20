@@ -1,9 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import type { Shop } from '$lib/ink/cosmetics';
+	import CosmeticShop from './CosmeticShop.svelte';
 	import { postJson } from '$lib/api';
 	import { sync } from '$lib/offline/sync.svelte';
 	import type { Progress, Quest, Skill } from '$lib/types';
 	import Icon from '$lib/components/Icon.svelte';
+	import RewardClaims from '$lib/components/RewardClaims.svelte';
 
 	interface Month {
 		month: string;
@@ -16,12 +19,6 @@
 		distinct_characters: number;
 		xp: number;
 	}
-	interface Shop {
-		coins: number;
-		preview: boolean;
-		items: { id: string; title: string; description: string; price: number; owned: boolean }[];
-	}
-
 	const SKILLS: Record<Skill, string> = {
 		recognition: 'Reading words',
 		meaning: 'Meaning',
@@ -89,27 +86,35 @@
 		}
 	}
 
-	onMount(load);
+	onMount(async () => {
+		await load();
+		await tick();
+		if (location.hash === '#achievements') document.getElementById('achievements')?.scrollIntoView();
+	});
 </script>
 
 <svelte:head>
 	<title>Progress · laoshi</title>
 </svelte:head>
 
-{#snippet quests(title: string, items: Quest[])}
-	<section>
+{#snippet quests(title: string, items: Quest[], achievements = false)}
+	<section id={achievements ? 'achievements' : undefined}>
 		<h2 class="section-title">{title}</h2>
+		{#if achievements}
+			<RewardClaims {items} onrefresh={load} />
+		{/if}
 		<ul>
 			{#each items as quest (quest.id)}
 				<li class:finished={quest.done}>
 					<span>{quest.title}</span>
 					{#if quest.done}
-						<span class="small"><Icon name="check" size={16} /> Done</span>
+						<span class="small"><Icon name="check" size={16} />
+							{achievements ? (quest.claimed ? 'Claimed' : 'Ready') : 'Done'}</span>
 					{:else}
 						<progress max={quest.goal} value={quest.progress} aria-label={quest.title}></progress>
 						<span class="small number">{quest.progress} / {quest.goal}</span>
 					{/if}
-					<span class="small muted number">{quest.xp} XP, {quest.coins} coins</span>
+					<span class="small muted number">{quest.xp ? `${quest.xp} XP, ` : ''}{quest.coins} coins</span>
 				</li>
 			{/each}
 		</ul>
@@ -146,10 +151,19 @@
 				{/if}
 			</p>
 			<a href="/study?known=1">Words I know</a>
+			{#if shop}<a href="#shop">Shop · {shop.coins} coins</a>{/if}
+			<a href="#achievements">Achievements and shop</a>
 		</section>
 
 		{@render quests('Today', progress.daily)}
 		{@render quests('This week', progress.weekly)}
+		<section>
+			<h2 class="section-title">Lesson scenes</h2>
+			<p>Earn 10 coins the first time you finish each lesson’s roleplay. Hints and retries count.</p>
+			{#if progress.scenes}
+				<p class="small muted">{progress.scenes} {progress.scenes === 1 ? 'scene' : 'scenes'} completed · {progress.scenes * 10} coins earned</p>
+			{/if}
+		</section>
 
 		<section>
 			<h2 class="section-title">Skills</h2>
@@ -197,37 +211,10 @@
 			{/if}
 		</section>
 
-		{@render quests('Achievements', progress.achievements)}
+		{@render quests('Achievements', progress.achievements, true)}
 
 		{#if shop}
-			<section>
-				<h2 class="section-title">Shop</h2>
-				<p>
-					You have <strong>{shop.coins} coins</strong>. Coins come only from studying and never
-					expire.
-				</p>
-				<ul>
-					{#each shop.items as item (item.id)}
-						<li>
-							<span><strong>{item.title}</strong><br /><span class="small">{item.description}</span></span>
-							{#if item.owned}
-								<span class="small"><Icon name="check" size={16} /> Yours</span>
-							{:else}
-								<button
-									class="btn btn-ghost btn-sm"
-									type="button"
-									disabled={buying !== null || shop.coins < item.price || !sync.online}
-									onclick={() => buy(item.id)}>{item.price} coins</button
-								>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-				{#if shopError}<p class="error-box" role="alert">{shopError}</p>{/if}
-				{#if shop.preview}
-					<p class="muted small">Preview mode is on, so every look can be tried in Customize.</p>
-				{/if}
-			</section>
+			<CosmeticShop {shop} {buying} {buy} {shopError} />
 		{/if}
 	{/if}
 </main>

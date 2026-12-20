@@ -29,11 +29,6 @@
 		onfinish: (outcome: Outcome, strokes: InkStroke[]) => void;
 	} = $props();
 
-	const VERDICT = {
-		clear: 'Easy to read.',
-		uncertain: 'Hard to tell. Compare it yourself.',
-		unclear: 'Parts of the character are missing or out of place.'
-	};
 	const SEEN = { clear: 'success', uncertain: 'uncertain', unclear: 'fail' } as const;
 	const OWN = ['fail', 'partial', 'success', 'success'] as const;
 
@@ -167,12 +162,21 @@
 			</div>
 		{:else}
 			<div class="verdict" role="status">
-				<strong>
-					{report ? VERDICT[report.legibility] : 'Compare your character with this one.'}
-				</strong>
+				{#if report}
+					<strong>Shape match · {report.score}/100</strong>
+					{#if report.missing.length}
+						<span class="muted small">Check the highlighted {report.missing.length === 1 ? 'stroke' : 'strokes'} against your writing.</span>
+					{:else if report.excessInk}
+						<span class="muted small">Try each stroke in one pass without retracing it.</span>
+					{:else if report.score < 90 && report.weakest !== null}
+						<span class="muted small">Compare the length and position of stroke {report.weakest + 1} in the replay.</span>
+					{/if}
+				{:else}
+					<strong>Compare your character with this one.</strong>
+				{/if}
 				{#if report?.order === 'different' && report.firstMoved !== null}
 					<span class="muted small">
-						The usual order differs from stroke {report.firstMoved + 1} on. Yours still reads the same.
+						Stroke order differs from stroke {report.firstMoved + 1} onward. It doesn't affect your score.
 					</span>
 				{/if}
 			</div>

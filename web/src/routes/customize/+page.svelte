@@ -4,6 +4,7 @@
 	import { api, patchJson, postJson, ApiError } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
+	import { selectedVoices, voiceIdFor } from '$lib/voices';
 	import { avatarState } from '$lib/avatar.svelte';
 	import { setThemePreference } from '$lib/theme';
 	import type { ThemePreference, TranslationPreference, Voice } from '$lib/types';
@@ -12,6 +13,7 @@
 	import { PERSONALITY_PRESETS as personalityPresets } from '$lib/personality';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import ProfileFace from '$lib/components/ProfileFace.svelte';
 	import ProfileIcon from '$lib/components/ProfileIcon.svelte';
 	import SignOut from '$lib/components/SignOut.svelte';
 	import Preferences from './Preferences.svelte';
@@ -52,16 +54,17 @@
 	let appMessage = $state<string | null>(null);
 	let appError = $state<string | null>(null);
 	let testingVoice = $state(false);
-	let voiceMessage = $state<string | null>(null);
 	let voiceError = $state<string | null>(null);
 	let savingProfile = $state(false);
 	let profileMessage = $state<string | null>(null);
 	let profileError = $state<string | null>(null);
 
 	let layered = $derived(appState.me?.character.avatar_parts.renderer === 'rig');
-	let filteredVoices = $derived(
-		voices.filter((voice) => !voice.provider || voice.provider === ttsProvider)
-	);
+	// Provider changes belong to the separate Study settings form.
+	let activeProvider = $derived(appState.me?.settings.tts_provider ?? 'local');
+	let filteredVoices = $derived(voices.filter((voice) => !voice.provider || voice.provider === activeProvider));
+	let selected = $derived(selectedVoices(voiceId, filteredVoices));
+	const languages = ['zh', 'en'] as const;
 	let sttProviders = $state<string[]>(['local']);
 
 	$effect(() => {
@@ -133,11 +136,11 @@
 		personality = text;
 	}
 
-	function onTtsProviderChange(provider: string) {
-		ttsProvider = provider;
-		if (voiceId && !voices.some((voice) => voice.provider === provider && voice.id === voiceId)) {
-			voiceId = '';
-		}
+	function chooseVoice(language: 'zh' | 'en', id: string) {
+		voiceId = voiceIdFor({ ...selected, [language]: id });
+		characterMessage = null;
+		voiceError = null;
+		audioPlayer.stop();
 	}
 
 	async function saveCharacter(event?: SubmitEvent) {
@@ -233,21 +236,19 @@
 		}
 	}
 
-	async function testVoice(sample?: string) {
+	async function testVoice(sample: string) {
 		if (testingVoice) return;
 		testingVoice = true;
-		voiceMessage = null;
 		voiceError = null;
 		try {
 			await audioPlayer.unlock();
 			const result = await postJson<{ audio_url: string }>('/api/voice/tts', {
-				text: sample ?? "你好! Let's try a few words together.",
+				text: sample,
 				voice_id: voiceId,
-				provider: ttsProvider
+				provider: activeProvider
 			});
 			const ok = await audioPlayer.play(result.audio_url);
-			if (ok) voiceMessage = sample ? `Playing ${sample}` : 'Playing a mixed English + Chinese sample.';
-			else voiceError = audioPlayer.error ?? 'Audio could not be played.';
+			if (!ok && audioPlayer.error) voiceError = audioPlayer.error;
 		} catch (cause) {
 			voiceError =
 				cause instanceof ApiError ? cause.message : 'Voice is not available right now.';
@@ -314,7 +315,7 @@
 					</div>
 					<div class="profile-preview" aria-hidden="true">
 						<span class="profile-pill">
-							<span class="profile-face"><ProfileIcon name={profileIcon} size={24} /></span>
+							<ProfileFace icon={profileIcon} frame={appState.me?.settings.frame} />
 							<span class="profile-name">{displayName.trim() || 'You'}</span>
 						</span>
 					</div>
@@ -470,33 +471,55 @@
 				</fieldset>
 
 				<div class="field">
-					<label for="voice">Voice</label>
-					<select id="voice" class="select" bind:value={voiceId}>
-						<option value="">Character default</option>
-						{#each filteredVoices as voice (voice.id)}
-							<option value={voice.id}>
-								{voice.name || voice.id}{voice.language ? ` · ${voice.language}` : ''}
-							</option>
-						{/each}
-					</select>
+					{#each languages as language}
+						{@const label = language === 'zh' ? 'Mandarin' : 'English'}
+						{@const options = filteredVoices.filter((voice) => voice.language === language)}
+						<div class="style-block">
+							<label class="style-label" for={'voice-' + language}>{label} voice</label>
+							<div class="voice-picker">
+								<select id={'voice-' + language} class="select" value={selected[language]}
+									disabled={!options.length || testingVoice}
+									onchange={(e) => chooseVoice(language, e.currentTarget.value)}>
+									<option value="">Default</option>
+									{#each options as voice (voice.id)}
+										<option value={voice.id}>{voice.name || voice.id}</option>
+									{/each}
+								</select>
+								<button class="btn btn-ghost btn-sm" type="button" disabled={testingVoice}
+									aria-label={'Preview ' + label + ' voice'}
+									onclick={() => testVoice(language === 'zh' ? '我想买书。' : 'I want to buy a book.')}>
+									<Icon name="volume" size={17} /> Test
+								</button>
+							</div>
+						</div>
+					{/each}
 					<div class="voice-row">
-						<button class="btn btn-ghost btn-sm" type="button" onclick={() => testVoice()} disabled={testingVoice}>
-							<Icon name="volume" size={17} />
-							{testingVoice ? 'Loading…' : 'Test voice'}
-						</button>
-						{#each [['买', 'mǎi'], ['卖', 'mài'], ['我想买书。', '']] as [sample, reading]}
+						{#each [['买', 'mǎi'], ['卖', 'mài']] as [sample, reading]}
 							<button class="btn btn-ghost btn-sm" type="button" disabled={testingVoice}
 								onclick={() => testVoice(sample)}><span lang="zh">{sample}</span> {reading}</button>
 						{/each}
-						{#if voicesError}
-							<span class="hint error-text">{voicesError}</span>
-						{:else if !filteredVoices.length}
-							<span class="hint">
-								No voices available. Check the text-to-speech provider below.
-							</span>
-						{/if}
+						<button class="btn btn-ghost btn-sm" type="button" disabled={testingVoice}
+							onclick={() => testVoice('我想买书。 I want to buy a book.')}>Test both</button>
 					</div>
-					{#if voiceMessage}<p class="saved-msg" role="status">{voiceMessage}</p>{/if}
+					{#if testingVoice}
+						<span class="hint" role="status">Loading preview…</span>
+					{:else if voicesError}
+						<span class="hint error-text">{voicesError}</span>
+					{:else if activeProvider !== ttsProvider}
+						<span class="hint">Save study settings to switch providers here.</span>
+					{:else if !filteredVoices.length}
+						<span class="hint">Check the text-to-speech provider in study settings.</span>
+					{/if}
+					<div class="style-block">
+						<div class="style-row">
+							<label class="style-label" for="volume">App volume</label>
+							<output for="volume">{Math.round(audioPlayer.volume * 100)}%</output>
+						</div>
+						<input type="range" id="volume" min="0" max="100" step="1"
+							value={Math.round(audioPlayer.volume * 100)}
+							oninput={(e) => audioPlayer.setVolume(e.currentTarget.valueAsNumber / 100)} />
+						<span class="hint">Voices, room sounds and feedback. Saved on this device.</span>
+					</div>
 					{#if voiceError}<p class="error-box" role="alert">{voiceError}</p>{/if}
 				</div>
 
@@ -654,7 +677,7 @@
 
 				<div class="field">
 					<label for="tts-provider">Text-to-speech provider</label>
-					<select id="tts-provider" class="select" value={ttsProvider} onchange={(e) => onTtsProviderChange(e.currentTarget.value)}>
+					<select id="tts-provider" class="select" bind:value={ttsProvider}>
 						{#if !providers.includes(ttsProvider)}
 							<option disabled value={ttsProvider}>{ttsProvider} (unavailable)</option>
 						{/if}
@@ -762,17 +785,6 @@
 		font-size: var(--text-sm);
 	}
 
-	.profile-face {
-		display: grid;
-		place-items: center;
-		width: 36px;
-		height: 36px;
-		flex: 0 0 auto;
-		border-radius: 50%;
-		background: var(--solid);
-		color: var(--on-solid);
-	}
-
 	.profile-name {
 		max-width: 180px;
 		overflow: hidden;
@@ -862,6 +874,7 @@
 	}
 
 	.style-fields {
+		min-width: 0;
 		display: grid;
 		gap: 14px;
 		margin: 0;
@@ -938,6 +951,12 @@
 	.segmented button.active {
 		background: var(--solid);
 		color: var(--on-solid);
+	}
+
+	.voice-picker {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 8px;
 	}
 
 	.voice-row {

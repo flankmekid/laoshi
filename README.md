@@ -1,38 +1,51 @@
 # laoshi (老师)
 
-A personal Mandarin learning app for one owner. The centre of the app is a customizable tutor
-character who talks with you in text and optional voice. The character starts mostly in English
-with some Chinese words mixed in, then uses more hanzi as your known vocabulary grows.
+Laoshi is a personal Mandarin tutor for the phone and desktop. Yue mixes Mandarin into
+English conversation and uses more Chinese as your vocabulary grows. You can rename
+the tutor and adjust the teaching style, voice and appearance.
 
-It is a learning app, not a chatbot. Every chat turn serves review, practice, or level progress.
-The source of truth for the build is [PLAN.md](PLAN.md).
+![Home, with Yue at her desk and the next activity](docs/screenshots/home.jpg)
 
-**Status.** Phases 0–4 are implemented in code: auth, schema, seeding, FSRS, the HSK word
-browser and tests, the chat/character, memory, avatar, voice services, reader, PDF import and
-an experimental local tone path. Their acceptance gates are not yet satisfied: those need the
-live Supabase project, the homelab deployment and real use. Q2 (the in-app DeepSeek budget) is
-still open, and the plan's MFA-vs-cloud tone spike has not been completed. See
-[Not built yet](#not-built-yet).
+| Learn | Lesson | Chat |
+| --- | --- | --- |
+| ![The HSK 1 lesson path](docs/screenshots/learn.jpg) | ![Ordering a drink in a lesson roleplay](docs/screenshots/lesson.jpg) | ![Chat with three conversation starters](docs/screenshots/chat.jpg) |
 
-## What is in the app
+| Friendship | Play a scene | Ink |
+| --- | --- | --- |
+| ![Friendship level and stories](docs/screenshots/friendship.jpg) | ![Scene categories](docs/screenshots/scenes.jpg) | ![Stroke order for the character 月](docs/screenshots/ink.jpg) |
 
-- **Home**: the animated laoshi avatar, idle lines that refresh every 20–40 seconds, your HSK
-  estimate and progress, and a profile menu.
-- **Revise**: plain FSRS-5 review, due cards first, then today's new words.
-- **Study**: HSK 3.0 band coverage, a searchable word browser with detail pages, band tests
-  (meaning, reading, listening, word order), the graded reader, and PDF word import.
-- **Chat**: *Review with laoshi* (flashcards with character reactions, then 3–5 graded practice
-  prompts) and *Chat with laoshi* (topic conversations with inline or end-of-session
-  corrections). Both build long-term memories and mistake patterns.
-- **Customize**: character name, personality presets and free text, teaching-style sliders,
-  voice, avatar parts, daily new-word limit, known threshold, and STT/TTS provider.
-- **Voice**: push-to-talk STT, Kokoro TTS (local) with an edge-tts cloud option, lip sync, and
-  listening items. Mixed English/Chinese text switches voices per language run.
-- **Tone check**: after a voice answer in review or chat, each spoken hanzi is scored against its
-  expected tone and shown with a small pitch curve (your contour over the target). Experimental
-  and local-only.
-- **PDF import**: Qwen vision reads a page and returns words to add to your deck.
-- **PWA**: installable on the phone; API responses are never cached by the service worker.
+![Yue in four outfits from the shop, each with a different desk item and room](docs/screenshots/looks.jpg)
+
+## Getting around
+
+- **Home** suggests a next activity and links to speaking practice and your HSK estimate.
+  Collect achievement rewards there when they are ready.
+- **Progress** has daily and weekly quests, achievements and the shop, where coins buy
+  outfits for Yue, things for her desk, profile frames, inks, papers and seals. Coins come
+  only from studying.
+- **Review** starts with due cards. Choose a time budget for a shorter session or follow
+  up with guided practice. FSRS schedules the next review from your recall grades.
+- **Learn** has a path of ten situations for each HSK band, such as ordering food or
+  negotiating rent. New words come two or three at a time, and you can stop at any step.
+  There are also poems, short readings, HSK word lists, band tests, a graded reader and
+  PDF vocabulary import.
+- **Chat** suggests three questions to start from, or you can write your own. Play a scene in
+  one of eleven categories, or speak out loud. Search past chats and check what Yue
+  remembers. You can approve suggested words for review.
+- **Friendship** grows as you talk to Yue and unlocks stories from her life. It never
+  goes down. Writing your own personality for the tutor replaces Yue, stories included.
+- **Notebook** keeps words, sentences, songs and texts. Saving an entry is separate from
+  adding a review card.
+- **Ink** opens from the brush icon. Watch a character, trace it, write from memory
+  or use a blank grid.
+
+For offline study, download materials from Learn while connected. Audio is optional.
+The service worker caches the app and public artwork. Private downloads and pending
+study events live in IndexedDB by account. Sync before signing out so pending work
+reaches the server. AI conversations need a connection.
+
+See the [experience brief](docs/laoshi-experience.md) for product decisions and
+[PLAN.md](PLAN.md) for the original architecture.
 
 ## Architecture
 
@@ -66,6 +79,9 @@ Then open `https://laoshi.apocrypha.ro` (or your `ORIGIN`).
 
 ### Local development, without Docker
 
+To try the app with no accounts or keys, run `uv run python -m scripts.dev_stack` in `api/`.
+It starts a throwaway database, stand-ins for the paid services and the web app on port 5180.
+
 API (needs a Postgres with pgvector; a Supabase dev project is easiest):
 
 ```sh
@@ -98,47 +114,48 @@ factory (the Linux homelab deployment is unaffected).
 
 ## Checks
 
+Run each group from the repository root.
+
 ```sh
-cd api && uv run pytest          # FSRS, code-switching, HSK estimate, test grading, auth, LLM
-cd web && npm run check          # svelte-check
-cd web && npm run build          # adapter-node build
+(cd api && uv run pytest)
+(cd web && npm run check && npm test && npm run build)
 ```
 
-The backend suite currently covers the four systems named in PLAN rule 5 (FSRS scheduling,
-code-switching validator, HSK estimate, test grading) plus auth verification, prompt ordering,
-JSON contracts, tokenization, seed parsing, LLM retry behaviour, and tone-shape/pipeline tests.
-Tests are unit-level; the
-Phase 0 Supabase sign-in and RLS acceptance checks happen against the live project.
+The [API test harness](api/tests/conftest.py) clears live credentials and uses a
+throwaway database. Verify sign-in, device audio and offline sync separately on a
+test deployment.
 
-## Decisions made while building
+## Implementation notes
 
-- **Q1 / HSK bands**: the open 2025 HSK 3.0 list has levels 1–6 and one combined 7–9 list (5,600
-  words). `hsk_band` is 1–6, and `7` means HSK 7–9; the UI renders that as "HSK 7-9". The list is
-  not split into separate 7, 8 and 9 bands because the syllabus does not supply one.
-- **Q2 / DeepSeek budget**: not implemented inside the app yet. Use DeepSeek's own prepaid
-  balance / hard spend limit as the guard. This remains open.
-- **Q3 / mixed-language voice**: the TTS service ships local Kokoro and cloud edge-tts; mixed
-  sentences switch voice per language run. The voice choice is left to the owner after running
-  `services/tts/benchmark.py`.
-- **Q4 / word-order examples**: example sentences come from the HSK 3.0 seed dataset
-  (CC BY 4.0, attributed in `data/hsk/`), not from Tatoeba. Grading is exact against a fixed
-  sentence, no LLM.
-- **Q5 / art template**: the placeholder art uses a 1024×1536 transparent canvas and fixed
-  anchors. Real art can replace files with the same names and manifest; confirm this size before
-  final art.
-- **Database access**: the API connects directly to Postgres with `DATABASE_URL` (the Supabase
+- **HSK bands** follow the open 2025 HSK 3.0 list. Levels 1–6 have separate lists.
+  The combined 7–9 list uses `hsk_band = 7` and appears as “HSK 7–9” in the app.
+- **AI spending** uses a daily target and cap. The API defaults to `DAILY_TARGET_USD=0.05`
+  and `DAILY_CAP_USD=0.15`. Optional calls pause at the target. Metered requests reserve
+  their estimated maximum cost before sending. See [usage.py](api/app/services/usage.py).
+- **Mixed-language speech** uses a voice for each language in a sentence. Compare providers
+  with [the TTS benchmark](services/tts/benchmark.py).
+- **Word order** uses example sentences from the HSK 3.0 seed dataset
+  (CC BY 4.0, attributed in `data/hsk/`). The grader checks for an exact match.
+- **Artwork** includes [Yue](web/static/yue/v1/manifest.json) and
+  [Moonlight](web/static/yue/v1/moonlight/manifest.json). The install icons are
+  drawn from her portrait by [make-icons.py](web/scripts/make-icons.py). Prompts for new
+  outfits and shop items are in [cosmetics-art.md](docs/cosmetics-art.md), and
+  [cut-art.py](web/scripts/cut-art.py) turns the results into app art.
+- **Lessons** live in [lessons.json](api/app/content/lessons.json). Saved progress points to a
+  step's `id`, so steps can be added or moved. Never rename or reuse an `id`.
+- **Database access** goes through the API. It connects to Postgres with `DATABASE_URL` (the Supabase
   session pooler URI), which has service-role-level access, and scopes every query by the
   verified user id. The service role key is not needed. RLS remains enabled on every table for
   anything that talks to Supabase directly.
-- **Embeddings**: `intfloat/multilingual-e5-small` (384 dimensions, `vector(384)`), run locally
+- **Embeddings** use `intfloat/multilingual-e5-small` (384 dimensions, `vector(384)`) locally
   with sentence-transformers. If the model cannot load, the API logs the failure and falls back
   to a deterministic hashed embedding so memory retrieval still works.
-- **Voice providers**: STT defaults to local faster-whisper (cloud fallback is a generic
+- **Speech recognition** defaults to local faster-whisper (cloud fallback is a generic
   OpenAI-compatible `/audio/transcriptions` endpoint). TTS defaults to local Kokoro, with
   edge-tts as cloud fallback.
-- **Phase 4 tone scoring**: the first local cut uses faster-whisper word timestamps,
-  praat-parselmouth pitch extraction and contour rules. It is not the plan's MFA alignment and
-  not a cloud pronunciation API; that comparison remains a spike to run with real recordings.
+- **Experimental tone scoring** uses faster-whisper word timestamps,
+  praat-parselmouth pitch extraction and contour rules. Comparison with MFA alignment and a
+  cloud pronunciation API still needs real recordings.
   Tone reports are ephemeral and require local STT. See [docs/TONE.md](docs/TONE.md).
 
 ## Data and licences
@@ -147,24 +164,6 @@ Phase 0 Supabase sign-in and RLS acceptance checks happen against the live proje
 - CC-CEDICT: CC BY-SA 4.0, maintained by MDBG and its editors.
 - Full attribution, transformation notes and licence files are in [data/hsk/README.md](data/hsk/README.md).
 
-## An earlier prototype
+## Earlier prototype
 
-The previous laoshi build (FastAPI + Jinja/HTMX + SQLite, Cloudflare Access, FSRS-6, local
-SenseVoice voice) is preserved in git at tag `legacy-v0`. The build in the working tree follows
-the new plan through phase 4: SvelteKit + Supabase + the character, memory, avatar, voice,
-reader, PDF-import and experimental tone-check work.
-
-## Not built yet
-
-- **Tone scoring validation and the MFA-vs-cloud spike.** Section 9 of PLAN.md starts with a
-  time-boxed spike comparing local MFA + parselmouth with a cloud pronunciation-assessment API.
-  The local path described in [docs/TONE.md](docs/TONE.md) is an interim substitute: it uses
-  Whisper word timings, not MFA. It has been checked against synthetic contours and a fake
-  microphone, not real learner recordings, and the tone rules are heuristic. The plan's spike
-  comparison is still open.
-- **Q2, the DeepSeek monthly budget.** There is no in-app token counter or hard limit. The
-  DeepSeek console's prepaid balance/spend limit is the guard for now.
-- **Live acceptance checks.** Phase 0's phone/laptop sign-in and second-account isolation, the
-  seven days of real review use behind the HSK estimate, the voice benchmarks, and a full
-  voice review on the phone all happen after the owner deploys. The code has unit and local
-  integration checks, but not these live ones.
+The `legacy-v0` tag preserves the FastAPI, Jinja/HTMX and SQLite prototype.

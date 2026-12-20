@@ -276,26 +276,29 @@
 <style>
 	.notebook {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 18px;
 		max-width: 820px;
 	}
 
 	header {
 		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
 		align-items: center;
 		justify-content: space-between;
 	}
 
 	.filters {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 10px;
 	}
 
 	.kinds {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 4px;
-		overflow-x: auto;
-		scrollbar-width: none;
 	}
 
 	.kinds button {
@@ -312,6 +315,28 @@
 	.kinds button[aria-pressed='true'] {
 		border-color: var(--cinnabar);
 		color: var(--ink);
+	}
+
+	@media (max-width: 520px) {
+		.notebook {
+			gap: 12px;
+		}
+
+		.kinds {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 0 4px;
+		}
+
+		.kinds button {
+			padding: 0;
+			font-size: var(--text-sm);
+		}
+
+		.kinds button[aria-pressed='true'] {
+			background: color-mix(in srgb, var(--cinnabar) 8%, transparent);
+			border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+		}
 	}
 
 	form {

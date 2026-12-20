@@ -3,7 +3,8 @@
 	import { pushState } from '$app/navigation';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { loadCharacter, type Character } from '$lib/ink/strokes';
-	import type { Lesson, Step } from '$lib/lesson';
+	import { stepAt, wordGroups, type Lesson, type Step } from '$lib/lesson';
+	import { bandName } from '$lib/format';
 	import { sync } from '$lib/offline/sync.svelte';
 	import { tokenOf } from '$lib/script';
 	import type { LessonCard, Skill } from '$lib/types';
@@ -21,26 +22,34 @@
 	let error = $state<string | null>(null);
 	let at = $state(0);
 	let finished = $state(false);
-	/** Scored steps, by position. Skipped ones are absent. */
+	/** Scored steps, by step id. Skipped ones are absent. */
 	let results = $state<Record<string, boolean>>({});
 	let model = $state.raw<Character | null>(null);
 	let writing = $state(false);
 	let questionsLeft = $state(0);
 
 	let step = $derived(lesson?.steps[at]);
+	let key = $derived(step?.id ?? String(at));
+	/** Between two parts, where stopping is a fine idea. */
+	let resting = $state(false);
+	let parts = $derived(lesson?.steps.flatMap((item) => item.part ?? []) ?? []);
+	let part = $derived(lesson?.steps.slice(0, at + 1).filter((item) => item.part).length ?? 0);
+	let group = $state(0);
+	let groups = $derived(lesson && step?.kind === 'words' ? wordGroups(lesson.words, step.words) : []);
 	let scored = $derived(Object.values(results));
 	let waiting = $derived(
 		step !== undefined &&
 			(step.kind === 'reading'
 				? questionsLeft > 0
 				: ['choose', 'listen', 'order', 'write', 'roleplay'].includes(step.kind) &&
-					results[at] === undefined)
+					results[key] === undefined)
 	);
 
 	async function load(id: string) {
 		error = null;
 		lesson = null;
 		finished = false;
+		resting = false;
 		results = {};
 		try {
 			const [{ data }, { data: path }] = await Promise.all([
@@ -48,11 +57,11 @@
 				sync.read<{ lessons: LessonCard[] }>('/api/lessons')
 			]);
 			// This device may be further than the server when it worked offline.
-			const here = (await sync.recall<number>(`lesson:${id}`)) ?? 0;
+			const here = await sync.recall<string | number>(`lesson:${id}`);
 			const progress = path.lessons.find((item) => item.id === id)?.progress;
-			const there = progress?.status === 'started' ? progress.step : 0;
+			const there = progress?.status === 'started' ? (progress.step_id ?? progress.step) : undefined;
 			lesson = data;
-			enter(Math.min(Math.max(here, there), data.steps.length - 1));
+			enter(Math.max(stepAt(data, here), stepAt(data, there)));
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'This lesson could not be opened.';
 		}
@@ -66,6 +75,7 @@
 
 	function enter(index: number) {
 		at = index;
+		group = 0;
 		writing = false;
 		model = null;
 		const next = lesson!.steps[index];
@@ -80,14 +90,14 @@
 	}
 
 	function save(status: 'started' | 'skipped' | 'complete') {
-		void sync.remember(`lesson:${lesson!.id}`, status === 'started' ? at : 0);
+		void sync.remember(`lesson:${lesson!.id}`, status === 'started' ? (step!.id ?? at) : 0);
 		void sync.record({
-			lesson: { lesson_id: lesson!.id, step: at, status, results: { ...results } }
+			lesson: { lesson_id: lesson!.id, step: at, step_id: step!.id, status, results: { ...results } }
 		});
 	}
 
 	function evidence(skill: Skill, hanzi: string, right: boolean) {
-		results[at] = right;
+		results[key] = right;
 		void sync.record({
 			attempt: { skill, source: 'lesson', result: right ? 'success' : 'fail', hanzi }
 		});
@@ -95,6 +105,11 @@
 
 	function next() {
 		audioPlayer.stop();
+		if (group + 1 < groups.length) {
+			group += 1;
+			scrollTo({ top: 0 });
+			return;
+		}
 		if (at === lesson!.steps.length - 1) {
 			audioPlayer.cue('finish');
 			finished = true;
@@ -103,6 +118,16 @@
 		audioPlayer.cue('tap');
 		enter(at + 1);
 		save('started');
+		resting = !!step?.part;
+	}
+
+	function back() {
+		audioPlayer.stop();
+		if (group > 0) group -= 1;
+		else {
+			enter(at - 1);
+			group = Math.max(0, groups.length - 1);
+		}
 	}
 
 	const title = (item: Step) => ('title' in item ? item.title : '');
@@ -118,7 +143,8 @@
 			<Icon name="x" size={22} />
 		</a>
 		{#if lesson && !finished}
-			<progress max={lesson.steps.length} value={at} aria-label="Progress"></progress>
+			<progress max={lesson.steps.length} value={at + group / Math.max(1, groups.length)} aria-label="Progress"></progress>
+			<span class="small muted">{at + 1} / {lesson.steps.length}</span>
 			<button class="btn btn-quiet btn-icon" type="button" aria-label="Practice handwriting"
 				onclick={() => pushState('', { ...page.state, practiceText: step?.kind === 'write' ? step.character : '' })}>
 				<Icon name="brush" size={21} />
@@ -158,9 +184,22 @@
 				>
 			</div>
 		</section>
+	{:else if resting}
+		<section class="body rise-in">
+			<p class="small muted">Part {part - 1} of {parts.length} done</p>
+			<h1 class="page-title">Next: {step.part}</h1>
+			<p>Your place is saved, so this is a good spot to stop.</p>
+			<div class="row wrap">
+				<button class="btn btn-primary" type="button" onclick={() => (resting = false)}>Keep going</button>
+				<a class="btn btn-ghost" href="/learn">Stop here</a>
+			</div>
+		</section>
 	{:else}
 		{#key at}
 			<section class="body rise-in">
+				{#if parts.length}
+					<p class="small muted">Part {part} of {parts.length} · {parts[part - 1]}</p>
+				{/if}
 				{#if at === 0}
 					<h1 class="page-title">{lesson.title_zh} <small>{lesson.title}</small></h1>
 				{/if}
@@ -171,13 +210,19 @@
 
 				{#if step.kind === 'words'}
 					<p>{step.note}</p>
+					{#if groups.length > 1}
+						<p class="small muted" role="status">Set {group + 1} of {groups.length}</p>
+					{/if}
 					<ul class="words">
-						{#each lesson.words as word (word.id)}
+						{#each groups[group] ?? [] as word (word.id)}
 							<li>
 								<button type="button" onclick={() => wordPopup.show(tokenOf(word))}>
 									<span lang="zh" class="cjk">{word.hanzi}</span>
 									<span>{word.pinyin}</span>
-									<span class="muted small">{word.meanings[0]}</span>
+									<span class="muted small">
+										{word.meanings[0]}{#if (word.hsk_band ?? 0) > (lesson.band ?? 7)}
+											· {bandName(word.hsk_band!)} word{/if}
+									</span>
 								</button>
 								<SpeakButton text={word.hanzi} name={`Hear ${word.hanzi}`} />
 							</li>
@@ -212,12 +257,12 @@
 								Write it from memory
 							</button>
 						</div>
-					{:else if results[at] === undefined}
+					{:else if results[key] === undefined}
 						<WriteCharacter
 							{character}
 							word={lesson.words.find((word) => word.hanzi === step.word)}
 							onfinish={(outcome, strokes) => {
-								results[at] = outcome.result === 'success';
+								results[key] = outcome.result === 'success';
 								void sync.record({
 									attempt: { ...outcome, skill: 'handwriting', source: 'lesson', character }
 								});
@@ -253,7 +298,10 @@
 						{/each}
 					</ul>
 				{:else if step.kind === 'roleplay'}
-					<Roleplay {step} onfinish={(right) => (results[at] = right)} />
+					<Roleplay {step} lessonId={lesson.id} onfinish={(right) => {
+						results[key] = right;
+						save('started');
+					}} />
 				{:else if step.kind === 'recap'}
 					<h2 class="section-title">What to keep</h2>
 					<ul class="points">
@@ -263,11 +311,11 @@
 			</section>
 		{/key}
 		<footer>
-			{#if at > 0}
-				<button class="btn btn-quiet" type="button" onclick={() => enter(at - 1)}>Back</button>
+			{#if at > 0 || group > 0}
+				<button class="btn btn-quiet" type="button" onclick={back}>Back</button>
 			{/if}
 			<button class="btn {waiting ? 'btn-quiet' : 'btn-primary'} next" type="button" onclick={next}>
-				{waiting ? 'Skip' : at === lesson.steps.length - 1 ? 'Finish' : 'Next'}
+				{waiting ? 'Skip' : group + 1 < groups.length ? 'Next set' : at === lesson.steps.length - 1 ? 'Finish' : 'Next'}
 			</button>
 		</footer>
 	{/if}
@@ -293,6 +341,7 @@
 
 	progress {
 		flex: 1;
+		min-width: 0;
 	}
 
 	.wait {

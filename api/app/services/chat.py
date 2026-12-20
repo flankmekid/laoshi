@@ -33,6 +33,7 @@ from app.services.context import (
     prompt_materials,
 )
 from app.services.corrections import guard_corrections
+from app.services.friendship import complete_exchange, friendship, guidance
 from app.services.learning import Evidence, record_evidence
 from app.services.llm import LLMError, LLMFormatError, ProviderHTTPError, parse_json_object
 from app.services.prompts import (
@@ -424,11 +425,14 @@ class ChatEngine:
         if error and status == "interrupted" and error["code"] == "reply_failed":
             error["detail"] = "The reply was cut off. Write again to go on."
         async with self._state.db.pool.connection() as conn:
-            await conn.execute(
-                "update public.chat_turns set status = %s, error = %s, finished_at = now() "
-                "where id = %s",
-                (status, error["code"] if error else None, turn_id),
-            )
+            if error is None:
+                await complete_exchange(conn, turn_id, self._state.settings.laoshi_tz)
+            else:
+                await conn.execute(
+                    "update public.chat_turns set status = %s, error = %s, finished_at = now() "
+                    "where id = %s and status = 'streaming'",
+                    (status, error["code"], turn_id),
+                )
             messages = await turn_messages(conn, turn_id)
         kind = {"type": "error", **error} if error else {"type": "done"}
         await turn.emit({**kind, "status": status, "messages": messages})
@@ -503,7 +507,8 @@ class ChatEngine:
                 (done.expression, reply.bubbles[max(reply.bubbles)]["id"]),
             )
             if learner is not None:
-                await self._annotate(conn, user_id, session_id, learner, done, character)
+                await self._annotate(conn, user_id, session_id, learner, done, character,
+                                     casual=session["mode"] == "free")
 
     async def _look_up(self, text: str, turn: LiveTurn) -> list[dict[str, Any]]:
         try:
@@ -560,6 +565,8 @@ class ChatEngine:
             mode=f"{mode}\n\n{CHAT_LINE_FORMAT}",
             familiarity=settings["familiarity"],
         )
+        if session["mode"] == "free":
+            system += guidance(await friendship(conn, user_id, character), settings["familiarity"])
         if session["rolling_summary"]:
             system += f"\n\n## Earlier in this chat\n{session['rolling_summary']}"
         request: list[dict[str, Any]] = [{"role": "system", "content": system}]
@@ -694,6 +701,8 @@ class ChatEngine:
         learner: dict[str, Any],
         done: ChatDone,
         character: dict[str, Any],
+        *,
+        casual: bool = False,
     ) -> None:
         """Attach corrections and tips to the learner's own message, and note the evidence."""
         corrections: list[dict[str, Any]] = []
@@ -704,7 +713,10 @@ class ChatEngine:
                 for c in guard_corrections(done.corrections[:2], learner["text"])
                 if c["original"] and CJK_CHAR.search(c["corrected"])
             ]
-            tips = [tip.model_dump() for tip in done.tips[:1] if CJK_CHAR.search(tip.text)]
+            if casual:
+                corrections = corrections[:1]
+            else:
+                tips = [tip.model_dump() for tip in done.tips[:1] if CJK_CHAR.search(tip.text)]
         await conn.execute(
             "update public.messages set extra = extra || %s::jsonb where id = %s",
             (

@@ -1,0 +1,122 @@
+[
+  {"subject":"breakfast","label":"Breakfast","hanzi":"早餐","group":"Everyday life","keywords":["breakfast","早饭","鸡蛋"],"starts":[
+    {"id":"breakfast-0","subject":"breakfast","zh":"你早上吃什么？","en":"What's for breakfast?","reply":"我吃鸡蛋。"},
+    {"id":"breakfast-1","subject":"breakfast","zh":"我喜欢喝热豆浆。你呢？","en":"I like hot soy milk. How about you?","reply":"我喜欢喝牛奶。"},
+    {"id":"breakfast-2","subject":"breakfast","zh":"火车快开了！你带什么早饭上车？","en":"Our train is leaving. What breakfast would you take along?","reply":"我带两个包子。"}
+  ]},
+  {"subject":"routines","label":"Routines","hanzi":"日常","group":"Everyday life","keywords":["routine","morning","起床"],"starts":[
+    {"id":"routines-0","subject":"routines","zh":"你几点起床？","en":"When do you get up?","reply":"我七点起床。"},
+    {"id":"routines-1","subject":"routines","zh":"我早上总找不到钥匙。你的钥匙放哪儿？","en":"I always lose my keys in the morning. Where do yours go?","reply":"我放在门口。"},
+    {"id":"routines-2","subject":"routines","zh":"什么事值得你早起一小时？","en":"What would get you up an hour earlier?","reply":"为了看日出，我愿意早起。"}
+  ]},
+  {"subject":"weather","label":"Weather","hanzi":"天气","group":"Everyday life","keywords":["rain","weather","下雨","雪"],"starts":[
+    {"id":"weather-0","subject":"weather","zh":"你喜欢下雨吗？","en":"Do you like rain?","reply":"我喜欢下雨。"},
+    {"id":"weather-1","subject":"weather","zh":"天冷了，我想喝茶。你想喝什么？","en":"It's cold. I'd like tea. What would you like?","reply":"我要热水。"},
+    {"id":"weather-2","subject":"weather","zh":"雨还没停。咱们跑回去，还是再等十分钟？","en":"Still raining. Run home or wait ten minutes?","reply":"再等一会儿吧。"}
+  ]},
+  {"subject":"pets","label":"Pets","hanzi":"宠物","group":"Everyday life","keywords":["pet","cat","dog","猫","狗"],"starts":[
+    {"id":"pets-0","subject":"pets","zh":"你喜欢猫还是狗？","en":"Cats or dogs?","reply":"我喜欢猫。"},
+    {"id":"pets-1","subject":"pets","zh":"小猫在门口睡着了。给它取个名字吧？","en":"A kitten fell asleep by the door. What should we name it?","reply":"叫它小白吧。"},
+    {"id":"pets-2","subject":"pets","zh":"室友怕猫，你怎么说服他养猫？","en":"How would you persuade a nervous roommate to adopt a cat?","reply":"可以先跟小猫玩几天。"}
+  ]},
+  {"subject":"introductions","label":"Introductions","hanzi":"认识","group":"Friends and campus","keywords":["meet","friend","朋友","名字"],"starts":[
+    {"id":"introductions-0","subject":"introductions","zh":"我怎么称呼你？","en":"What should I call you?","reply":"叫我小李吧。"},
+    {"id":"introductions-1","subject":"introductions","zh":"我刚来这里。附近有什么好玩的？","en":"I just moved here. What's fun nearby?","reply":"学校旁边有个公园。"},
+    {"id":"introductions-2","subject":"introductions","zh":"聚会上谁都不认识，你怎么开口？","en":"How do you break the ice at a party full of strangers?","reply":"你好，你也认识小王吗？"}
+  ]},
+  {"subject":"clubs","label":"Clubs","hanzi":"社团","group":"Friends and campus","keywords":["club","社团","学校"],"starts":[
+    {"id":"clubs-0","subject":"clubs","zh":"你喜欢唱歌还是跳舞？","en":"Singing or dancing?","reply":"我喜欢唱歌。"},
+    {"id":"clubs-1","subject":"clubs","zh":"我想参加电影社。你想加入哪个社团？","en":"I'd join the film club. What about you?","reply":"我想参加摄影社。"},
+    {"id":"clubs-2","subject":"clubs","zh":"社团只剩一百块，活动怎么办？","en":"Our club has 100 yuan left. What event can we run?","reply":"去公园野餐吧。"}
+  ]},
+  {"subject":"roommates","label":"Roommates","hanzi":"室友","group":"Friends and campus","keywords":["roommate","宿舍"],"starts":[
+    {"id":"roommates-0","subject":"roommates","zh":"你和谁一起住？","en":"Who do you live with?","reply":"我跟朋友一起住。"},
+    {"id":"roommates-1","subject":"roommates","zh":"冰箱里只剩一个鸡蛋。咱们怎么分？","en":"One egg left in the fridge. How do we split it?","reply":"一起做炒饭吧。"},
+    {"id":"roommates-2","subject":"roommates","zh":"半夜室友还在弹吉他，你怎么跟他说？","en":"Your roommate plays guitar at midnight. What do you say?","reply":"明天再弹，好吗？"}
+  ]},
+  {"subject":"exams","label":"Exams","hanzi":"考试","group":"Friends and campus","keywords":["exam","study","学习"],"starts":[
+    {"id":"exams-0","subject":"exams","zh":"你喜欢在哪儿学习？","en":"Where do you like to study?","reply":"我喜欢在家学习。"},
+    {"id":"exams-1","subject":"exams","zh":"我考试前喜欢散步。你怎么放松？","en":"I walk before a test. How do you relax?","reply":"我会听音乐。"},
+    {"id":"exams-2","subject":"exams","zh":"明天考试，今晚该早睡还是多复习？","en":"Test tomorrow. Sleep early or do more revision?","reply":"我会早点睡，明早再看。"}
+  ]},
+  {"subject":"songs","label":"Songs","hanzi":"歌曲","group":"Music and stories","keywords":["song","music","singer","音乐","听歌"],"starts":[
+    {"id":"songs-0","subject":"songs","zh":"你喜欢听什么歌？","en":"What songs do you like?","reply":"我喜欢听老歌。"},
+    {"id":"songs-1","subject":"songs","zh":"回家的路上只能听一首歌，你选哪首？","en":"One song for the ride home. What's playing?","reply":"我选《甜蜜蜜》。"},
+    {"id":"songs-2","subject":"songs","zh":"我更在意旋律。歌词对你有多重要？","en":"Melody comes first for me. How much do lyrics matter to you?","reply":"歌词能让我想起很多事。"}
+  ]},
+  {"subject":"films","label":"Films","hanzi":"电影","group":"Music and stories","keywords":["film","movie","cinema"],"starts":[
+    {"id":"films-0","subject":"films","zh":"你想看什么电影？","en":"What film are you in the mood for?","reply":"我想看喜剧。"},
+    {"id":"films-1","subject":"films","zh":"我喜欢一个人看电影。你呢？","en":"I like going to the cinema alone. Do you?","reply":"我喜欢跟朋友一起看。"},
+    {"id":"films-2","subject":"films","zh":"哪部电影的结局让你想重写？","en":"Which film ending would you rewrite?","reply":"我想给那部爱情片换个结局。"}
+  ]},
+  {"subject":"games","label":"Games","hanzi":"游戏","group":"Music and stories","keywords":["game","gaming","玩"],"starts":[
+    {"id":"games-0","subject":"games","zh":"你玩什么游戏？","en":"What games do you play?","reply":"我喜欢下棋。"},
+    {"id":"games-1","subject":"games","zh":"我总想再玩一局。你怎么决定什么时候停？","en":"I always want one more round. When do you call it a night?","reply":"我十点就停。"},
+    {"id":"games-2","subject":"games","zh":"能去游戏里住两天，你会去哪儿？","en":"Which game would you live in for a weekend?","reply":"我想去一个能飞的世界。"}
+  ]},
+  {"subject":"books","label":"Books","hanzi":"书籍","group":"Music and stories","keywords":["book","novel","看书","小说"],"starts":[
+    {"id":"books-0","subject":"books","zh":"你喜欢看书吗？","en":"Do you like reading?","reply":"我每天都看书。"},
+    {"id":"books-1","subject":"books","zh":"我买书先看第一页。你先看什么？","en":"I read page one before buying a book. What do you check first?","reply":"我先看目录。"},
+    {"id":"books-2","subject":"books","zh":"如果能请书里的人吃饭，你会请谁？","en":"Which character from a book would you invite to dinner?","reply":"我想请孙悟空吃饭。"}
+  ]},
+  {"subject":"trains","label":"Trains","hanzi":"火车","group":"Out and about","keywords":["train","subway","地铁"],"starts":[
+    {"id":"trains-0","subject":"trains","zh":"你坐过火车吗？","en":"Have you taken a train?","reply":"坐过。"},
+    {"id":"trains-1","subject":"trains","zh":"我喜欢靠窗坐。你坐哪边？","en":"I like the window seat. Where do you sit?","reply":"我喜欢靠过道。"},
+    {"id":"trains-2","subject":"trains","zh":"下一站有饺子，要不要下车吃一顿再走？","en":"Get off at the next stop for dumplings and take a later train?","reply":"好啊，下一班几点？"}
+  ]},
+  {"subject":"street-food","label":"Street food","hanzi":"小吃","group":"Out and about","keywords":["noodles","dumpling","snack","面条","饺子"],"starts":[
+    {"id":"street-food-0","subject":"street-food","zh":"你想吃什么？","en":"What would you like to eat?","reply":"我要一碗面。"},
+    {"id":"street-food-1","subject":"street-food","zh":"米饭卖完了，换成面条可以吗？","en":"We're out of rice. Can we switch to noodles?","reply":"可以，不要辣。"},
+    {"id":"street-food-2","subject":"street-food","zh":"排队最长的摊子就一定好吃吗？","en":"Does the longest queue mean the best food?","reply":"不一定，可能只是做得慢。"}
+  ]},
+  {"subject":"shopping","label":"Shopping","hanzi":"购物","group":"Out and about","keywords":["shop","buy","clothes","买","东西"],"starts":[
+    {"id":"shopping-0","subject":"shopping","zh":"你今天想买什么？","en":"What's on your shopping list?","reply":"我想买鞋。"},
+    {"id":"shopping-1","subject":"shopping","zh":"这件太大了。你会怎么问店员？","en":"This one's too big. What would you ask the shop assistant?","reply":"有小一点的吗？"},
+    {"id":"shopping-2","subject":"shopping","zh":"便宜的鞋只穿一年，你愿意多花多少钱买耐穿的？","en":"Cheap shoes last a year. How much extra would you pay for durability?","reply":"多花一百块也行。"}
+  ]},
+  {"subject":"exploring","label":"Exploring","hanzi":"旅行","group":"Out and about","keywords":["travel","trip","city","城市","北京"],"starts":[
+    {"id":"exploring-0","subject":"exploring","zh":"你想去哪儿？","en":"Where would you like to go?","reply":"我想去北京。"},
+    {"id":"exploring-1","subject":"exploring","zh":"地图上没有这条小路。进去看看吗？","en":"This lane isn't on the map. Shall we explore?","reply":"走吧，别走太远。"},
+    {"id":"exploring-2","subject":"exploring","zh":"只有半天，你会带外地朋友去哪儿？","en":"You have half a day to show a visitor around. Where do you go?","reply":"我会带他去老城区。"}
+  ]},
+  {"subject":"coding","label":"Coding","hanzi":"编程","group":"Making things","keywords":["code","coding","software","computer","电脑","程序"],"starts":[
+    {"id":"coding-0","subject":"coding","zh":"你每天用电脑吗？","en":"Do you use a computer every day?","reply":"每天都用。"},
+    {"id":"coding-1","subject":"coding","zh":"我想做个小工具。你最想省掉哪件麻烦事？","en":"I'm building a little tool. What chore should it handle?","reply":"帮我整理照片吧。"},
+    {"id":"coding-2","subject":"coding","zh":"程序改了两次才跑起来，问题出在哪儿？","en":"It took two fixes to get the program running. What went wrong?","reply":"我把文件名写错了。"}
+  ]},
+  {"subject":"photography","label":"Photography","hanzi":"摄影","group":"Making things","keywords":["photo","camera","拍照"],"starts":[
+    {"id":"photography-0","subject":"photography","zh":"你喜欢拍什么？","en":"What do you like photographing?","reply":"我喜欢拍花。"},
+    {"id":"photography-1","subject":"photography","zh":"我喜欢拍雨后的街道。你喜欢什么时候拍照？","en":"I like streets after rain. When do you take photos?","reply":"我喜欢日落的时候。"},
+    {"id":"photography-2","subject":"photography","zh":"只能留一张旅行照片，你选哪一张？","en":"You can keep one travel photo. Which one?","reply":"我会留下那张全家福。"}
+  ]},
+  {"subject":"cooking","label":"Cooking","hanzi":"做饭","group":"Making things","keywords":["cook","recipe","kitchen","菜"],"starts":[
+    {"id":"cooking-0","subject":"cooking","zh":"你会做什么菜？","en":"What can you cook?","reply":"我会做炒饭。"},
+    {"id":"cooking-1","subject":"cooking","zh":"我做的汤太咸了。怎么办？","en":"My soup is too salty. What can I do?","reply":"加点水吧。"},
+    {"id":"cooking-2","subject":"cooking","zh":"朋友不吃肉，你会怎么改一道拿手菜？","en":"How would you adapt your signature dish for a vegetarian?","reply":"我会用豆腐代替肉。"}
+  ]},
+  {"subject":"drawing","label":"Drawing","hanzi":"画画","group":"Making things","keywords":["draw","art","painting","画"],"starts":[
+    {"id":"drawing-0","subject":"drawing","zh":"你喜欢什么颜色？","en":"What's your favorite color?","reply":"我喜欢蓝色。"},
+    {"id":"drawing-1","subject":"drawing","zh":"我把猫画得像老虎。你觉得该改哪儿？","en":"My cat drawing looks like a tiger. What should I change?","reply":"把耳朵画小一点吧。"},
+    {"id":"drawing-2","subject":"drawing","zh":"只用一种颜色，怎么画出夏天的感觉？","en":"How would you paint summer in a single color?","reply":"我会用绿色画树荫。"}
+  ]},
+  {"subject":"festivals","label":"Festivals","hanzi":"节日","group":"Culture and opinions","keywords":["festival","holiday","春节","过年"],"starts":[
+    {"id":"festivals-0","subject":"festivals","zh":"过年你吃什么？","en":"What do you eat at New Year?","reply":"我们吃饺子。"},
+    {"id":"festivals-1","subject":"festivals","zh":"我最喜欢看花灯。你喜欢怎么过节？","en":"I love lantern displays. How do you celebrate?","reply":"我喜欢跟家人聚餐。"},
+    {"id":"festivals-2","subject":"festivals","zh":"如果能放一天假庆祝小事，你想庆祝什么？","en":"Invent a holiday for something small. What would you celebrate?","reply":"我想庆祝春天的第一朵花。"}
+  ]},
+  {"subject":"poetry","label":"Poetry","hanzi":"诗歌","group":"Culture and opinions","keywords":["poem","poetry","诗"],"starts":[
+    {"id":"poetry-0","subject":"poetry","zh":"你喜欢月亮吗？","en":"Do you like the moon?","reply":"我喜欢看月亮。"},
+    {"id":"poetry-1","subject":"poetry","zh":"我觉得雨声像鼓声。你觉得像什么？","en":"Rain sounds like drums to me. What does it sound like to you?","reply":"像有人在拍手。"},
+    {"id":"poetry-2","subject":"poetry","zh":"翻译一首诗，保留节奏还是保留原意更重要？","en":"When translating a poem, would you keep rhythm or meaning?","reply":"我会尽量保留原意。"}
+  ]},
+  {"subject":"etiquette","label":"Etiquette","hanzi":"礼貌","group":"Culture and opinions","keywords":["manners","gift","礼物"],"starts":[
+    {"id":"etiquette-0","subject":"etiquette","zh":"你喜欢什么礼物？","en":"What gifts do you like?","reply":"我喜欢收到书。"},
+    {"id":"etiquette-1","subject":"etiquette","zh":"我第一次去朋友家。应该带点什么？","en":"First visit to a friend's home. What should I bring?","reply":"带点水果吧。"},
+    {"id":"etiquette-2","subject":"etiquette","zh":"收到不喜欢的礼物，怎么回答才真诚又有礼貌？","en":"How do you respond honestly and politely to an unwanted gift?","reply":"我会感谢对方花的心思。"}
+  ]},
+  {"subject":"disagreements","label":"Disagreements","hanzi":"分歧","group":"Culture and opinions","keywords":["argument","debate","意见"],"starts":[
+    {"id":"disagreements-0","subject":"disagreements","zh":"你喜欢早起吗？","en":"Do you like waking up early?","reply":"我喜欢晚起。"},
+    {"id":"disagreements-1","subject":"disagreements","zh":"我觉得上课不该用手机。你同意吗？","en":"I'd keep phones out of class. Agree?","reply":"查词的时候可以用。"},
+    {"id":"disagreements-2","subject":"disagreements","zh":"朋友们意见不一，什么时候该投票决定？","en":"When friends disagree, when should the group vote?","reply":"大家都说完以后再投票。"}
+  ]}
+]

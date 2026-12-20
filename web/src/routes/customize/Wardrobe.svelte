@@ -3,14 +3,17 @@
 	import { patchJson } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
-	import type { Outfit, Room as RoomName } from '$lib/yue/assets';
+	import { DESK, FRAMES, itemId, OUTFITS, type Look } from '$lib/cosmetics';
+	import { available, type Shop } from '$lib/ink/cosmetics';
+	import type { Room as RoomName } from '$lib/yue/assets';
 	import Room from '$lib/components/Room.svelte';
 	import Teacher from '$lib/components/Teacher.svelte';
 
-	const OUTFITS: [Outfit, string][] = [
-		['calligraphy', 'Calligraphy studio'],
-		['moonlight', 'Moonlight']
-	];
+	const KINDS = [
+		{ kind: 'outfit', title: 'Outfit', names: OUTFITS },
+		{ kind: 'desk', title: 'On the desk', names: DESK },
+		{ kind: 'frame', title: 'Profile frame', names: FRAMES }
+	] as const;
 	const ROOMS: [RoomName, string][] = [
 		['auto', 'Follow local time'],
 		['overcast', 'Overcast day'],
@@ -20,7 +23,7 @@
 		['winter', 'Winter']
 	];
 
-	let moonlight = $state<{ open: boolean; price: number } | null>(null);
+	let open = $state<string[]>([]);
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 
@@ -40,7 +43,7 @@
 		}
 	}
 
-	const look = (choice: { outfit?: Outfit; room?: RoomName }) =>
+	const look = (choice: Partial<Look & { room: RoomName }>) =>
 		change(() => patchJson('/api/me', { settings: choice }));
 
 	function picture(renderer: 'rig' | 'yue') {
@@ -52,14 +55,9 @@
 
 	onMount(async () => {
 		try {
-			const { data } = await sync.read<{
-				preview: boolean;
-				items: { id: string; owned: boolean; price: number }[];
-			}>('/api/shop');
-			const item = data.items.find((other) => other.id === 'moonlight');
-			if (item) moonlight = { open: item.owned || data.preview, price: item.price };
+			open = available((await sync.read<Shop>('/api/shop')).data);
 		} catch {
-			// Without the shop the outfit stays as it is.
+			// Without the shop the look stays as it is.
 		}
 	});
 </script>
@@ -72,25 +70,26 @@
 		</div>
 		<div class="choices">
 			<h2 class="section-title">Look and room</h2>
-			<fieldset disabled={saving || layered}>
-				<legend class="label">Outfit</legend>
-				{#each OUTFITS as [outfit, name] (outfit)}
-					{@const locked = outfit === 'moonlight' && !moonlight?.open}
-					<label>
-						<input
-							type="radio"
-							name="outfit"
-							checked={settings.outfit === outfit}
-							disabled={locked}
-							onchange={() => look({ outfit })}
-						/>
-						{name}
-						{#if locked && moonlight}
-							<a class="small" href="/progress">{moonlight.price} coins</a>
-						{/if}
-					</label>
-				{/each}
-			</fieldset>
+			{#each KINDS as { kind, title, names } (kind)}
+				{@const choices = Object.entries(names).filter(([choice], i) => i === 0 || open.includes(itemId(kind, choice)))}
+				{#if kind === 'outfit' || choices.length > 1}
+					<fieldset disabled={saving || (kind === 'outfit' && layered)}>
+						<legend class="label">{title}</legend>
+						{#each choices as [choice, name] (choice)}
+							<label>
+								<input
+									type="radio"
+									name={kind}
+									checked={settings[kind] === choice}
+									onchange={() => look({ [kind]: choice })}
+								/>
+								{name}
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
+			{/each}
+			<a class="small" href="/progress#shop">More outfits, desk items and frames in the shop</a>
 			<fieldset disabled={saving}>
 				<legend class="label">Room</legend>
 				{#each ROOMS as [room, name] (room)}

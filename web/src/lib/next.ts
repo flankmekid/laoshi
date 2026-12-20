@@ -6,11 +6,21 @@ export interface NextAction {
 	detail: string;
 }
 
+/** Resume before starting a new scenario. Keep earlier bands available for revision. */
+export function suggestedLesson(lessons: LessonCard[], band = 1) {
+	const started = lessons.filter((lesson) => lesson.progress?.status === 'started');
+	const options = started.length ? started : lessons.filter((lesson) => !lesson.progress);
+	return options.find((lesson) => (lesson.band ?? 1) === band)
+		?? options.find((lesson) => (lesson.band ?? 1) > band)
+		?? options[0];
+}
+
 /** The one thing worth doing next. Cards that are due always come first. */
 export function nextAction(
 	queue: Pick<ReviewQueue, 'counts' | 'days_away'> | null,
 	lessons: LessonCard[],
-	suggestions: number
+	suggestions: number,
+	band = 1
 ): NextAction {
 	const counts = queue?.counts;
 	const due = (counts?.due_total ?? 0) + (counts?.skills_due ?? 0);
@@ -25,9 +35,9 @@ export function nextAction(
 					: `About ${minutes} min`
 		};
 	}
-	const open = lessons.find((lesson) => lesson.progress?.status === 'started');
-	if (open) {
-		return { href: `/learn/${open.id}`, title: `Continue ${open.title_zh}`, detail: open.title };
+	const suggested = suggestedLesson(lessons, band);
+	if (suggested?.progress?.status === 'started') {
+		return { href: `/learn/${suggested.id}`, title: `Continue ${suggested.title_zh}`, detail: suggested.title };
 	}
 	if (suggestions > 0) {
 		return {
@@ -43,7 +53,7 @@ export function nextAction(
 			detail: 'Nothing else is due'
 		};
 	}
-	const fresh = lessons.find((lesson) => !lesson.progress);
+	const fresh = suggested;
 	if (fresh) {
 		return {
 			href: `/learn/${fresh.id}`,

@@ -3,7 +3,8 @@
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
 	import { avatarState } from '$lib/avatar.svelte';
-	import { loadOutfit, type Outfit } from '$lib/yue/assets';
+	import type { Outfit } from '$lib/cosmetics';
+	import { loadOutfit } from '$lib/yue/assets';
 	import { poseFor, type Activity } from '$lib/yue/pose';
 	import { YueStage } from '$lib/yue/stage';
 
