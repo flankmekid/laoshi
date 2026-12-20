@@ -6,7 +6,7 @@ import { build, version } from '$service-worker';
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const APP = `laoshi-app-${version}`;
-const ART = 'laoshi-art-v2';
+const ART = 'laoshi-art-v3';
 const SHELL = '/';
 const ART_PATHS = ['/yue/', '/avatar/', '/ink/', '/icons/'];
 
