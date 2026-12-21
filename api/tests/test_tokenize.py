@@ -19,6 +19,14 @@ def lookup(piece):
     return VOCAB.get(piece)
 
 
+def test_oh_reading_depends_on_context():
+    for text, tone in [
+        ("哦, now 我知道.", "ò"), ("哦 with a falling tone", "ò"),
+        ("哦？", "ó"), ("哦 with a rising tone", "ó"), ("哦", "ò"),
+    ]:
+        assert segment_text(text, lookup)[0]["pinyin"] == tone
+
+
 def test_segments_mixed_text_and_keeps_every_character():
     text = "你好，世界！I love 你好。"
     tokens = segment_text(text, lookup, known_ids={1}, target_ids={3})

@@ -1,0 +1,177 @@
+{
+  "counts": {
+    "default": 14,
+    "clear": 10,
+    "desk": 10,
+    "festival": 13,
+    "frame": 6,
+    "hanfu": 13,
+    "moonlight": 14,
+    "rain": 13,
+    "study": 10,
+    "wall": 6,
+    "weekend": 13,
+    "winter": 13
+  },
+  "study": {
+    "study-landscape.jpg": {
+      "plaster": "#a69b98",
+      "floor": "#7c6153",
+      "desk": "#947e77",
+      "bookcase": "#4f382c",
+      "mug": "#566270",
+      "paper": "#d9d2cd",
+      "metal": "#363637"
+    },
+    "study-morning-landscape.jpg": {
+      "plaster": "#dccdc0",
+      "floor": "#a07b61",
+      "desk": "#d0aa90",
+      "bookcase": "#6b4934",
+      "mug": "#747f89",
+      "paper": "#f5ede2",
+      "metal": "#4c4a48"
+    },
+    "study-rain-landscape.jpg": {
+      "plaster": "#555259",
+      "floor": "#473731",
+      "desk": "#84583f",
+      "bookcase": "#2e221c",
+      "mug": "#474c51",
+      "paper": "#dfb994",
+      "metal": "#1b1c1e"
+    },
+    "study-sunset-landscape.jpg": {
+      "plaster": "#917477",
+      "floor": "#654842",
+      "desk": "#795b59",
+      "bookcase": "#432b25",
+      "mug": "#4c4e5c",
+      "paper": "#bfaaa9",
+      "metal": "#26232a"
+    },
+    "study-winter-landscape.jpg": {
+      "plaster": "#a8a5ac",
+      "floor": "#7b6962",
+      "desk": "#948687",
+      "bookcase": "#4d3a30",
+      "mug": "#556478",
+      "paper": "#d7d6da",
+      "metal": "#393b43"
+    }
+  },
+  "families": {
+    "default": [
+      "#383848",
+      "#f8d8c8",
+      "#282828",
+      "#f8e8e8",
+      "#c8a898",
+      "#687868"
+    ],
+    "clear": [
+      "#887878",
+      "#785858",
+      "#a89898",
+      "#d8c8b8",
+      "#584838",
+      "#a87858"
+    ],
+    "desk": [
+      "#d8e8e8",
+      "#986848",
+      "#d8b888",
+      "#584838",
+      "#98a898",
+      "#788878"
+    ],
+    "festival": [
+      "#282828",
+      "#a83838",
+      "#383848",
+      "#f8d8c8",
+      "#782828",
+      "#b85848"
+    ],
+    "frame": [
+      "#f8e8d8",
+      "#b83828",
+      "#282818",
+      "#984838",
+      "#386858",
+      "#481818"
+    ],
+    "hanfu": [
+      "#c8d8c8",
+      "#384858",
+      "#f8d8c8",
+      "#98a898",
+      "#282838",
+      "#f8f8e8"
+    ],
+    "moonlight": [
+      "#383848",
+      "#f8e8d8",
+      "#282828",
+      "#c8b8a8",
+      "#f8d8b8",
+      "#080808"
+    ],
+    "rain": [
+      "#483848",
+      "#d8a858",
+      "#f8d8c8",
+      "#282828",
+      "#b88848",
+      "#a89898"
+    ],
+    "study": [
+      "#d8c8b8",
+      "#484848",
+      "#a8a8a8",
+      "#382828",
+      "#988888",
+      "#786868"
+    ],
+    "wall": [
+      "#f8e8c8",
+      "#888878",
+      "#987858",
+      "#d8b898",
+      "#b84838",
+      "#b89878"
+    ],
+    "weekend": [
+      "#383848",
+      "#586878",
+      "#f8d8c8",
+      "#282828",
+      "#c8a898",
+      "#080818"
+    ],
+    "winter": [
+      "#c89878",
+      "#483848",
+      "#f8d8c8",
+      "#a87858",
+      "#b85848",
+      "#282828"
+    ]
+  },
+  "ui": {
+    "light": {
+      "paper": "#f3eadb",
+      "ink": "#22261f",
+      "cinnabar": "#b23a26",
+      "jade": "#2e6b5b",
+      "sand": "#d8b577"
+    },
+    "dark": {
+      "paper": "#18140f",
+      "ink": "#f3eadc",
+      "cinnabar": "#f08a78",
+      "jade": "#2f7c66",
+      "sand": "#d8b577"
+    }
+  }
+}

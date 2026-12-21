@@ -10,6 +10,10 @@
 .ruff_cache
 
 web
+art
+art-inbox
+.agents
+.claude
 services
 api/.venv
 api/tests

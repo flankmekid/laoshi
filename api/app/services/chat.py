@@ -38,11 +38,13 @@ from app.services.learning import Evidence, record_evidence
 from app.services.llm import LLMError, LLMFormatError, ProviderHTTPError, parse_json_object
 from app.services.prompts import (
     CHAT_LINE_FORMAT,
+    is_yue,
     mode_chat,
     mode_chat_title,
     mode_roleplay_opening,
     mode_rolling_summary,
 )
+from app.services.boundaries import boundary
 from app.services.search import reference_block
 from app.services.sessions import MESSAGE_COLUMNS, get_session, message_public
 from app.services.store import (
@@ -92,6 +94,14 @@ def provider_failure(error: LLMError) -> str:
             422: "provider_request",
         }.get(error.status, "provider_unavailable")
     return "provider_unavailable"
+
+
+def _chat_phrase(value: dict[str, Any]) -> ChatPhrase:
+    # Providers sometimes emit null for omitted optional fields.
+    fields = {k: v for k, v in value.items() if v is not None}
+    if "t" not in fields and "text" in fields and "done" not in fields:
+        fields["t"] = fields["text"]
+    return ChatPhrase.model_validate(fields)
 
 
 class TurnBusy(RuntimeError):
@@ -469,36 +479,51 @@ class ChatEngine:
                     (json.dumps(tokens, ensure_ascii=False), learner["id"]),
                 )
 
-        for attempt in range(2):
+        # At most three metered calls. Never replay a visible bubble.
+        fallback = False
+        for attempt in range(3):
             try:
-                async for phrase in self._phrases(request, reply, settings["llm_model"]):
+                # Moderate the complete response, including split phrases, before emitting it.
+                batch = []
+                interrupted = None
+                if fallback:
+                    batch.append(await self._single_phrase(request, settings["llm_model"]))
+                else:
+                    try:
+                        async for phrase in self._phrases(request, reply, settings["llm_model"]):
+                            if len(batch) < MAX_PHRASES:
+                                batch.append(phrase)
+                    except LLMError as error:
+                        if not batch:
+                            raise
+                        interrupted = error
+                fields = [p.t for p in batch] + [p.en for p in batch]
+                if reply.done:
+                    fields.append(reply.done.model_dump_json())
+                if (boundary(" ".join(fields), output=True)
+                        or boundary("".join(fields), output=True)):
+                    batch = [ChatPhrase(t="Let’s rephrase that. What would you like to learn?")]
+                    reply.done = None
+                for phrase in batch:
                     message = await self._show(
                         user_id, session_id, turn_id, reply, phrase, context, sources
                     )
                     await turn.emit({"type": "bubble", "message": message})
+                if interrupted:
+                    raise interrupted
+                if reply.bubbles:
+                    break
+                raise LLMFormatError("the model produced no usable phrase")
             except LLMError as exc:
-                # A second try is safe only while nothing is on screen.
-                if reply.bubbles or attempt or provider_failure(exc) not in (
-                    "provider_unavailable", "reply_format"
-                ):
+                code = provider_failure(exc)
+                if reply.bubbles or attempt == 2:
                     raise
-                log.warning("chat turn %s: retrying", turn_id)
+                if code == "reply_format":
+                    fallback = True
+                elif code != "provider_unavailable" or attempt or fallback:
+                    raise
+                log.warning("chat turn %s: retrying after %s", turn_id, code)
                 reply.done = None
-                continue
-            if reply.bubbles:
-                break
-            if not attempt:
-                # Spend the existing retry on one JSON object. Never redisplay raw model output.
-                log.warning("chat turn %s: no usable streamed phrase, trying JSON", turn_id)
-                reply.done = None
-                phrase = await self._single_phrase(request, settings["llm_model"])
-                message = await self._show(
-                    user_id, session_id, turn_id, reply, phrase, context, sources
-                )
-                await turn.emit({"type": "bubble", "message": message})
-                break
-        else:
-            raise LLMFormatError("the model produced no usable phrase")
 
         done = reply.done or ChatDone(done=True)
         async with state.db.pool.connection() as conn:
@@ -566,7 +591,17 @@ class ChatEngine:
             familiarity=settings["familiarity"],
         )
         if session["mode"] == "free":
-            system += guidance(await friendship(conn, user_id, character), settings["familiarity"])
+            level = await friendship(conn, user_id, character)
+            system += guidance(level, "friendly" if is_yue(character) else settings["familiarity"])
+            if is_yue(character):
+                cursor = await conn.execute(
+                    "select state from public.exchange_year where user_id=%s", (user_id,)
+                )
+                world = (await cursor.fetchone() or {}).get("state", {})
+                detail = world.get("profile", {}).get("detail", "normal")
+                system += f"\nUse {detail} explanations when asked for help."
+                if settings.get("memory_enabled") and "a01" in world.get("done", []):
+                    system += "\nThe learner reached their Hangzhou apartment. Only recall this when relevant."
         if session["rolling_summary"]:
             system += f"\n\n## Earlier in this chat\n{session['rolling_summary']}"
         request: list[dict[str, Any]] = [{"role": "system", "content": system}]
@@ -585,12 +620,21 @@ class ChatEngine:
             'complete short reply. Include "en" for its English translation if it contains '
             'Mandarin, and "src" as a list of reference numbers if used. No other lines.'
         )
+        # Match prior assistant examples to the single-object fallback schema.
+        history = []
+        for item in request[1:]:
+            if item["role"] == "assistant":
+                lines = (json.loads(line) for line in item["content"].split("\n"))
+                text = " ".join(line["t"] for line in lines if "t" in line)
+                item = {**item, "content": json.dumps({"t": text}, ensure_ascii=False)}
+            history.append(item)
         raw = await self._state.llm.chat(
-            [{**system, "content": content}, *request[1:]],
+            [{**system, "content": content}, *history],
             model=model or None, temperature=0.3, max_tokens=MAX_TOKENS, json_mode=True,
         )
         try:
-            phrase = ChatPhrase.model_validate(parse_json_object(raw))
+            value = parse_json_object(raw)
+            phrase = _chat_phrase(value)
         except ValidationError as exc:
             raise LLMFormatError("invalid fallback phrase") from exc
         if not phrase.t.strip():
@@ -602,7 +646,7 @@ class ChatEngine:
     ) -> AsyncIterator[ChatPhrase]:
         """Checked phrases from one model call. The closing line lands in ``reply.done``."""
         objects = ObjectStream()
-        chars = parsed = 0
+        chars = parsed = emitted = 0
         async for delta in self._state.llm.stream(
             request, model=model or None, max_tokens=MAX_TOKENS
         ):
@@ -613,13 +657,14 @@ class ChatEngine:
                     if value.get("done") is True and "t" not in value:
                         reply.done = ChatDone.model_validate(value)
                         continue
-                    phrase = ChatPhrase.model_validate(value)
+                    phrase = _chat_phrase(value)
                 except ValidationError as e:
                     log.warning("dropped a malformed chat line: %s", e.errors()[0]["type"])
                     continue
-                if phrase.t.strip() and reply.phrases < MAX_PHRASES:
+                if phrase.t.strip() and emitted < MAX_PHRASES:
+                    emitted += 1
                     yield phrase
-        if not reply.bubbles:
+        if not emitted:
             log.info("Unusable chat stream: %d characters, %d JSON objects", chars, parsed)
 
     async def _show(

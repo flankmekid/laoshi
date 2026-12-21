@@ -1,0 +1,4 @@
+# Generated batches include private manifests, editables, proofs and runtime mirrors.
+/v2.4/
+/experimental/
+__pycache__/

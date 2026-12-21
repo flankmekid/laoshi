@@ -45,6 +45,13 @@ class TTSProvider(ABC):
         self._by_id = {voice.id: voice for voice in self.voices}
 
     def resolve_voice(self, language: str, requested: str | None) -> str:
+        # Story roles are separate from the learner's selectable teacher voices.
+        if language == "zh" and requested == "story:haoran":
+            return "zm_yunxi" if self.name == "local" else "zh-CN-YunxiNeural"
+        if language == "zh" and requested == "story:ning":
+            return "zf_xiaoyi" if self.name == "local" else "zh-CN-XiaoyiNeural"
+        if language == "zh" and requested == "story:grandma":
+            return "zf_xiaobei" if self.name == "local" else "zh-TW-HsiaoYuNeural"
         # A saved choice can contain one ID (legacy) or a Mandarin|English pair.
         for candidate in (requested or "").split("|", 1):
             voice = self._by_id.get(candidate)

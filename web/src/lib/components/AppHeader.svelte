@@ -20,6 +20,7 @@
 			<span class="chip state" role="status">{waiting}</span>
 		{/if}
 		{#if page.url.pathname === '/'}<RoomSound />{/if}
+		<a class="ink" href="/notebook" aria-label={spoken('notebook')}><Icon name="note" size={21} /></a>
 		<a class="ink" href="/ink" aria-label={spoken('ink')}><Icon name="brush" size={21} /></a>
 	</div>
 </header>

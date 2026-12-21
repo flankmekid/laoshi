@@ -27,6 +27,7 @@ from app.routes import (
     tests,
     voice,
     words,
+    world,
 )
 from app.seed_words import seed
 from app.services.embeddings import build_embedder
@@ -193,6 +194,7 @@ def create_app() -> FastAPI:
         me.router,
         characters.router,
         words.router,
+        world.router,
         library.router,
         account.router,
         review.router,

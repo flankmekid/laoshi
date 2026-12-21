@@ -17,6 +17,7 @@ from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user, require_llm
 from app.schemas import ChatStartIn, RoleplayIn, SessionPatch, TurnIn
+from app.services.boundaries import boundary
 from app.services.chat import FAILURES, TurnBusy, get_turn, open_turn, release_expired, with_images
 from app.services.chat_titles import user_title
 from app.services.content import lesson_scene
@@ -292,6 +293,8 @@ async def send_turn(
         session = await _require_chat(conn, user.id, session_id)
         if session["ended_at"] is not None:
             raise HTTPException(status_code=409, detail="reopen this chat before writing")
+        if message := boundary(body.text):
+            raise HTTPException(422, detail=message)
         model = settings_from_profile(profile)["llm_model"]
         if body.image_ids:
             if model and model != request.app.state.settings.deepseek_vision_model:

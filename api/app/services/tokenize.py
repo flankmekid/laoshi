@@ -196,6 +196,15 @@ def segment_text(
         if match.start() > pos:
             tokens.extend(_latin_tokens(text[pos : match.start()]))
         readings = lazy_pinyin(match.group(0), style=Style.TONE, errors=list)
+        if match.group(0) == "哦":
+            # Acknowledgement vs. a question or an explicit pronunciation example.
+            after = text[match.end():].lstrip()
+            if re.match(r"[?？]|(?:with (?:a )?)?(?:rising|second) tone|ó\b", after, re.I):
+                readings = ["ó"]
+            elif not after or re.match(
+                r"[,，。.!！]|(?:with (?:a )?)?(?:falling|fourth) tone|ò\b", after, re.I
+            ):
+                readings = ["ò"]
         start = 0
         for piece in jieba.lcut(match.group(0)):
             add_zh(piece, " ".join(readings[start : start + len(piece)]))

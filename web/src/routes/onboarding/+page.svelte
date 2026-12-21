@@ -17,8 +17,10 @@
 	} from '$lib/types';
 	import { PROFILE_ICONS, profileIconId, profileIconValue } from '$lib/profileIcons';
 	import type { ProfileIconId } from '$lib/profileIcons';
-	import { PERSONALITY_PRESETS, personalityPreset } from '$lib/personality';
-	import type { PersonalityPresetId } from '$lib/personality';
+	import StoryProfile from '$lib/components/StoryProfile.svelte';
+	import { Exchange } from '$lib/world.svelte';
+	const world = new Exchange();
+	onMount(() => {void world.load()});
 	import {
 		ONBOARDING_STEPS,
 		STYLE_QUESTIONS,
@@ -55,12 +57,12 @@
 		style: {
 			kicker: 'Teaching style',
 			title: 'How do you like to learn?',
-			sub: 'Four quick preferences become your tutor’s personality and correction habits.'
+			sub: 'Choose your pace, language mix and correction timing.'
 		},
 		laoshi: {
 			kicker: 'Your tutor',
 			title: 'Meet your teacher.',
-			sub: 'Give your tutor a name and shape the look. You can change everything later.'
+			sub: 'Yue teaches Mandarin in Hangzhou. You can set up your exchange now or later.'
 		},
 		goal: {
 			kicker: 'Daily habit',
@@ -108,14 +110,14 @@
 		exposure: 'steady',
 		pace: 'steady'
 	});
-	let stylePreset = $state<PersonalityPresetId>('warm');
-	let stylePersonality = $state('');
+
+
 	let styleStrictness = $state<MistakeTiming>('inline');
 	let styleSwitch = $state(0.5);
 	let stylePace = $state(0.5);
 
 	let charName = $state('Laoshi');
-	let personality = $state('');
+
 	let accessory = $state('none');
 
 	let newWords = $state(10);
@@ -142,8 +144,8 @@
 
 	function applyStyleResult() {
 		const result = styleResult(styleAnswers);
-		stylePreset = result.presetId;
-		stylePersonality = result.personality;
+
+
 		styleStrictness = result.correction_strictness;
 		styleSwitch = result.switch_speed;
 		stylePace = result.pace;
@@ -157,7 +159,7 @@
 		displayName = current.user.display_name ?? '';
 		profileIcon = profileIconId(current.user.avatar_url);
 		charName = current.character.name;
-		personality = current.character.personality;
+
 		accessory =
 			typeof current.character.avatar_parts?.accessory === 'string'
 				? (current.character.avatar_parts.accessory as string)
@@ -335,15 +337,10 @@
 		applyStyleResult();
 	}
 
-	function chooseStylePreset(id: PersonalityPresetId) {
-		stylePreset = id;
-		stylePersonality = personalityPreset(id).text;
-	}
-
 	async function saveStyle() {
 		await advance('laoshi', {
 			characterPatch: {
-				personality: stylePersonality,
+
 				teaching_style: {
 					correction_strictness: styleStrictness,
 					pace: stylePace,
@@ -354,14 +351,10 @@
 	}
 
 	async function saveLaoshi() {
-		if (!charName.trim()) {
-			error = 'Give your tutor a name first.';
-			return;
-		}
 		await advance('goal', {
 			characterPatch: {
-				name: charName.trim(),
-				personality,
+
+
 				avatar_parts: { ...(appState.me?.character.avatar_parts ?? {}), accessory }
 			}
 		});
@@ -667,7 +660,7 @@
 				{/if}
 			{:else if step === 'style'}
 				<div class="style-questions">
-					{#each STYLE_QUESTIONS as question (question.id)}
+					{#each STYLE_QUESTIONS.filter(q => q.id !== "vibe") as question (question.id)}
 						<div class="style-question">
 							<span class="label">{question.prompt}</span>
 							<div class="option-row" role="group" aria-label={question.prompt}>
@@ -690,29 +683,11 @@
 				<div class="style-result">
 					<p class="page-kicker">Your tutor, so far</p>
 					<p class="style-result-line">
-						<strong>{PERSONALITY_PRESETS.find((preset) => preset.id === stylePreset)?.label}</strong>
-						<span>·</span>
 						<span>{styleStrictness === 'inline' ? 'Corrects at once' : 'Lets you keep talking'}</span>
 						<span>·</span>
 						<span>{Math.round(styleSwitch * 100)}% new Chinese</span>
 					</p>
 					<div class="style-result-controls">
-						<div class="field">
-							<span class="label">Personality preset</span>
-							<div class="option-row">
-								{#each PERSONALITY_PRESETS as preset (preset.id)}
-									<button
-										type="button"
-										class="option-pill"
-										class:active={stylePreset === preset.id}
-										aria-pressed={stylePreset === preset.id}
-										onclick={() => chooseStylePreset(preset.id)}
-									>
-										{preset.label}
-									</button>
-								{/each}
-							</div>
-						</div>
 						<div class="style-result-grid">
 							<div class="field">
 								<span class="label">Corrections</span>
@@ -759,40 +734,9 @@
 						{#if layered}<Avatar parts={{ accessory }} />{:else}<Teacher />{/if}
 					</div>
 					<div class="laoshi-fields">
-						<div class="field">
-							<label for="onb-tutor-name">Tutor name</label>
-							<input
-								id="onb-tutor-name"
-								class="input"
-								maxlength="60"
-								required
-								bind:value={charName}
-							/>
-						</div>
-						<div class="field">
-							<span class="label">Personality</span>
-							<div class="option-row">
-								{#each PERSONALITY_PRESETS as preset (preset.id)}
-									<button
-										type="button"
-										class="option-pill"
-										class:active={personality === preset.text}
-										aria-pressed={personality === preset.text}
-										onclick={() => (personality = preset.text)}
-									>
-										{preset.label}
-									</button>
-								{/each}
-							</div>
-							<label class="sr-only" for="onb-personality">Personality in your own words</label>
-							<textarea
-								id="onb-personality"
-								class="textarea"
-								maxlength="2000"
-								bind:value={personality}
-							></textarea>
-							<span class="hint">Pick a preset, then edit it in your own words.</span>
-						</div>
+						<h2 class="section-title">{charName}</h2>
+						<details><summary>Story preferences · optional</summary><StoryProfile {world} /></details>
+						{#if world.error}<p class="error-box">{world.error}</p>{/if}
 						{#if layered}
 							<div class="field">
 								<label for="onb-accessory">Glasses</label>

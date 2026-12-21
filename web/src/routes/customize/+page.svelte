@@ -10,7 +10,7 @@
 	import type { ThemePreference, TranslationPreference, Voice } from '$lib/types';
 	import { PROFILE_ICONS, profileIconId, profileIconValue } from '$lib/profileIcons';
 	import type { ProfileIconId } from '$lib/profileIcons';
-	import { PERSONALITY_PRESETS as personalityPresets } from '$lib/personality';
+
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import ProfileFace from '$lib/components/ProfileFace.svelte';
@@ -23,8 +23,8 @@
 	const translationOptions: TranslationPreference[] = ['auto', 'always', 'tap', 'off'];
 
 	let hydrated = $state(false);
-	let charName = $state('');
-	let personality = $state('');
+
+
 	let strictness = $state<'inline' | 'summary'>('inline');
 	let pace = $state(0.5);
 	let switchSpeed = $state(0.5);
@@ -70,8 +70,8 @@
 	$effect(() => {
 		if (hydrated || !appState.me) return;
 		const me = appState.me;
-		charName = me.character.name;
-		personality = me.character.personality;
+
+
 		strictness = me.character.teaching_style.correction_strictness;
 		pace = me.character.teaching_style.pace;
 		switchSpeed = me.character.teaching_style.switch_speed;
@@ -132,10 +132,6 @@
 		}
 	}
 
-	function usePreset(text: string) {
-		personality = text;
-	}
-
 	function chooseVoice(language: 'zh' | 'en', id: string) {
 		voiceId = voiceIdFor({ ...selected, [language]: id });
 		characterMessage = null;
@@ -146,17 +142,13 @@
 	async function saveCharacter(event?: SubmitEvent) {
 		event?.preventDefault();
 		if (savingCharacter || !appState.me) return;
-		if (!charName.trim()) {
-			characterError = 'Give your tutor a name first.';
-			return;
-		}
 		savingCharacter = true;
 		characterMessage = null;
 		characterError = null;
 		try {
 			await patchJson(`/api/characters/${appState.me.character.id}`, {
-				name: charName.trim(),
-				personality,
+
+
 				teaching_style: {
 					correction_strictness: strictness,
 					pace,
@@ -379,43 +371,7 @@
 					{/if}
 				</div>
 
-				<div class="field">
-					<label for="char-name">Name</label>
-					<input
-						id="char-name"
-						class="input"
-						bind:value={charName}
-						maxlength="60"
-						placeholder="Laoshi"
-						required
-					/>
-				</div>
-
-				<div class="field">
-					<span class="label">Personality</span>
-					<div class="presets">
-						{#each personalityPresets as preset (preset.label)}
-							<button
-								class="preset"
-								class:active={personality === preset.text}
-								type="button"
-								onclick={() => usePreset(preset.text)}
-								aria-pressed={personality === preset.text}
-							>
-								{preset.label}
-							</button>
-						{/each}
-					</div>
-					<label class="sr-only" for="char-personality">Personality in your own words</label>
-					<textarea
-						id="char-personality"
-						class="textarea"
-						bind:value={personality}
-						maxlength="2000"
-						placeholder="How should your teacher sound? Warm, strict, funny, calm…"
-					></textarea>
-					<span class="hint">Pick a preset, then edit it. This goes into every prompt.</span>
-				</div>
+				<p>Friendship grows through your conversations. <a href="/stories?profile=1">Edit story preferences</a></p>
 
 				<fieldset class="style-fields">
 					<legend class="label">Teaching style</legend>
@@ -846,32 +802,9 @@
 		margin-top: -12px;
 	}
 
-	.presets {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
 
-	.preset {
-		min-height: 44px;
-		padding: 0 12px;
-		border: 1px solid var(--line);
-		border-radius: 999px;
-		background: var(--card-bright);
-		color: var(--ink-soft);
-		font-size: var(--text-xs);
-		font-weight: 700;
-	}
 
-	.preset:hover {
-		border-color: var(--line-strong);
-	}
 
-	.preset.active {
-		background: var(--solid);
-		border-color: var(--solid);
-		color: var(--on-solid);
-	}
 
 	.style-fields {
 		min-width: 0;

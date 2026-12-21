@@ -7,16 +7,16 @@ const SILENT_WAV =
 	'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
 /** Address of the recording for a text. Known addresses also work offline. */
-export async function speechUrl(text: string): Promise<string> {
+export async function speechUrl(text: string, voice?: string): Promise<string> {
 	const me = appState.me;
-	const key = 'speech:v2:' + JSON.stringify([me?.settings.tts_provider, me?.character.voice_id, text]);
+	const key = 'speech:v2:' + JSON.stringify([me?.settings.tts_provider, voice ?? me?.character.voice_id, text]);
 	const known = await sync.recall<string>(key);
 	if (known) return known;
-	if (!sync.online) {
+	if (!voice && !sync.online) {
 		const previous = await sync.recall<string>(`speech:${text}`);
 		if (previous && await sync.savedAudio(previous)) return previous;
 	}
-	const { audio_url } = await postJson<{ audio_url: string }>('/api/voice/tts', { text });
+	const { audio_url } = await postJson<{ audio_url: string }>('/api/voice/tts', { text, voice_id:voice });
 	await sync.remember(key, audio_url);
 	return audio_url;
 }
@@ -93,6 +93,35 @@ class AudioPlayer {
 				tone.stop(at + length);
 			});
 		} catch { /* Feedback must never block an answer. */ }
+	}
+	/** Quiet filtered noise and a slowly varying motor for the moving scenes. */
+	ambience(scene: string) {
+		const cutoff:Record<string,number> = {airport:420,metro:280,window:780,passage:580,printshop:460};
+		if (!cutoff[scene] || !this.effects || !this.volume) return;
+		try {
+			this.ensureContext();
+			const ctx = this.context;
+			if (!ctx) return;
+			const buffer = ctx.createBuffer(1, ctx.sampleRate*3, ctx.sampleRate);
+			const data = buffer.getChannelData(0);
+			for (let i=0;i<data.length;i++) data[i] = Math.random()*2-1;
+			const wind = ctx.createBufferSource();
+			wind.buffer = buffer;
+			wind.loop = true;
+			const filter = ctx.createBiquadFilter();
+			filter.frequency.value = cutoff[scene];
+			const gain = ctx.createGain();
+			gain.gain.value = this.volume * (this.playing ? .012 : .042);
+			wind.connect(filter).connect(gain).connect(ctx.destination);
+			const motor = ctx.createOscillator();
+			motor.frequency.value = scene==='metro' ? 77 : 56;
+			const hum = ctx.createGain();
+			hum.gain.value = scene==='metro' || scene==='airport' ? .22 : 0;
+			motor.connect(hum).connect(gain);
+			wind.start();
+			motor.start();
+			return () => { wind.stop(); motor.stop(); gain.disconnect(); };
+		} catch { return; }
 	}
 	playing = $state(false);
 	loading = $state(false);
@@ -219,11 +248,11 @@ class AudioPlayer {
 	}
 
 	/** Say a word or sentence. Returns false with `error` set when it cannot be heard. */
-	async say(text: string): Promise<boolean> {
+	async say(text: string, voice?: string): Promise<boolean> {
 		const id = ++this.playId;
 		this.loading = true;
 		try {
-			const url = await speechUrl(text);
+			const url = await speechUrl(text, voice);
 			if (id !== this.playId) return false;
 			return await this.play(url);
 		} catch (error) {

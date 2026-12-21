@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enter } from '$lib/enter';
 	import { onMount } from 'svelte';
-	import { replaceState } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { postJson } from '$lib/api';
 	import { appState } from '$lib/app.svelte';
@@ -117,6 +117,14 @@
 	}
 
 	onMount(() => {
+		let present = true;
+		if (!page.url.search && !shopAt) {
+			void quietly<{home?:string}>('/api/world').then(world => {
+				if (present && page.url.pathname === '/' && !shopAt && !page.url.search && world?.home === 'apartment') {
+					void goto('/apartment', {replaceState:true});
+				}
+			});
+		}
 		void plan();
 		const still = matchMedia('(prefers-reduced-motion: reduce)');
 		let finish: ReturnType<typeof setTimeout>;
@@ -134,6 +142,7 @@
 			if (!document.hidden) void nextLine();
 		}, LINE_MS);
 		return () => {
+			present = false;
 			clearInterval(timer);
 			clearInterval(idle);
 			clearTimeout(finish);

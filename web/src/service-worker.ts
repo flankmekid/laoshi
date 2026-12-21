@@ -6,9 +6,9 @@ import { build, version } from '$service-worker';
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const APP = `laoshi-app-${version}`;
-const ART = 'laoshi-art-v5';
+const ART = 'laoshi-art-v6';
 const SHELL = '/';
-const ART_PATHS = ['/yue/', '/avatar/', '/ink/', '/icons/'];
+const ART_PATHS = ['/world/', '/yue/', '/avatar/', '/ink/', '/icons/'];
 
 worker.addEventListener('install', (event) => {
 	event.waitUntil(
@@ -32,7 +32,8 @@ async function firstCached(name: string, request: Request): Promise<Response> {
 	const saved = await cache.match(request);
 	if (saved) return saved;
 	const response = await fetch(request);
-	if (response.ok) await cache.put(request, response.clone());
+	// Exhausted artwork storage must not break a successful network response.
+	if (response.ok) await cache.put(request, response.clone()).catch(() => undefined);
 	return response;
 }
 

@@ -1,0 +1,133 @@
+{
+ "desk_minimal": {
+  "category": "desk",
+  "sockets": [
+   "back_center"
+  ]
+ },
+ "desk_traditional": {
+  "category": "desk",
+  "sockets": [
+   "back_center"
+  ]
+ },
+ "chair_upholstered": {
+  "category": "seat",
+  "sockets": [
+   "desk_front"
+  ]
+ },
+ "chair_wooden": {
+  "category": "seat",
+  "sockets": [
+   "desk_front"
+  ]
+ },
+ "bed_navy": {
+  "category": "bed",
+  "sockets": [
+   "left"
+  ]
+ },
+ "bed_cream": {
+  "category": "bed",
+  "sockets": [
+   "left"
+  ]
+ },
+ "rug_patterned": {
+  "category": "rug",
+  "sockets": [
+   "center"
+  ]
+ },
+ "rug_woven": {
+  "category": "rug",
+  "sockets": [
+   "center"
+  ]
+ },
+ "pothos": {
+  "category": "plant",
+  "sockets": [
+   "floor_left",
+   "floor_right"
+  ]
+ },
+ "bonsai": {
+  "category": "plant",
+  "sockets": [
+   "floor_left",
+   "floor_right"
+  ]
+ },
+ "bamboo": {
+  "category": "plant",
+  "sockets": [
+   "floor_left",
+   "floor_right"
+  ]
+ },
+ "lantern": {
+  "category": "lamp",
+  "sockets": [
+   "desk_left",
+   "desk_right"
+  ]
+ },
+ "lamp_modern": {
+  "category": "lamp",
+  "sockets": [
+   "desk_left",
+   "desk_right"
+  ]
+ },
+ "photo_frame": {
+  "category": "decor",
+  "sockets": [
+   "desk_left",
+   "desk_right"
+  ]
+ },
+ "calligraphy": {
+  "category": "scroll",
+  "sockets": [
+   "wall_back",
+   "wall_left"
+  ]
+ },
+ "vase": {
+  "category": "decor",
+  "sockets": [
+   "desk_left",
+   "desk_right"
+  ]
+ },
+ "textbooks": {
+  "category": "decor",
+  "sockets": [
+   "desk_left",
+   "desk_right"
+  ]
+ },
+ "novels": {
+  "category": "decor",
+  "sockets": [
+   "desk_left",
+   "desk_right"
+  ]
+ },
+ "dictionaries": {
+  "category": "decor",
+  "sockets": [
+   "desk_left",
+   "desk_right"
+  ]
+ },
+ "curtain": {
+  "category": "curtain",
+  "sockets": [
+   "window"
+  ]
+ }
+}

@@ -10,7 +10,7 @@
 		{ href: '/learn', key: 'learn', icon: 'book', also: ['/study'] },
 		{ href: '/', key: 'home', icon: 'home' },
 		{ href: '/chat', key: 'chat', icon: 'chat', also: ['/voice'] },
-		{ href: '/notebook', key: 'notebook', icon: 'note' },
+		{ href: '/stories', key: 'stories', icon: 'stories' },
 		{ href: '/ink', key: 'ink', icon: 'brush', wide: true }
 	];
 
@@ -18,7 +18,7 @@
 	let immersion = $derived(appState.me?.settings.ui_immersion);
 
 	function active(place: (typeof places)[number]): boolean {
-		if (place.href === '/') return path === '/';
+		if (place.href === '/') return path === '/' || path === '/apartment';
 		return [place.href, ...(place.also ?? [])].some(
 			(href) => path === href || path.startsWith(`${href}/`)
 		);

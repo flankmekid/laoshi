@@ -1,0 +1,78 @@
+{
+  "european_walnut_veneer_04": {
+    "title": "European Walnut Veneer 04",
+    "creators": [
+      "Jenelle van Heerden"
+    ],
+    "page": "https://polyhaven.com/a/european_walnut_veneer_04",
+    "license": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "modifications": "Luminance and relief only. Recoloured to the Laoshi palette at render time.",
+    "width_m": 1.0,
+    "files": {
+      "diff": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/european_walnut_veneer_04/european_walnut_veneer_04_diff_2k.jpg",
+        "md5": "dfefc08992dd35ef4f90268244581deb"
+      },
+      "nor": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/european_walnut_veneer_04/european_walnut_veneer_04_nor_gl_2k.jpg",
+        "md5": "4b426a04f5bd6e954b1b1d7ffdb9ddae"
+      },
+      "rough": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/european_walnut_veneer_04/european_walnut_veneer_04_rough_2k.jpg",
+        "md5": "a2cb85dcf9dc461a4de12fdbac9fae09"
+      }
+    }
+  },
+  "black_walnut_veneer_02": {
+    "title": "Black Walnut Veneer 02",
+    "creators": [
+      "Jenelle van Heerden"
+    ],
+    "page": "https://polyhaven.com/a/black_walnut_veneer_02",
+    "license": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "modifications": "Luminance and relief only. Recoloured to the Laoshi palette at render time.",
+    "width_m": 1.0,
+    "files": {
+      "diff": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/black_walnut_veneer_02/black_walnut_veneer_02_diff_2k.jpg",
+        "md5": "e4ef13d171747d6c877bec563b67d389"
+      },
+      "nor": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/black_walnut_veneer_02/black_walnut_veneer_02_nor_gl_2k.jpg",
+        "md5": "f2af23ce4886edcef6b1e7226183d445"
+      },
+      "rough": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/black_walnut_veneer_02/black_walnut_veneer_02_rough_2k.jpg",
+        "md5": "c1c2f3bfc6942b516499500c60200a9a"
+      }
+    }
+  },
+  "rough_linen": {
+    "title": "Rough Linen",
+    "creators": [
+      "colormass",
+      "Rico Cilliers"
+    ],
+    "page": "https://polyhaven.com/a/rough_linen",
+    "license": "CC0-1.0",
+    "license_url": "https://polyhaven.com/license",
+    "modifications": "Luminance and relief only. Recoloured to the Laoshi palette at render time.",
+    "width_m": 0.271,
+    "files": {
+      "diff": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_linen/rough_linen_diff_2k.jpg",
+        "md5": "1287d4d1183c511e4adc55b8d006d763"
+      },
+      "nor": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_linen/rough_linen_nor_gl_2k.jpg",
+        "md5": "facad45539d3011e197bd87562ba1679"
+      },
+      "rough": {
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_linen/rough_linen_rough_2k.jpg",
+        "md5": "fb70674c782d6bead54c8baaae2b77db"
+      }
+    }
+  }
+}

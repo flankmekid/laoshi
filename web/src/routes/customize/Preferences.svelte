@@ -7,7 +7,7 @@
 	type Switch = 'memory_enabled' | 'teacher_messages' | 'web_lookup';
 
 	const CHOICES: {
-		key: Extract<Choice, 'script' | 'pinyin' | 'ui_immersion' | 'familiarity'>;
+		key: Extract<Choice, 'script' | 'pinyin' | 'ui_immersion'>;
 		title: string;
 		hint?: string;
 		options: [value: string, name: string][];
@@ -39,15 +39,6 @@
 				['full', 'Chinese']
 			]
 		},
-		{
-			key: 'familiarity',
-			title: 'How your teacher talks to you',
-			options: [
-				['reserved', 'Politely'],
-				['friendly', 'Like a friend'],
-				['playful', 'With teasing']
-			]
-		}
 	];
 	const SWITCHES: { key: Switch; title: string; hint: string }[] = [
 		{

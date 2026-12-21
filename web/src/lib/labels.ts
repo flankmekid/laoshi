@@ -6,6 +6,7 @@ const LABELS = {
 	learn: ['Learn', '学习'],
 	home: ['Home', '主页'],
 	chat: ['Chat', '聊天'],
+	stories: ['Stories', '故事'],
 	notebook: ['Notebook', '笔记本'],
 	ink: ['Ink', '写字'],
 	voice: ['Speak', '说话'],

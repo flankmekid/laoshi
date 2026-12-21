@@ -27,6 +27,7 @@
 	let error = $state<string | null>(null);
 	let openError = $state<string | null>(null);
 	let tones = $state<ToneReport | null>(null);
+	let panel = $state<HTMLElement>();
 	let scroller = $state<HTMLElement>();
 	let picker = $state<HTMLInputElement>();
 	let composer = $state<HTMLTextAreaElement>();
@@ -75,6 +76,32 @@
 
 	// Stay at the newest bubble, unless the learner scrolled up to read.
 	let pinned = true;
+
+	// iOS can pan the layout viewport while the keyboard shrinks the visible area.
+	$effect(() => {
+		const viewport = window.visualViewport;
+		const element = panel;
+		const log = scroller;
+		if (!viewport || !element || !log) return;
+		const fit = () => {
+			if (viewport.scale !== 1) return;
+			element.style.height = viewport.height + 'px';
+			element.style.top = viewport.offsetTop + 'px';
+		};
+		const observer = new ResizeObserver(() => {
+			if (pinned) log.scrollTop = log.scrollHeight;
+		});
+		observer.observe(log);
+		fit();
+		viewport.addEventListener('resize', fit);
+		viewport.addEventListener('scroll', fit);
+		return () => {
+			observer.disconnect();
+			viewport.removeEventListener('resize', fit);
+			viewport.removeEventListener('scroll', fit);
+		};
+	});
+
 	$effect(() => {
 		chat.messages;
 		chat.outgoing;
@@ -202,7 +229,7 @@
 		// Speech recognition makes mistakes, so the learner sees the words before they are sent.
 		draft = draft ? `${draft} ${text}` : text;
 		tones = report ?? null;
-		composer?.focus();
+		composer?.focus({ preventScroll: true });
 	}
 </script>
 
@@ -210,7 +237,7 @@
 	<title>{chat.session?.title || 'Chat'} · laoshi</title>
 </svelte:head>
 
-<main class="chat">
+<main class="chat" bind:this={panel}>
 	<header>
 		<a class="btn btn-quiet btn-icon" href="/chat" aria-label="All chats">
 			<Icon name="arrow-left" size={21} />
@@ -368,7 +395,10 @@
 	.chat {
 		display: grid;
 		grid-template-rows: auto auto minmax(0, 1fr) auto;
-		/* dvh follows the on-screen keyboard where the browser supports it. */
+		position: fixed;
+		inset: 0 0 auto;
+		grid-template-columns: minmax(0, 1fr);
+		overflow: clip;
 		height: 100dvh;
 		width: min(820px, 100%);
 		margin: 0 auto;
@@ -404,6 +434,8 @@
 
 	.transcript {
 		grid-row: 3;
+		grid-template-columns: minmax(0, 1fr);
+		overflow-x: hidden;
 		display: grid;
 		align-content: start;
 		gap: 12px;
@@ -480,16 +512,19 @@
 		margin-left: -10px;
 	}
 
-	textarea {
+	textarea.input {
+		flex: 1 1 0;
+		font-size: max(16px, var(--text-base));
 		min-width: 0;
 		field-sizing: content;
-		max-height: 34dvh;
+		max-height: min(34dvh, 128px);
 		resize: none;
 		line-height: 1.5;
 	}
 
 	.attachments {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 8px;
 		margin: 0;
 		padding: 0;

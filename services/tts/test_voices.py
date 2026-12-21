@@ -35,6 +35,13 @@ class VoiceSelection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(provider.resolve_voice("zh", "zm_yunxi|am_adam"), provider.defaults["zh"])
         self.assertEqual(provider.resolve_voice("en", "zm_yunxi|am_adam"), provider.defaults["en"])
 
+    def test_story_roles_are_distinct_and_leave_teacher_defaults_alone(self):
+        for provider in (KokoroProvider(), EdgeProvider()):
+            ids = {provider.resolve_voice("zh", role) for role in
+                   (None, "story:haoran", "story:ning", "story:grandma")}
+            self.assertEqual(len(ids), 4)
+            self.assertEqual(provider.resolve_voice("en", "story:ning"), provider.defaults["en"])
+
     async def test_short_word(self):
         provider = EdgeProvider()
         provider.synthesize_one = AsyncMock(return_value=self.wav)

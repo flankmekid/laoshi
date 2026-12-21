@@ -105,6 +105,7 @@
 				<Icon name="chevron-right" size={24} />
 			</a>
 		{/if}
+		<a class="btn btn-quiet" href="/notebook">Notebook</a>
 		<Recall {lessons} />
 		<section aria-labelledby="lessons">
 			<header>
@@ -133,6 +134,11 @@
 							</button>
 						{/if}
 					</li>
+					{#if lesson.id === 'introductions' || lesson.id === 'city-navigation'}
+						<li><span class="marker" aria-hidden="true">文</span>
+							<a href={`/stories?chapter=${lesson.id === 'introductions' ? 'p01' : 'a01'}`}><strong>Story checkpoint</strong><span class="muted small">Check progress or try a short assessment</span></a>
+						</li>
+					{/if}
 				{/each}
 			</ol>
 		</section>

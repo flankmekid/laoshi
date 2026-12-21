@@ -156,6 +156,36 @@ async def test_past_replies_are_sent_back_in_the_output_format(client, model):
     ]
 
 
+async def test_bad_stream_and_bad_json_recover_once(client, model):
+    model.stream = lambda body: [closing()]
+    replies = [{"t": " "}, {"text": "Tea?", "en": None, "src": None}]
+    model.reply = lambda system, body: (
+        replies.pop(0) if "exactly one JSON object with a nonempty" in system else {"title": "Tea"}
+    )
+    chat_id = await new_chat(client)
+    result = await send(client, chat_id, "hi")
+    assert sum(event["type"] == "done" for event in result) == 1
+    assert sum(event["type"] == "bubble" for event in result) == 1
+    assert not replies
+    assert [m["text"] for m in await messages(client, chat_id)] == ["hi", "Tea?"]
+
+
+async def test_json_fallback_uses_single_object_examples(client, model):
+    chat_id = await new_chat(client)
+    model.stream = lambda body: [phrase("One."), phrase("Two.", bubble=2), closing()]
+    await send(client, chat_id, "hi")
+    model.stream = lambda body: []
+    model.reply = lambda system, body: {"t": "Three."}
+    await send(client, chat_id, "and?")
+    fallback = next(
+        r for r in model.requests
+        if "exactly one JSON object with a nonempty" in r["messages"][0]["content"]
+    )
+    example = next(m for m in fallback["messages"] if m["role"] == "assistant")
+    assert json.loads(example["content"]) == {"t": "One. Two."}
+    assert (await messages(client, chat_id))[-1]["text"] == "Three."
+
+
 async def test_empty_stream_and_invalid_fallback_leave_retry_available(client, model):
     model.stream = lambda body: []
     model.reply = lambda system, body: {"t": "  "}
@@ -288,6 +318,10 @@ async def test_photos_are_private_and_lose_their_metadata(app, client, conn, mod
 async def test_nobody_else_can_read_or_write_a_chat(app, client, conn):
     chat_id, turn_id = await new_chat(client), str(uuid4())
     await send(client, chat_id, "hello", turn_id)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as anonymous:
+        assert (await anonymous.get(f"/api/sessions/{chat_id}")).status_code == 401
     async with client_for(app, await add_user(conn)) as stranger:
         assert (await stranger.get(f"/api/sessions/{chat_id}")).status_code == 404
         assert (await stranger.get(f"/api/turns/{turn_id}")).status_code == 404
