@@ -17,6 +17,7 @@ from mix import concat_wav, split_by_language
 log = logging.getLogger("laoshi.tts")
 
 SAMPLE_RATE = 24_000
+GRANDMA = {"story:grandma", "story:grandma:v2"}
 
 
 class TTSError(RuntimeError):
@@ -50,8 +51,8 @@ class TTSProvider(ABC):
             return "zm_yunxi" if self.name == "local" else "zh-CN-YunxiNeural"
         if language == "zh" and requested == "story:ning":
             return "zf_xiaoyi" if self.name == "local" else "zh-CN-XiaoyiNeural"
-        if language == "zh" and requested == "story:grandma":
-            return "zf_xiaobei" if self.name == "local" else "zh-TW-HsiaoYuNeural"
+        if language == "zh" and requested in GRANDMA:
+            return "zf_xiaobei" if self.name == "local" else "zh-CN-XiaoxiaoNeural"
         # A saved choice can contain one ID (legacy) or a Mandarin|English pair.
         for candidate in (requested or "").split("|", 1):
             voice = self._by_id.get(candidate)
@@ -66,8 +67,14 @@ class TTSProvider(ABC):
         parts: list[bytes] = []
         for language, segment in segments:
             voice = self.resolve_voice(language, voice_id)
-            parts.append(await self.synthesize_one(segment, voice, language))
+            if language == "zh" and voice_id in GRANDMA:
+                parts.append(await self.synthesize_grandma(segment, voice))
+            else:
+                parts.append(await self.synthesize_one(segment, voice, language))
         return concat_wav(parts)
+
+    async def synthesize_grandma(self, text: str, voice: str) -> bytes:
+        return await self.synthesize_one(text, voice, "zh")
 
     async def load(self) -> None:
         return None
@@ -139,13 +146,13 @@ class KokoroProvider(TTSProvider):
             self._pipelines[language] = pipeline
             return pipeline
 
-    def _synthesize_sync(self, text: str, voice_id: str, language: str) -> bytes:
+    def _synthesize_sync(self, text: str, voice_id: str, language: str, pace: float = 1.0) -> bytes:
         import numpy as np
 
         pipeline = self._get_pipeline(language)
         chunks = []
         with self._synth_lock:
-            for result in pipeline(text, voice=voice_id, speed=self.speed):
+            for result in pipeline(text, voice=voice_id, speed=self.speed * pace):
                 audio = getattr(result, "audio", None)
                 if audio is None:
                     continue
@@ -172,6 +179,9 @@ class KokoroProvider(TTSProvider):
 
     async def synthesize_one(self, text: str, voice_id: str, language: str) -> bytes:
         return await asyncio.to_thread(self._synthesize_sync, text, voice_id, language)
+
+    async def synthesize_grandma(self, text: str, voice: str) -> bytes:
+        return await asyncio.to_thread(self._synthesize_sync, text, voice, "zh", 0.92)
 
 
 class EdgeProvider(TTSProvider):
@@ -203,6 +213,8 @@ class EdgeProvider(TTSProvider):
     ]
 
     async def synthesize(self, text: str, voice_id: str | None = None) -> bytes:
+        if voice_id in GRANDMA:
+            return await super().synthesize(text, voice_id)
         # Classify the full request, never a Chinese fragment inside mixed speech.
         word = text.strip()
         if not re.fullmatch(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{1,4}", word):
@@ -224,15 +236,18 @@ class EdgeProvider(TTSProvider):
                 writer.writeframes(bytes(120 * ms) + samples + bytes(300 * ms))
             return output.getvalue()
 
+    async def synthesize_grandma(self, text: str, voice: str) -> bytes:
+        return await self.synthesize_one(text, voice, "zh", rate="-8%", pitch="-14Hz")
+
     async def synthesize_one(
-        self, text: str, voice_id: str, language: str, *, rate: str = "+0%"
+        self, text: str, voice_id: str, language: str, *, rate: str = "+0%", pitch: str = "+0Hz"
     ) -> bytes:
         try:
             import edge_tts
         except Exception as e:  # noqa: BLE001
             raise TTSError("edge-tts is not installed") from e
 
-        communicate = edge_tts.Communicate(text, voice_id, rate=rate)
+        communicate = edge_tts.Communicate(text, voice_id, rate=rate, pitch=pitch)
         audio = bytearray()
         try:
             async for chunk in communicate.stream():

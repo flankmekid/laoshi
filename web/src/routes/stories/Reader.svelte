@@ -18,7 +18,7 @@
 	let yue = $derived(scene==='profile' || scene==='study' || (scene==='evening' && line?.speaker==='Yue'));
 	let still = $derived(line?.id==='view');
 	let parts = $derived(line?.card ? line.card.split('|') : []);
-	const voices:Record<string,string> = {'Lin Haoran':'story:haoran','Xu Ning':'story:ning',Grandma:'story:grandma'};
+	const voices:Record<string,string> = {'Lin Haoran':'story:haoran','Xu Ning':'story:ning',Grandma:'story:grandma:v2'};
 	function background(vertical:boolean) {
 		if (scene==='window') return backgrounds['p01.window_memory'].image;
 		if (scene==='studio') return backgrounds['a01.arrival.'+(vertical?'p':'v')].image;
@@ -48,24 +48,30 @@
 	});
 	let log = $state(false);
 	let py = $state(true);
-	let english = $state(true);
+	let meaning = $state(false);
 	let auto = $state(false);
 	let voiceError = $state('');
-	let typed = $state(0);
 	let reduced = $state(false);
-	$effect(() => {
-		const text = line?.zh ?? '';
-		reduced = !!world.data?.saver || matchMedia('(prefers-reduced-motion: reduce)').matches;
-		typed = reduced ? text.length : 0;
-		if (!text || reduced) return;
-		const timer = setInterval(() => {
-			if (typed < text.length) typed++;
-			else clearInterval(timer);
-		},65);
-		return () => clearInterval(timer);
+	let previous = $derived(run?.history.at(-1)?.line);
+	let listening = $derived(line?.listening ?? ['first','second','station','exit','find'].includes(line?.id ?? ''));
+	let next = $derived(line?.choices.length === 1 && line.choices[0][0] === 'Continue');
+	// Older saves may have joined syllables. Keep those readings together.
+	let reading = $derived.by(() => {
+		const syllables = line?.py.match(/[\p{L}\p{M}]+/gu) ?? [];
+		let index = 0;
+		const chars = Array.from(line?.zh ?? '', char => ({
+			char, sound: /\p{Script=Han}/u.test(char) ? syllables[index++] : undefined
+		}));
+		return index === syllables.length ? chars : null;
 	});
 	$effect(() => {
-		if (!auto || hidden || log || world.busy || world.error || !line || line.choices.length !== 1 ||
+		reduced = !!world.data?.saver || matchMedia('(prefers-reduced-motion: reduce)').matches;
+	});
+	$effect(() => {
+		if (line) meaning = false;
+	});
+	$effect(() => {
+		if (!auto || meaning || hidden || log || world.busy || world.error || !line || line.choices.length !== 1 ||
 			line.choices[0][0]!=='Continue' || audioPlayer.playing || audioPlayer.loading) return;
 		const timer = setTimeout(() => { if (!document.hidden) void advance(0); }, Math.max(4600,line.en.length*95));
 		return () => clearTimeout(timer);
@@ -110,7 +116,7 @@
 		<header>
 			<button onclick={leave}>‹ Stories</button>
 			<button aria-pressed={py} onclick={() => py=!py}>Pinyin</button>
-			<button aria-pressed={english} onclick={() => english=!english}>EN</button>
+
 			<button aria-pressed={auto} onclick={() => auto=!auto}>Auto</button>
 			<button aria-pressed={sound} onclick={() => sound=!sound}>SFX</button>
 			<button aria-pressed={log} onclick={() => log=!log}>Log</button>
@@ -125,7 +131,12 @@
 				<button onclick={() => log=false}>Return</button>
 			</div>
 		{:else}
-			{#if scene==='profile' && !parts.length}<div class="record">●　Tutor introduction</div>{/if}
+			<div class="shade"></div>
+			<div class="dialogue" bind:this={dialogue}>
+			{#if next}
+				<button class="forward" aria-label="Advance story" disabled={world.busy} onclick={() => advance(0)}></button>
+			{/if}
+
 			{#if scene==='application'}
 				<div class="letter">
 					<small>留学　 /　 Exchange office</small>
@@ -134,7 +145,6 @@
 					<div class="stamp" aria-hidden="true">留<br/>学</div>
 				</div>
 			{/if}
-			<div class="dialogue" bind:this={dialogue}>
 				{#if parts.length && scene!=='application'}
 					<div class="insert">
 						{#if line.id==='horse' || line.id==='slip'}
@@ -148,17 +158,30 @@
 						<div><small>{parts[0]}</small><b>{parts[1]}</b>{parts[2]??''}</div>
 					</div>
 				{/if}
+				{#if previous && previous.scene===scene && !previous.zh && !parts.length && !listening && !previous.card && previous.en.length < 110}
+					<p class="previous" aria-hidden="true">{previous.speaker===line.speaker ? "" : previous.speaker+" · "}{previous.en}</p>
+				{/if}
 				<div class="name"><strong>{line.speaker}</strong>{run.replay ? ' · Replay' : ''}
-					{#if line.zh}<button onclick={say} disabled={audioPlayer.loading}>{audioPlayer.playing ? 'Stop' : 'Listen'}</button>{/if}</div>
-				<div aria-live="polite"><span class="sr-only">{line.zh}</span>
-					{#if line.zh}
-					{#if py}<p class="pinyin">{line.py}</p>{/if}
-					<p class="han" aria-hidden="true" lang="zh">{line.zh.slice(0,typed)}</p>
-					{/if}
-					{#if english || !line.zh}<p>{line.en}</p>{/if}
+					{#if line.zh}<button onclick={say} disabled={audioPlayer.loading}>{audioPlayer.playing ? 'Stop' : audioPlayer.loading ? 'Loading…' : 'Listen'}</button>{/if}
 				</div>
+				{#key line}
+					<div class="sentence" aria-live="polite">
+						{#if line.zh && !listening}
+							{line.inline?.before ?? ''}<button class="phrase" lang="zh-CN" aria-expanded={meaning} onclick={() => meaning=!meaning}>
+								{#if !py}
+									{line.zh}
+								{:else if reading}
+									{#each reading as {char,sound}}{#if sound}<ruby>{char}<rt>{sound}</rt></ruby>{:else}{char}{/if}{/each}
+								{:else}
+									<ruby>{line.zh}<rt>{line.py}</rt></ruby>
+								{/if}
+							</button>{line.inline?.after ?? ''}
+							{#if meaning}<div class="meaning" lang="en">{line.inline?.meaning ?? line.en}</div>{/if}
+						{:else}{line.en}{/if}
+					</div>
+				{/key}
 				{#if voiceError || world.error}<p role="alert">{world.error || voiceError}</p>{/if}
-				<div class="answers">
+				<div class="answers" class:next>
 					{#each line.choices as choice,i}
 						<button disabled={world.busy} onclick={() => advance(i)}>{choice[0]} ›</button>
 					{:else}
@@ -176,20 +199,19 @@
 	.insert small,.insert b{display:block}
 	.insert small{text-transform:uppercase;letter-spacing:.11em;color:#735740;font-size:.72rem}
 	.insert b{font-size:1.18rem;line-height:1.45}
-	.record,.closing,.closing-error{position:absolute;background:#231e18df;border-radius:18px;padding:8px 14px;left:50%;transform:translateX(-50%);white-space:nowrap}
-	.record{top:calc(76px + var(--safe-top));color:#ffc7a6;font-size:.8rem}
+	.closing,.closing-error{position:absolute;background:#231e18df;border-radius:18px;padding:8px 14px;left:50%;transform:translateX(-50%);white-space:nowrap}
 	.closing{bottom:calc(25px + var(--safe-bottom))}
 	.closing-error{top:35%;white-space:normal}
 	.reader:not(.quiet) .closing{animation:appear 1.8s ease-in}
 	@keyframes appear{0%,55%{opacity:0}100%{opacity:1}}
 	.reader:not(.quiet) .back{animation:enter .35s ease-out}
 	.paper .back{filter:blur(6px) brightness(.66)}
-	.letter{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) rotate(-2deg);width:min(85%,500px);background:#fff8e9;box-shadow:0 12px 36px #20180538;color:#352a20;padding:clamp(20px,4vw,36px);border-radius:4px}
+	.letter{position:relative;align-self:center;font-size:1rem;width:min(85%,500px);background:#fff8e9;box-shadow:0 12px 36px #20180538;color:#352a20;padding:clamp(20px,4vw,36px);border-radius:4px}
 	.letter small{display:block;color:#836b58;border-bottom:1px solid #ccbba6;padding-bottom:12px}
 	.letter h2{font:500 clamp(1.25rem,3vw,2rem) var(--font-display);margin:18px 38px 4px 0}
 	.stamp{position:absolute;bottom:15%;right:5%;border:2px solid;color:#ab482e;padding:3px;transform:rotate(8deg);line-height:1.1}
 	@media(orientation:portrait){.airport .back{height:87%;mask-image:linear-gradient(black 80%,transparent)}}
-	@media(max-height:520px){.letter{left:21%;top:50%;width:38%;padding:12px}.stamp{display:none}}
+	@media(max-height:520px){.letter{padding:12px}.stamp{display:none}}
 	.reader {margin:0;border:0;padding:0;width:100%;max-width:none;max-height:none;overflow-wrap:anywhere;position:fixed;inset:0;height:100dvh;background:linear-gradient(155deg,#436659,#172d29 60%,#13211f);color:#fffaf1;z-index:100;isolation:isolate;overflow:hidden}
 	.back,.actor {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 	.actor {object-fit:contain;object-position:center bottom;z-index:-1;animation:enter .2s ease-out}
@@ -202,13 +224,45 @@
 	header button:first-child,.name strong {margin-right:auto}
 	button {font:600 .9rem var(--font-body);color:inherit;background:#211e1bd9;border:1px solid #fff4;padding:9px 13px;border-radius:20px;min-height:42px}
 	button[aria-pressed=true],.answers button {background:#fff5e3;color:#31271f}
-	.dialogue,.log {position:absolute;bottom:calc(12px + var(--safe-bottom));left:50%;transform:translateX(-50%);width:min(820px,94%);padding:clamp(14px,2vw,24px);background:#201d19f2;border:1px solid #ebd7b85c;border-radius:20px;max-height:calc(100dvh - 105px - var(--safe-top) - var(--safe-bottom));overflow:auto}
+	.log {position:absolute;bottom:calc(12px + var(--safe-bottom));left:50%;transform:translateX(-50%);width:min(820px,94%);padding:clamp(14px,2vw,24px);background:#201d19f2;border:1px solid #ebd7b85c;border-radius:20px;max-height:calc(100dvh - 105px - var(--safe-top) - var(--safe-bottom));overflow:auto}
 	.log {top:calc(80px + var(--safe-top))}
 	.log p {margin:14px 0}
-	.name,.pinyin {color:#ebc991}
-	.han {font:clamp(1.25rem,3vw,1.8rem) var(--font-cjk);margin:3px 0 7px;min-height:1.4em}
-	.answers {justify-content:flex-end;margin-top:12px}
-	@media(max-height:520px){.actor {width:48%}.dialogue {left:auto;right:2%;transform:none;width:56%}.key{left:39%;top:50%}}
-	@media(max-width:520px){header button {padding:6px 7px;font-size:.8rem;white-space:nowrap}header{gap:4px;padding-inline:6px}.key{left:85%;top:33%}.actor{bottom:auto;top:3%;height:77%;object-position:center top}}
+	.name {color:#ffe0a6}
+	.shade,.forward {position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
+	.shade {background:linear-gradient(165deg,#070e1ac9,#0c13245e 48%,#10142518 85%);z-index:0;pointer-events:none}
+	.forward {background:transparent;z-index:-1}
+	header {position:relative;z-index:2}
+	.dialogue {position:absolute;inset:calc(76px + var(--safe-top)) 5% calc(18px + var(--safe-bottom));overflow-y:auto;z-index:2;
+		display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:2vh 0;
+		font:500 clamp(20px,2.1vw,43px)/1.62 var(--font-body);letter-spacing:.025em;
+		text-shadow:0 2px 6px #000,0 0 2px #000,1px 1px 1px #000,-1px -1px 1px #000}
+	.dialogue > * {flex:none;max-width:100%}
+	.dialogue:has(.next) > :not(.forward) {pointer-events:none}
+	.dialogue button {pointer-events:auto}
+	.dialogue:focus-within {scroll-padding:12px}
+	.name {gap:18px;font:600 clamp(15px,1.15vw,22px) var(--font-body);min-height:42px}
+	.previous {opacity:.52;margin:0}
+	.sentence {white-space:pre-wrap}
+	.reader:not(.quiet) .sentence {animation:enter .22s ease-out}
+	.phrase {display:inline;background:transparent;border:none;border-radius:0;padding:0;max-width:100%;white-space:normal;
+		font:500 1.15em/2.1 var(--font-cjk);text-align:left;text-shadow:inherit;color:#fff4d6;vertical-align:baseline}
+	.phrase:hover,.phrase[aria-expanded=true] {color:#ffdc91}
+	ruby {ruby-position:over;margin-inline:.045em}
+	rt {font:600 .47em/1.1 var(--font-body);color:#ffde9e;text-align:center;padding:0 .09em}
+	.meaning {width:fit-content;margin-top:8px;font-size:.8em;background:#101823dc;border-left:3px solid #ffdc91;padding:.35em .75em;white-space:normal}
+	.answers {align-self:stretch;justify-content:flex-end;margin-top:auto;padding-top:16px;gap:10px}
+	.answers button {font-size:clamp(16px,1vw,21px);padding:12px 20px}
+	.answers.next button {background:#1218299c;color:white;border:1px solid #fff6}
+	.insert,.letter {text-shadow:none;letter-spacing:normal}
+	.insert {width:fit-content;margin:0}
+	@media(max-height:600px),(max-width:600px){
+		.previous {display:none}
+		.dialogue {inset:calc(62px + var(--safe-top)) 5% calc(8px + var(--safe-bottom));gap:6px;}
+
+		.answers button {padding:10px 14px}
+		.shade {background:linear-gradient(#050c18c9,#0b142875 45%,#11142124)}
+	}
+	@media(max-height:520px){.actor {width:48%}.dialogue {left:42%;right:3%;font-size:18px}.key{left:28%;top:50%}}
+	@media(max-width:520px){header button {padding:6px 7px;font-size:.8rem;white-space:nowrap}header{gap:4px;padding-inline:6px}.key{left:85%;top:33%}.actor{top:auto;bottom:0;height:73%;object-fit:cover;object-position:center bottom}}
 	@media(orientation:portrait){.actor.volunteer{top:5%;height:95%;object-fit:cover}}
 </style>

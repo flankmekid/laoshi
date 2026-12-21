@@ -9,6 +9,7 @@ export type Profile = {
 export const initial: Profile = { preferred:'', chinese:'', pronouns:'', country:'', motivation:'',
 	background:'', pair:'random', friendship:true, detail:'normal' };
 export type Line = { speaker:string; zh:string; py:string; en:string; choices:[string,string][];
+	inline?:{before:string; meaning:string; after:string}; listening?:boolean;
 	pose:string; scene:string; id?:string; card?:string; cue?:'stamp'|'letter'|'tap'|'reveal' };
 export type World = {
 	revision:number; coins:number; profile?:Profile; volunteer?:string; home?:string; saver?:boolean;

@@ -13,11 +13,15 @@ def script(key, state, run):
     visited = {node for node, _ in run["history"]}
     nodes = {}
 
-    def add(node, scene, who, en, dest=None, pose="listen", *, mandarin=None, card="", cue=""):
+    def add(node, scene, who, en, dest=None, pose="listen", *, mandarin=None, card="", cue="", inline=None, listening=False):
         zh, py = mandarin or ("", "")
         choices = [["Continue", dest]] if isinstance(dest, str) else dest or []
         nodes[node] = dict(id=node, scene=scene, speaker=who, en=en, zh=zh, py=py, pose=pose,
-                           choices=choices, card=card, cue=cue)
+                           choices=choices, card=card, cue=cue, listening=listening)
+        if inline:
+            # English surrounding the spoken phrase, plus its tap-to-read meaning.
+            before, meaning, after = inline
+            nodes[node]["inline"] = dict(before=before, meaning=meaning, after=after)
 
     if key == "p01":
         prologue(add, state.get("profile", {}), visited)
@@ -45,30 +49,32 @@ def prologue(add, profile, visited):
     add("crash", "profile", "Recording", "A ceramic cup hits the desk and rolls toward the edge.",
         "shout", "surprise", cue="stamp")
     add("shout", "profile", "Grandma", "YUE!! What did you knock over this time??", "cup", "surprise",
-        mandarin=("月！你这次又碰倒什么了？", "Yuè! Nǐ zhè cì yòu pèngdǎo shénme le?"))
+        mandarin=("月！你又碰倒什么了？", "Yuè! Nǐ yòu pèng dǎo shén me le?"))
     add("cup", "profile", "Yue", "Just a lousy cup...", "fortune", "wry",
-        mandarin=("就一个破杯子……", "Jiù yí ge pò bēizi…"))
-    add("fortune", "profile", "Grandma", "You know, that cup cost me a fortune, be more careful with the things you knock over!",
-        "mark", "concern", mandarin=("那杯子可贵了！你就不能小心点儿吗？", "Nà bēizi kě guì le! Nǐ jiù bù néng xiǎoxīn diǎnr ma?"))
+        mandarin=("就一个破杯子……", "Jiù yí ge pò bēi zi…"))
+    add("fortune", "profile", "Grandma", "That cup cost me a fortune! Be careful with it!",
+        "mark", "concern", mandarin=("那杯子很贵的！你小心一点啊！", "Nà bēi zi hěn guì de! Nǐ xiǎo xīn yì diǎn a!"))
     add("mark", "profile", "Recording", "She turns it over to check the little blue stamp underneath.", "five", "think")
     add("five", "profile", "Yue", "Yeah, you're right, I'll be down in 5 minutes.", "shoots", "listen",
-        mandarin=("好好好，我五分钟就下来。", "Hǎo hǎo hǎo, wǒ wǔ fēnzhōng jiù xiàlai."))
+        mandarin=("好好好，我五分钟就下来。", "Hǎo hǎo hǎo, wǒ wǔ fēn zhōng jiù xià lai."))
     add("shoots", "profile", "Grandma", "You told me that 40 minutes ago! Come down here right now!! Those bamboo shoots won't buy themselves!",
-        "finish", "wry", mandarin=("四十分钟前你就这么说了！快下来！还买不买笋了？",
-                                   "Sìshí fēnzhōng qián nǐ jiù zhème shuō le! Kuài xiàlai! Hái mǎi bu mǎi sǔn le?"))
+        "finish", "wry", mandarin=("四十分钟前你就这么说了！快下来！还得去买笋呢！",
+                                   "Sì shí fēn zhōng qián nǐ jiù zhè me shuō le! Kuài xià lai! Hái děi qù mǎi sǔn ne!"))
     add("finish", "profile", "Yue", "Yeah, yeah. Let me finish this quickly", "again", "wry",
-        mandarin=("知道啦，让我赶紧录完。", "Zhīdào la, ràng wǒ gǎnjǐn lù wán."))
+        mandarin=("知道啦，让我赶紧录完。", "Zhī dào la, ràng wǒ gǎn jǐn lù wán."))
     add("again", "profile", "Yue", "Hello! My name is…", "cut", "welcome")
     add("cut", "profile", "Grandma", "YUE!!", "book", "surprise", cue="tap")
     add("book", "profile", "You", "I want to understand what just happened without reading the subtitles.",
         [["Book a trial lesson", "call"]], card="Lin Yue|First lesson · Online")
     add("call", "study", "Yue", "Can you hear me?", [["听得见。 · Yes", "hello"], ["请再说一遍。 · Again, please", "slow"]],
         "welcome", mandarin=("听得见吗？", "Tīng de jiàn ma?"), cue="reveal")
-    add("slow", "study", "Yue", "Hello. I’ll slow down.", "hello", "explain", mandarin=("你好。", "Nǐ hǎo."))
+    add("slow", "study", "Yue", "Hello. I’ll slow down.", "hello", "explain", mandarin=("你好。", "Nǐ hǎo."),
+        inline=("", "Hello.", " I’ll slow down."))
     add("hello", "study", "Yue", "I’m Lin Yue.", [["你好，我叫… · Introduce yourself", "name"],
         ["你好，你是林老师吗？ · Are you Teacher Lin?", "teacher"]], mandarin=("我叫林月。", "Wǒ jiào Lín Yuè."))
     add("name", "study", "Yue", f"Nice to meet you{', ' + name if name else ''}!", "exchange", "welcome",
-        mandarin=("很高兴认识你！", "Hěn gāoxìng rènshi nǐ!"))
+        mandarin=("很高兴认识你" + ("，" if name else "！"), "Hěn gāo xìng rèn shi nǐ"),
+        inline=("", "Nice to meet you!", f" {name}!" if name else ""))
     add("teacher", "study", "Yue", "Yes! Yue’s fine, too.", "exchange", "welcome")
     add("exchange", "study", "You", "I’ve applied for an exchange. I don’t know where I’ll be studying yet.", "reason")
     reasons = dict(daily="I’d like to manage a whole day without my phone translating for me.",
@@ -87,14 +93,16 @@ def prologue(add, profile, visited):
     add("quiet", "study", "Yue", "Found them! Sorry, I’ve been moving things around.", "deck", "book")
     add("deck", "study", "Yue", "Let’s try a greeting. You can say hello to anything on this card.", "horse", "explain")
     add("horse", "study", "Yue", "A horse. Let your voice dip on the last word.", "slip", "book",
-        mandarin=("马", "mǎ"), card="Pronunciation|马  ·  mǎ|Horse")
+        mandarin=("马", "mǎ"), card="Pronunciation|Third tone",
+        inline=("", "Horse", ". Let your voice dip on the last word."))
     add("slip", "study", "You", "Hi, Mum!", "pause", "surprise", mandarin=("你好，妈！", "Nǐ hǎo, mā!"),
-        card="Pronunciation|妈  ·  mā|Mum")
+        card="Pronunciation|First tone")
     add("pause", "study", "First lesson", "Yue tries to get through the next slide. The horse is still there. "
         "You both start laughing.", "sorry", "laugh")
     add("sorry", "study", "Yue", "Sorry! I drew him myself. It’s the eyebrows. Here, try that last sound again.",
         "redo", "laugh")
-    add("redo", "study", "Yue", "Horse. Now you’ve got it.", "weeks", "proud", mandarin=("马。", "Mǎ."))
+    add("redo", "study", "Yue", "Horse. Now you’ve got it.", "weeks", "proud", mandarin=("马。", "Mǎ."),
+        inline=("", "Horse.", " Now you’ve got it."))
     add("weeks", "evening", "Two lessons later", "The stack of books under the camera has grown by one volume. "
         "You can finally see the top of Yue’s head.", "minutes")
     add("minutes", "evening", "Yue", "Have you got five minutes? There’s one more thing I wanted to show you.",
@@ -114,22 +122,28 @@ def prologue(add, profile, visited):
     add("newtake", "evening", "Yue", "New introduction’s up. Grandma watched it all the way through before I hit publish.", "cities", "proud")
     add("cities", "evening", "Yue", "Two postcards. Tell me where each one goes.", "first", "book")
     add("first", "evening", "Voice note · 1", "Which city did you hear?", [["Beijing", "second"], ["Shanghai", "north"]],
-        mandarin=("北京", "Běijīng"))
+        mandarin=("北京", "Běi jīng"),
+        listening=True)
     add("north", "evening", "Yue", "北 means north. This one’s Beijing.", "second", "explain",
-        mandarin=("北京", "Běijīng"))
+        mandarin=("北京", "Běi jīng"),
+        inline=("Listen for the first syllable in ", "Beijing", ". It means north."))
     add("second", "evening", "Voice note · 2", "And this one?", [["Shanghai", "mail"], ["Beijing", "sea"]],
-        mandarin=("上海", "Shànghǎi"))
+        mandarin=("上海", "Shàng hǎi"),
+        listening=True)
     add("sea", "evening", "Yue", "Listen for hǎi, the sea. Shanghai.", "mail", "explain",
-        mandarin=("上海", "Shànghǎi"))
+        mandarin=("上海", "Shàng hǎi"),
+        inline=("Listen for the second syllable in ", "Shanghai", ". It means sea."))
     add("mail", "application", "Exchange office", "Your placement has been confirmed. Please check the city below before accepting.",
         "read", card="Exchange year|Accepted|Host city · 杭州", cue="letter")
     add("read", "application", "You", "The next lesson starts in two minutes. I can read everything except the part I actually need.",
         [["杭州 · Show Yue the city", "share"], ["大学 · Show Yue the heading", "cityHint"]], card="Placement letter|大学   /   杭州")
     add("cityHint", "study", "Yue", "That’s the word for university. What’s written beside it?",
-        [["杭州", "share"]], "explain", mandarin=("大学", "Dàxué"))
+        [["杭州", "share"]], "explain", mandarin=("大学", "Dà xué"),
+        inline=("", "University", " means university. What’s written beside it?"))
     add("share", "study", "You", "Before we start, could you read these two characters for me?", "wait", "read")
     add("wait", "study", "Yue", "Wait" + (f", {name}" if name else "") + ", Hangzhou?? HAH, that's where I live right now!!!",
-        "excited", "surprise", mandarin=("杭州？", "Hángzhōu?"))
+        "excited", "surprise", mandarin=("杭州？", "Háng zhōu?"),
+        inline=("Wait" + (f", {name}" if name else "") + ", ", "Hangzhou?", " That’s where I live!"))
     add("excited", "study", "Yue", "Ohh, you gotta try out the noodles by campus, or, or the little boats at West Lake! "
         "When are you coming? Have you booked a flight?", "breath", "laugh")
     add("breath", "study", "You", "I was waiting to find out where I was going.", "professional", "listen")
@@ -137,13 +151,15 @@ def prologue(add, profile, visited):
         [["Laugh with her", "laugh"], ["So… where exactly are you?", "pan"]], "wry")
     add("laugh", "study", "Yue", "I had a whole lesson planned. Look, let me show you something.", "pan", "laugh")
     add("pan", "study", "Yue", "I’m in Hangzhou too.", "window", "welcome",
-        mandarin=("我也在杭州。", "Wǒ yě zài Hángzhōu."))
+        mandarin=("我也在杭州。", "Wǒ yě zài Háng zhōu."))
     add("window", "window", "Hangzhou", "The camera turns. A curtain catches on the corner of the screen.",
         [["西湖远吗？ · Is West Lake far?", "lake"], ["你喜欢吃什么？ · What do you like to eat?", "food"]])
     add("lake", "window", "Yue", "It’s close. Our first Saturday, I’ll take you along the quiet side.", "view",
-        mandarin=("不远。", "Bù yuǎn."))
+        mandarin=("不远。", "Bù yuǎn."),
+        inline=("", "It’s close.", " Our first Saturday, I’ll take you along the quiet side."))
     add("food", "window", "Yue", "Noodles. There’s a little shop by campus. Let’s go there on our first Saturday.", "view",
-        mandarin=("我喜欢吃面。", "Wǒ xǐhuan chī miàn."))
+        mandarin=("我喜欢吃面。", "Wǒ xǐ huan chī miàn."),
+        inline=("", "I like noodles.", " There’s a little shop by campus. Let’s go there on our first Saturday."))
     add("view", "window", "Window memory", "Hangzhou · Late summer", cue="reveal")
 
 
@@ -166,21 +182,26 @@ def arrival(add, volunteer, lake, visited):
     add("train", "metro", "Airport station", "Your university sent instructions with a little picture of a train.",
         [["地铁 · Subway", "ride"], ["出口 · Exit", "subway"]], card="Exchange pickup|地铁  →  大学站|University station")
     add("subway", "metro", "Station guide", "出口 leads back outside. Follow 地铁 down to the train.", "ride",
-        mandarin=("地铁", "Dìtiě"))
+        mandarin=("地铁", "Dì tiě"),
+        inline=("That exit leads back outside. Follow ", "Subway", " down to the train."))
     add("ride", "metro", "On the train", "A child traces the route above the opposite door. The train comes up into daylight. "
         "A man on a balcony is trying to fold a sheet in the wind. The child loses their place.", "station")
     add("station", "metro", "Announcement", "Which stop is next?", [["University", "exit"], ["Airport", "stationHint"]],
-        mandarin=("下一站，大学站。", "Xià yí zhàn, Dàxué Zhàn."), card="地铁|机场   →   大学站|Airport   ·   University")
+        mandarin=("下一站，大学站。", "Xià yí zhàn, Dà xué Zhàn."), card="地铁|机场   →   大学站|Airport   ·   University",
+        listening=True)
     add("stationHint", "metro", "Route map", "大学 means university. You’re one stop away.", "exit",
-        mandarin=("大学站", "Dàxué Zhàn"))
+        mandarin=("大学站", "Dà xué Zhàn"),
+        inline=("", "University Station", ". You’re one stop away."))
     add("exit", "metro", "Station attendant", "Which exit?", [["Right", "street"], ["Left", "right"]],
-        mandarin=("从右边的出口出去。", "Cóng yòubian de chūkǒu chūqu."))
-    add("right", "metro", "Station attendant", "This way. The one on your right.", "street", mandarin=("右边。", "Yòubian."))
+        mandarin=("从右边的出口出去。", "Cóng yòu bian de chū kǒu chū qu."),
+        listening=True)
+    add("right", "metro", "Station attendant", "This way. The one on your right.", "street", mandarin=("右边。", "Yòu bian."),
+        inline=("This way. ", "On the right.", ""))
     add("street", "gate", "East Gate", "A cyclist rings twice. Everybody steps aside in the same direction. You move with them a beat late.", "pdf")
     add("pdf", "gate", "Pickup instructions", "The gate matches the photo down to the dark patch where a plaque used to hang. Nobody is waiting.",
         "text", card="International office|East Gate  1|English edition · Last year")
     add("text", "gate", volunteer, "I’m at the east gate.", "bakery" if ning else "thumb",
-        mandarin=("我在东门。", "Wǒ zài dōngmén."), cue="letter")
+        mandarin=("我在东门。", "Wǒ zài dōng mén."), cue="letter")
     if ning:
         add("bakery", "gate", volunteer, "You see the bakery? Walk over there. I’m outside.",
             [["The one with the red sign?", "three"]])
@@ -199,14 +220,17 @@ def arrival(add, volunteer, lake, visited):
     add("left", "printshop", volunteer, "Which side is the print shop on as you face the gate?",
         [["左边 · Left", "arrow"], ["右边 · Right", "leftHint"]], card="Your view|Print shop    ·    Gate 1")
     add("leftHint", "printshop", "Street sign", "Face the gate. The copier is on your left.", "arrow",
-        mandarin=("左边。", "Zuǒbian."))
+        mandarin=("左边。", "Zuǒ bian."),
+        inline=("Face the gate. The copier is on your ", "left", ""))
     add("arrow", "printshop", "Shop owner", "Want me to hold this up till your friend gets here?",
         [["Could you turn it round?", "owner"]])
     add("owner", "printshop", "East Gate 1", "He laughs, flips the menu around and raises the arrow. "
         "A student with a university lanyard walks right past you toward him.", "ring")
     add("find", "passage", volunteer, "Listen for the turn after the bicycle racks.",
-        [["Turn right", "bell"], ["Turn left", "turnHint"]], mandarin=("在自行车旁边往右走。", "Zài zìxíngchē pángbiān wǎng yòu zǒu."))
-    add("turnHint", "passage", volunteer, "Look for the roof on your right.", "bell", mandarin=("往右走。", "Wǎng yòu zǒu."))
+        [["Turn right", "bell"], ["Turn left", "turnHint"]], mandarin=("在自行车旁边往右走。", "Zài zì xíng chē páng biān wǎng yòu zǒu."),
+        listening=True)
+    add("turnHint", "passage", volunteer, "Look for the roof on your right.", "bell", mandarin=("往右走。", "Wǎng yòu zǒu."),
+        inline=("", "Turn right.", " Look for the roof on that side."))
     add("bell", "passage", "Bicycle passage", "A brass bell hangs so low that tall riders duck before they reach it.", "pass")
     add("pass", "passage", "East Gate 2", "A student with a university lanyard walks past you toward the passage. "
         "You were looking for someone standing still.", "ring")
@@ -228,7 +252,8 @@ def arrival(add, volunteer, lake, visited):
     add("office", "walk", "Residence office", "Ning sends the corrected directions to the next arrival." if ning else
         "Haoran sends a screenshot of the old instructions to the exchange office.", "key")
     add("key", "room", volunteer, "Here’s your key. Welcome to Hangzhou.", "lock", "delighted",
-        mandarin=("这是你的钥匙。", "Zhè shì nǐ de yàoshi."), cue="reveal")
+        mandarin=("这是你的钥匙。", "Zhè shì nǐ de yào shi."), cue="reveal",
+        inline=("", "Here’s your key.", " Welcome to Hangzhou."))
     add("lock", "room", "Upstairs", "The key catches the afternoon sun. You turn it once in the lock, then back, just because you can.",
         [["Open the door", "inside"]])
     add("inside", "studio", "Your studio", "A bed. A chair. A desk with a lamp and a few books.", "echo", cue="stamp")

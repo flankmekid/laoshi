@@ -68,3 +68,21 @@ def test_resume_v1():
     play(state, "a01", {})
     assert state["gate_choice"] == "find"
     assert "window-photo" in state["keepsakes"]
+
+
+def test_reader_annotations_and_listening_prompts():
+    from app.services.arrival import script
+
+    state = {"profile": {"preferred": "Dawid"}, "cast": ["Yue", "Xu Ning"]}
+    for key, checks in (("p01", {"first", "second"}), ("a01", {"station", "exit", "find"})):
+        nodes = script(key, state, {"history": []})
+        assert {k for k, v in nodes.items() if v["listening"]} == checks
+        for line in nodes.values():
+            if line["listening"]:
+                assert line["zh"] and len(line["choices"]) > 1 and "inline" not in line
+                continue
+            if line["zh"]:
+                assert sum(c.isalpha() for c in line["zh"]) == len(line["py"].split()), line["id"]
+        if key == "p01":
+            assert nodes["wait"]["inline"]["before"] == "Wait, Dawid, "
+            assert nodes["wait"]["inline"]["meaning"] == "Hangzhou?"
