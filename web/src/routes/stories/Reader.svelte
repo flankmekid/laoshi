@@ -100,7 +100,7 @@
 </script>
 
 {#if line && run}
-	<dialog bind:this={reader} oncancel={(event)=>{if(zoom){event.preventDefault();zoom=false;}else leave();}} class="reader" aria-label="Story reader" class:quiet={reduced} class:seasonal>
+	<dialog bind:this={reader} oncancel={(event)=>{if(zoom){event.preventDefault();zoom=false;}else leave();}} class="reader" aria-label="Story reader" class:quiet={reduced}>
 		{#key wide.desktop}
 		<picture class:paper={scene==='application'} class:airport={scene==='airport'}>
 			<source media={shot?.bg?'(max-aspect-ratio:3/4)':'(orientation:portrait)'} srcset={shot?.bg?.portrait ?? (tall.mobile+' 540w, '+tall.desktop+' 1080w')} />
@@ -108,8 +108,8 @@
 		</picture>
 		{/key}
 		{#if shot?.insert}
-			{#if !log}
-				<button class="illustration" class:zoom aria-label={zoom?'Close illustration':'Enlarge illustration'} aria-expanded={zoom} onclick={()=>zoom=!zoom}>
+			{#if !log && zoom}
+				<button class="illustration zoom" aria-label="Close illustration" onclick={()=>zoom=false}>
 					<img src={shot.insert.full} alt=""/>
 				</button>
 			{/if}
@@ -195,6 +195,11 @@
 					</div>
 				{/key}
 				{#if voiceError || world.error}<p role="alert">{world.error || voiceError}</p>{/if}
+				{#if shot?.insert}
+					<button class="illustration preview" aria-label="Enlarge illustration" aria-expanded={zoom} onclick={()=>zoom=true}>
+						<img src={shot.insert.full} alt=""/>
+					</button>
+				{/if}
 				<div class="answers" class:next>
 					{#each line.choices as choice,i}
 						<button disabled={world.busy} onclick={() => advance(i)}>{choice[0]} ›</button>
@@ -279,29 +284,10 @@
 	@media(max-height:520px){.actor {width:48%}.dialogue {left:42%;right:3%;font-size:18px}.key{left:28%;top:50%}}
 	@media(max-width:520px){header button {padding:6px 7px;font-size:.8rem;white-space:nowrap}header{gap:4px;padding-inline:6px}.key{left:85%;top:33%}.actor{top:auto;bottom:0;height:73%;object-fit:cover;object-position:center bottom}}
 	@media(orientation:portrait){.actor.volunteer{top:5%;height:95%;object-fit:cover}}
-	.seasonal .shade{background:linear-gradient(transparent 42%,#0e11165c 64%,#101216ed)}
-	.seasonal .actor{top:calc(58px + var(--safe-top));height:calc(100% - 58px - var(--safe-top));object-position:center top;object-fit:contain}
-	.seasonal .dialogue{inset:auto max(4%,(100% - 1000px)/2) calc(16px + var(--safe-bottom));max-height:calc(100dvh - 94px - var(--safe-top) - var(--safe-bottom));padding:16px 24px;gap:8px;
-		background:linear-gradient(115deg,#16191ff2,#171922df);border:1px solid #fff3;border-radius:16px;box-shadow:0 12px 40px #0003;
-		font-size:clamp(18px,1.4vw,25px);line-height:1.45;letter-spacing:.01em;text-shadow:none}
-	.seasonal .previous{display:none}
-	.seasonal .answers{padding-top:2px}
-	.seasonal .name{min-height:24px}
-	.seasonal .insert{margin:0;padding:7px 12px}
-	.illustration{position:absolute;inset:calc(72px + var(--safe-top)) 10% 36%;padding:0;border:0;border-radius:0;background:transparent;z-index:1}
-	.illustration img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 20px #0007)}
-	.illustration.zoom{inset:0;background:#11141af5;z-index:5;cursor:zoom-out}
-	.illustration.zoom::after{content:'×';position:absolute;top:calc(14px + var(--safe-top));right:16px;background:#111b;border-radius:50%;font-size:28px;width:42px}
-	.seasonal:has(.illustration) .back{filter:brightness(.5) blur(4px)}
-	@media(max-width:600px){
-		.seasonal .dialogue{inset-inline:3%;bottom:calc(8px + var(--safe-bottom));font-size:17px;padding:12px;gap:6px}
-		.seasonal .answers{gap:6px}
-		.seasonal .answers button{font-size:15px;padding:8px 12px}
-		.illustration:not(.zoom){inset-inline:4%;bottom:44%}
-	}
-	@media(max-height:540px) and (orientation:landscape){
-		.seasonal .dialogue{inset-inline:44% 2%;padding:10px;font-size:16px}
-		.illustration:not(.zoom){inset:65px 58% 8px 2%}
-		.seasonal .actor{width:43%}
-	}
+	.illustration {padding:0;border:0;border-radius:0;background:transparent}
+	.dialogue > button.illustration.preview {pointer-events:auto;align-self:center;width:100%;height:clamp(128px,38dvh,460px);cursor:zoom-in}
+	.illustration img {width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 20px #0007)}
+	.illustration.zoom {position:absolute;inset:0;background:#11141af5;z-index:5;cursor:zoom-out}
+	.illustration.zoom::after {content:'×';position:absolute;top:calc(14px + var(--safe-top));right:16px;background:#111b;border-radius:50%;font-size:28px;width:42px}
+	.reader:has(.illustration) .back {filter:brightness(.5) blur(4px)}
 </style>
