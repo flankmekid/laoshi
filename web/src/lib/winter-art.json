@@ -1,0 +1,228 @@
+{
+  "backgrounds": {
+    "a02-first-night": {
+      "desktop": "/world/v2.5/backgrounds/a02-first-night-desktop.4790fc51d3.webp",
+      "mobile": "/world/v2.5/backgrounds/a02-first-night-mobile.0b058c3fe7.webp",
+      "portrait": "/world/v2.5/backgrounds/a02-first-night-portrait.427e21ae21.webp"
+    },
+    "a02-residence-office": {
+      "desktop": "/world/v2.5/backgrounds/a02-residence-office-desktop.c7c6673d92.webp",
+      "mobile": "/world/v2.5/backgrounds/a02-residence-office-mobile.a29bd51c40.webp",
+      "portrait": "/world/v2.5/backgrounds/a02-residence-office-portrait.100e6a47fd.webp"
+    },
+    "a03-doorway": {
+      "desktop": "/world/v2.5/backgrounds/a03-doorway-desktop.e6844d1551.webp",
+      "mobile": "/world/v2.5/backgrounds/a03-doorway-mobile.c36fea8d1f.webp",
+      "portrait": "/world/v2.5/backgrounds/a03-doorway-portrait.5b73cfca0e.webp"
+    },
+    "a03-noodle-shop": {
+      "desktop": "/world/v2.5/backgrounds/a03-noodle-shop-desktop.8c87064986.webp",
+      "mobile": "/world/v2.5/backgrounds/a03-noodle-shop-mobile.62e2c83bfa.webp",
+      "portrait": "/world/v2.5/backgrounds/a03-noodle-shop-portrait.2a44f40c1c.webp"
+    },
+    "a03-shared-desk": {
+      "desktop": "/world/v2.5/backgrounds/a03-shared-desk-desktop.6c8d56b900.webp",
+      "mobile": "/world/v2.5/backgrounds/a03-shared-desk-mobile.541b27ba75.webp",
+      "portrait": "/world/v2.5/backgrounds/a03-shared-desk-portrait.45f40c436e.webp"
+    },
+    "a03-west-lake": {
+      "desktop": "/world/v2.5/backgrounds/a03-west-lake-desktop.146f73f456.webp",
+      "mobile": "/world/v2.5/backgrounds/a03-west-lake-mobile.3c996b7942.webp",
+      "portrait": "/world/v2.5/backgrounds/a03-west-lake-portrait.918172f9db.webp"
+    },
+    "a04-arch": {
+      "desktop": "/world/v2.5/backgrounds/a04-arch-desktop.cef95cde53.webp",
+      "mobile": "/world/v2.5/backgrounds/a04-arch-mobile.b5889b555e.webp",
+      "portrait": "/world/v2.5/backgrounds/a04-arch-portrait.8bb54b6d12.webp"
+    },
+    "a04-teahouse": {
+      "desktop": "/world/v2.5/backgrounds/a04-teahouse-desktop.bd99199b79.webp",
+      "mobile": "/world/v2.5/backgrounds/a04-teahouse-mobile.8592db0692.webp",
+      "portrait": "/world/v2.5/backgrounds/a04-teahouse-portrait.e64dc00b72.webp"
+    },
+    "a05-tea-stall": {
+      "desktop": "/world/v2.5/backgrounds/a05-tea-stall-desktop.48a3621c64.webp",
+      "mobile": "/world/v2.5/backgrounds/a05-tea-stall-mobile.287774aa1e.webp",
+      "portrait": "/world/v2.5/backgrounds/a05-tea-stall-portrait.19b4e8ee5e.webp"
+    },
+    "a06-bar-scout": {
+      "desktop": "/world/v2.5/backgrounds/a06-bar-scout-desktop.c0006b010a.webp",
+      "mobile": "/world/v2.5/backgrounds/a06-bar-scout-mobile.82fb98b3b1.webp",
+      "portrait": "/world/v2.5/backgrounds/a06-bar-scout-portrait.82c7ba3cb5.webp"
+    },
+    "a06-copy-shop": {
+      "desktop": "/world/v2.5/backgrounds/a06-copy-shop-desktop.74a4993423.webp",
+      "mobile": "/world/v2.5/backgrounds/a06-copy-shop-mobile.a96764251d.webp",
+      "portrait": "/world/v2.5/backgrounds/a06-copy-shop-portrait.7d232b749a.webp"
+    },
+    "a06-lake-rain": {
+      "desktop": "/world/v2.5/backgrounds/a06-lake-rain-desktop.259ea95e8b.webp",
+      "mobile": "/world/v2.5/backgrounds/a06-lake-rain-mobile.c2263f5454.webp",
+      "portrait": "/world/v2.5/backgrounds/a06-lake-rain-portrait.e23e675d22.webp"
+    },
+    "a06-rain-bus": {
+      "desktop": "/world/v2.5/backgrounds/a06-rain-bus-desktop.5c615d8601.webp",
+      "mobile": "/world/v2.5/backgrounds/a06-rain-bus-mobile.7cbb3a140c.webp",
+      "portrait": "/world/v2.5/backgrounds/a06-rain-bus-portrait.ea3ec79848.webp"
+    },
+    "w01-setup": {
+      "desktop": "/world/v2.5/backgrounds/w01-setup-desktop.cc42cd83be.webp",
+      "mobile": "/world/v2.5/backgrounds/w01-setup-mobile.133b75f478.webp",
+      "portrait": "/world/v2.5/backgrounds/w01-setup-portrait.036c8040df.webp"
+    },
+    "w02-show-rack": {
+      "desktop": "/world/v2.5/backgrounds/w02-show-rack-desktop.de52b7620e.webp",
+      "mobile": "/world/v2.5/backgrounds/w02-show-rack-mobile.e59326c6a0.webp",
+      "portrait": "/world/v2.5/backgrounds/w02-show-rack-portrait.cfc61ccc25.webp"
+    },
+    "w02-show-tables": {
+      "desktop": "/world/v2.5/backgrounds/w02-show-tables-desktop.eb66d5e842.webp",
+      "mobile": "/world/v2.5/backgrounds/w02-show-tables-mobile.816e025114.webp",
+      "portrait": "/world/v2.5/backgrounds/w02-show-tables-portrait.1174b8f259.webp"
+    },
+    "w02-window-seat": {
+      "desktop": "/world/v2.5/backgrounds/w02-window-seat-desktop.12f7f3c45f.webp",
+      "mobile": "/world/v2.5/backgrounds/w02-window-seat-mobile.368a2da106.webp",
+      "portrait": "/world/v2.5/backgrounds/w02-window-seat-portrait.d5487c54bb.webp"
+    },
+    "w03-last-shop": {
+      "desktop": "/world/v2.5/backgrounds/w03-last-shop-desktop.f93ae87c40.webp",
+      "mobile": "/world/v2.5/backgrounds/w03-last-shop-mobile.56af65c501.webp",
+      "portrait": "/world/v2.5/backgrounds/w03-last-shop-portrait.32d1e730a1.webp"
+    },
+    "w04-page-97": {
+      "desktop": "/world/v2.5/backgrounds/w04-page-97-desktop.d034c2288d.webp",
+      "mobile": "/world/v2.5/backgrounds/w04-page-97-mobile.fc8e89cfb3.webp",
+      "portrait": "/world/v2.5/backgrounds/w04-page-97-portrait.94d340d394.webp"
+    },
+    "w05-grandma-dinner": {
+      "desktop": "/world/v2.5/backgrounds/w05-grandma-dinner-desktop.298cd2aacc.webp",
+      "mobile": "/world/v2.5/backgrounds/w05-grandma-dinner-mobile.6124678245.webp",
+      "portrait": "/world/v2.5/backgrounds/w05-grandma-dinner-portrait.e68a989498.webp"
+    },
+    "w06-courtyard": {
+      "desktop": "/world/v2.5/backgrounds/w06-courtyard-desktop.0dbcd05360.webp",
+      "mobile": "/world/v2.5/backgrounds/w06-courtyard-mobile.5a4145e987.webp",
+      "portrait": "/world/v2.5/backgrounds/w06-courtyard-portrait.05fd5b89e7.webp"
+    },
+    "w06-fireworks": {
+      "desktop": "/world/v2.5/backgrounds/w06-fireworks-desktop.126ad2c79c.webp",
+      "mobile": "/world/v2.5/backgrounds/w06-fireworks-mobile.dc77d757c0.webp",
+      "portrait": "/world/v2.5/backgrounds/w06-fireworks-portrait.54e7f00ca3.webp"
+    },
+    "w06-kitchen": {
+      "desktop": "/world/v2.5/backgrounds/w06-kitchen-desktop.672c3df387.webp",
+      "mobile": "/world/v2.5/backgrounds/w06-kitchen-mobile.0f7dd5c2e3.webp",
+      "portrait": "/world/v2.5/backgrounds/w06-kitchen-portrait.5a297e3d26.webp"
+    },
+    "w06-last-hand": {
+      "desktop": "/world/v2.5/backgrounds/w06-last-hand-desktop.3b5766afd8.webp",
+      "mobile": "/world/v2.5/backgrounds/w06-last-hand-mobile.7790b0b58e.webp",
+      "portrait": "/world/v2.5/backgrounds/w06-last-hand-portrait.c488e52f73.webp"
+    }
+  },
+  "cast": {
+    "chen-yu": [
+      "/world/v2.5/cast/chen-yu-A-0.29d5cd9300.webp",
+      "/world/v2.5/cast/chen-yu-A-1.1fc90ecb5e.webp",
+      "/world/v2.5/cast/chen-yu-A-2.570a58f34f.webp",
+      "/world/v2.5/cast/chen-yu-B-0.e1e1551eb3.webp",
+      "/world/v2.5/cast/chen-yu-B-1.601b2eba72.webp",
+      "/world/v2.5/cast/chen-yu-B-2.a6e6915eeb.webp"
+    ],
+    "chen-yutong": [
+      "/world/v2.5/cast/chen-yutong-A-0.4023d99093.webp",
+      "/world/v2.5/cast/chen-yutong-A-1.ce30d16440.webp",
+      "/world/v2.5/cast/chen-yutong-A-2.354a3fbc67.webp",
+      "/world/v2.5/cast/chen-yutong-B-0.c443880e3a.webp",
+      "/world/v2.5/cast/chen-yutong-B-1.92b802bb25.webp",
+      "/world/v2.5/cast/chen-yutong-B-2.4fd5d58339.webp"
+    ],
+    "grandma": [
+      "/world/v2.5/cast/grandma-A-0.daad59249e.webp",
+      "/world/v2.5/cast/grandma-A-1.38fda5808f.webp",
+      "/world/v2.5/cast/grandma-A-2.13c5b18902.webp",
+      "/world/v2.5/cast/grandma-B-0.4ed986cb17.webp",
+      "/world/v2.5/cast/grandma-B-1.c2bbb77b93.webp",
+      "/world/v2.5/cast/grandma-B-2.57f3f64a40.webp"
+    ],
+    "lin-xia": [
+      "/world/v2.5/cast/lin-xia-A-0.ddcef27def.webp",
+      "/world/v2.5/cast/lin-xia-A-1.6c5913f075.webp",
+      "/world/v2.5/cast/lin-xia-A-2.6b322b1a7e.webp",
+      "/world/v2.5/cast/lin-xia-B-0.400a77b1a1.webp",
+      "/world/v2.5/cast/lin-xia-B-1.99a6e9437e.webp",
+      "/world/v2.5/cast/lin-xia-B-2.e701bbe226.webp"
+    ]
+  },
+  "inserts": {
+    "a02-bedside": {
+      "full": "/world/v2.5/inserts/a02-bedside-full.893b3dfb1d.webp",
+      "thumb": "/world/v2.5/inserts/a02-bedside-thumb.8da376bdf1.webp"
+    },
+    "a02-window": {
+      "full": "/world/v2.5/inserts/a02-window-full.633ab4e38f.webp",
+      "thumb": "/world/v2.5/inserts/a02-window-thumb.4791404da3.webp"
+    },
+    "a03-prints": {
+      "full": "/world/v2.5/inserts/a03-prints-full.695a566fb6.webp",
+      "thumb": "/world/v2.5/inserts/a03-prints-thumb.5fc55d0eeb.webp"
+    },
+    "a04-lids": {
+      "full": "/world/v2.5/inserts/a04-lids-full.5d8cfe5490.webp",
+      "thumb": "/world/v2.5/inserts/a04-lids-thumb.2eb6c6683d.webp"
+    },
+    "a05-celadon": {
+      "full": "/world/v2.5/inserts/a05-celadon-full.c958590519.webp",
+      "thumb": "/world/v2.5/inserts/a05-celadon-thumb.e401cbc19f.webp"
+    },
+    "a05-chipped-cup": {
+      "full": "/world/v2.5/inserts/a05-chipped-cup-full.fdeb743e2e.webp",
+      "thumb": "/world/v2.5/inserts/a05-chipped-cup-thumb.2938972813.webp"
+    },
+    "a06-ticket-haoran": {
+      "full": "/world/v2.5/inserts/a06-ticket-haoran-full.48e9cc2ead.webp",
+      "thumb": "/world/v2.5/inserts/a06-ticket-haoran-thumb.875db6e5a1.webp"
+    },
+    "a06-ticket-ning": {
+      "full": "/world/v2.5/inserts/a06-ticket-ning-full.9d1bfb1c34.webp",
+      "thumb": "/world/v2.5/inserts/a06-ticket-ning-thumb.6d3b13474a.webp"
+    },
+    "w01-seating-plan": {
+      "full": "/world/v2.5/inserts/w01-seating-plan-full.23074fd2ea.webp",
+      "thumb": "/world/v2.5/inserts/w01-seating-plan-thumb.3f6eda6cef.webp"
+    },
+    "w02-headphones": {
+      "full": "/world/v2.5/inserts/w02-headphones-full.33cb3768c6.webp",
+      "thumb": "/world/v2.5/inserts/w02-headphones-thumb.62ac86a2ab.webp"
+    },
+    "w02-repeat": {
+      "full": "/world/v2.5/inserts/w02-repeat-full.798c748d53.webp",
+      "thumb": "/world/v2.5/inserts/w02-repeat-thumb.ea2457dfc7.webp"
+    },
+    "w03-recipe": {
+      "full": "/world/v2.5/inserts/w03-recipe-full.c701c79769.webp",
+      "thumb": "/world/v2.5/inserts/w03-recipe-thumb.7bc237134f.webp"
+    },
+    "w04-calendar": {
+      "full": "/world/v2.5/inserts/w04-calendar-full.015c8bf60f.webp",
+      "thumb": "/world/v2.5/inserts/w04-calendar-thumb.bb49fdcf0b.webp"
+    },
+    "w04-manuscript": {
+      "full": "/world/v2.5/inserts/w04-manuscript-full.0c647c8d08.webp",
+      "thumb": "/world/v2.5/inserts/w04-manuscript-thumb.82ef96ef94.webp"
+    },
+    "w05-photo-timer": {
+      "full": "/world/v2.5/inserts/w05-photo-timer-full.a029c42166.webp",
+      "thumb": "/world/v2.5/inserts/w05-photo-timer-thumb.2e4d5c7ed2.webp"
+    },
+    "w06-red-boat": {
+      "full": "/world/v2.5/inserts/w06-red-boat-full.3ecc681bf8.webp",
+      "thumb": "/world/v2.5/inserts/w06-red-boat-thumb.31065b045a.webp"
+    },
+    "w06-spoon": {
+      "full": "/world/v2.5/inserts/w06-spoon-full.f38de650e7.webp",
+      "thumb": "/world/v2.5/inserts/w06-spoon-thumb.31225f209b.webp"
+    }
+  }
+}

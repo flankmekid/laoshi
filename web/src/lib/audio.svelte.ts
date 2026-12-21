@@ -96,7 +96,8 @@ class AudioPlayer {
 	}
 	/** Quiet filtered noise and a slowly varying motor for the moving scenes. */
 	ambience(scene: string) {
-		const cutoff:Record<string,number> = {airport:420,metro:280,window:780,passage:580,printshop:460};
+		const cutoff:Record<string,number> = {airport:420,metro:280,window:780,passage:580,printshop:460,
+			lake:640,rain:1850,courtyard:360,fireworks:360};
 		if (!cutoff[scene] || !this.effects || !this.volume) return;
 		try {
 			this.ensureContext();

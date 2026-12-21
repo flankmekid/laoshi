@@ -1,6 +1,6 @@
 # A Year in Hangzhou · Through winter
 
-Read down the first column. P01 is locked. The author chose A01’s direction in Q28–34. The rest is an English scene draft with dialogue, choices and staging for review. Only the first two chapters belong to v2.4. Times are pacing targets for interactive play. There has been no timed read or playtest.
+The playable story runs from P01 through W06. These files are the original treatments. The full playable scripts in `arrival.py` and `seasons.py` include additional scenes, dialogue, and choices. Timings and Mandarin percentages below are targets from the treatments. They have not been measured in play.
 
 ## Reading order and learning progression
 
@@ -71,7 +71,15 @@ Checked under web/static/world/v2.4. Existing files include the window memory an
 
 ## v2.4 implementation checkpoint
 
-The two playable chapters live in `api/app/services/arrival.py`. The server starts new runs on version 2. Existing version 1 runs finish using the original script in `exchange.py`. Story answers are committed to the exchange save on chapter completion. A replay uses its own history and does not change the canonical outing, advice, keepsakes, cast or furnishings. The rest of autumn and winter remain writing drafts.
+P01 and A01 live in `api/app/services/arrival.py`. The server starts new runs on version 2. Existing version 1 runs finish using the original script in `exchange.py`. Story answers are committed to the exchange save on chapter completion. A replay uses its own history and does not change the canonical outing, advice, keepsakes, cast or furnishings.
+
+## Through winter
+
+`api/app/services/seasons.py` contains A02–W06 and the repeatable stall visit. Each new chapter opens after its predecessor. Practice happens inside the scene. The reader uses the saved pair, outing, disclosure and gate route. Keep node names and answer order stable for resumed runs. The exchange JSON stores chapter outcomes in `story_choices` and distinct stall activities in `visits`. W05 counts as supper. After A05, use Visit Grandma’s stall to finish any remaining activities, including after winter. Replaying a chapter never earns a second gift.
+
+The reader uses 24 painted backgrounds, 24 expressions for four supporting characters and 17 illustrations you can enlarge. Memories and later scenes reflect earlier choices. The show and field recordings are described in dialogue. Music and recorded performances remain production work. Spring opens with the unanswered bicycle invitation.
+
+The app ships the WebPs in `web/static/world/v2.5` and their index in `web/src/lib/winter-art.json`. To regenerate them from the repository root, run `node web/scripts/import-winter-art.mjs` with the original `art-inbox/v2.5/Final-Art` directory and its manifest.csv in place. The importer requires Playwright and Chromium. Set `PW` to an external Playwright package path or `CHROME_PATH` to a local Chromium executable if needed. Normal builds use the checked-in assets directly.
 
 The four arrival paintings are now in `web/static/world/v2.4/story/a01`, with desktop and mobile paths in `web/src/lib/arrival-art.json`. To regenerate from the local originals, run `./web/scripts/import-arrival.ps1` from the repository root. The source folder is `art-inbox/v2.4/Gemini-Arrival`. Keep source art local. Check the artwork inventory test after replacing any image and review superseded exports before removing them.
 
@@ -81,4 +89,4 @@ Mandarin playback currently uses the configured speech provider on demand. Rebui
 
 - Canonical question values stay lake and food. Gate values stay wait and find. Key completion merges keepsakes. Never reroll cast or infer an old disclosure choice.
 - Open production decisions include localization and native voice review, whether the later lesson suggestions match actual progression, which staged illustrations need new crops, and how the team will record the winter performance. Expand transitions during scripting and time both short and long branches before claiming 15–20 minutes.
-- [Interview record and approvals](CONTINUITY.md) preserves the author’s original lines and decisions. No story engine changes are part of this draft.
+- [Interview record and approvals](CONTINUITY.md) preserves the author's original lines and decisions.

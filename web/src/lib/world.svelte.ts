@@ -21,6 +21,7 @@ export type World = {
 	shop:Record<string,{price:number;slots:string[]}>; owned?:string[]; seen?:string[];
 	droop?:boolean; growth?:number; today:string; watered?:string; question?:string;
 	gate_choice?:'wait'|'find'; disclosure?:'tell'|'quiet'; study_goal?:string; keepsakes?:string[];
+	visits?:string[]; story_choices?:Record<string,string[]>;
 };
 const url = '/api/world';
 

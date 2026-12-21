@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from . import arrival
+from . import arrival, seasons
 
 CAST = {
     "ff": ["Chen Yutong", "Xu Ning"], "fm": ["Chen Yutong", "Lin Haoran"],
@@ -98,18 +98,30 @@ def gates(state, completed, words):
                            ready=ready, unlocked=key in unlocked, learned=lesson in completed,
                            hits=len(hits), missing=[w for w in targets if w not in words],
                            complete=key in state.get("done", [])))
+    # Later chapters teach and check comprehension inside the scene.
+    # These unlocks are derived so old saves need no migration.
+    for key, title in seasons.TITLES.items():
+        ready = result[-1]["complete"]
+        result.append(dict(id=key, lesson="", title=title if ready else "?",
+                           ready=ready, unlocked=ready, learned=False, hits=0, missing=[],
+                           complete=key in state.get("done", [])))
     return result
 
 
 def run_script(key, state, run):
     # Never reinterpret a partially played chapter using a different choice order.
     require(run["version"] in (1, VERSION))
+    if key in seasons.TITLES or key == "visit":
+        return seasons.script(key, state, run)
     if run["version"] == 1:
         return script(key, state)
     return arrival.script(key, state, run)
 
 
 def complete(state, key, run):
+    if key in seasons.TITLES or key == "visit":
+        seasons.finish(state, key, run)
+        return
     visited = {n for n, _ in run["history"]} | {run["node"]}
     state.setdefault("done", []).append(key)
     memories = state.setdefault("keepsakes", [])
@@ -131,8 +143,15 @@ def complete(state, key, run):
 
 
 def chapter(state, op, key, number):
-    require(key in GATES)
-    require(key == "p01" or "p01" in state.get("done", []))
+    later = key in seasons.TITLES or key == "visit"
+    if later:
+        require(op in ("start", "advance"))
+        order = ["a01", *seasons.TITLES]
+        previous = "a05" if key == "visit" else order[order.index(key) - 1]
+        require(previous in state.get("done", []))
+    else:
+        require(key in GATES)
+        require(key == "p01" or "p01" in state.get("done", []))
     if op == "quiz":
         require(key not in state["unlocked"])
         order = list(range(5))
@@ -155,13 +174,15 @@ def chapter(state, op, key, number):
         else:
             next_question(quiz)
     elif op == "start":
-        require(key in state["unlocked"])
+        require(later or key in state["unlocked"])
         if key == "a01" and not state.get("cast"):
             pref = state.get("profile", {}).get("pair", "random")
             state["cast"] = CAST.get(pref) or random.choice(list(CAST.values()))
         state.setdefault("runs", {}).setdefault(key, {
             "version": VERSION, "node": "start", "history": [],
             "replay": key in state.get("done", []),
+            "visits": list(state.get("visits", [])),
+            "gifted": "celadon" in state.get("keepsakes", []),
         })
     else:
         run = state.get("runs", {}).get(key)

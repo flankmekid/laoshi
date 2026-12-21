@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { stage } from '$lib/seasonArt';
 	import { volunteerArt, expression } from '$lib/volunteers';
 	import art from '$lib/story-art.json';
 	import locations from '$lib/arrival-art.json';
@@ -11,20 +12,25 @@
 	onMount(()=>{const h=new Date().getHours(); evening=h>=19 || h<7});
 	let run = $derived(world.data?.runs[chapter]);
 	let line = $derived(run?.line);
-	let volunteer = $derived(line && (!line.id || ['meet','photo','walk','reason','key'].includes(line.id))
+	let scene = $derived(line?.scene ?? 'study');
+	let seasonal = $derived(!['p01','a01'].includes(chapter));
+	let shot = $derived(seasonal && line && world.data ? stage(chapter,line,world.data) : undefined);
+	let zoom = $state(false);
+	let outfit = $derived(chapter==='w05'||chapter==='w06'?'festival':chapter.startsWith('w')?'winter':chapter==='a06'?'rain':'weekend');
+	let volunteer = $derived(line && (seasonal || !line.id || ['meet','photo','walk','reason','key'].includes(line.id))
 		? volunteerArt(line.speaker) : undefined);
 	let portrait = $derived(volunteer && line ? expression(volunteer,line.pose) : undefined);
-	let scene = $derived(line?.scene ?? 'study');
-	let yue = $derived(scene==='profile' || scene==='study' || (scene==='evening' && line?.speaker==='Yue'));
+	let yue = $derived(seasonal ? line?.speaker==='Yue' : scene==='profile' || scene==='study' || (scene==='evening' && line?.speaker==='Yue'));
 	let still = $derived(line?.id==='view');
 	let parts = $derived(line?.card ? line.card.split('|') : []);
 	const voices:Record<string,string> = {'Lin Haoran':'story:haoran','Xu Ning':'story:ning',Grandma:'story:grandma:v2'};
 	function background(vertical:boolean) {
+		if (shot?.bg) return shot.bg;
 		if (scene==='window') return backgrounds['p01.window_memory'].image;
 		if (scene==='studio') return backgrounds['a01.arrival.'+(vertical?'p':'v')].image;
 		if (Object.hasOwn(locations,scene)) return locations[scene as keyof typeof locations];
-		const shot = scene==='room' && !line?.id ? 'a01.arrival' : scene==='walk' || scene==='room' ? 'gate.close' : scene==='gate' ? 'gate.wide' : '';
-		if (shot) return backgrounds[shot+(vertical?'.p':'.v')].image;
+		const arrival = scene==='room' && !line?.id ? 'a01.arrival' : scene==='walk' || scene==='room' ? 'gate.close' : scene==='gate' ? 'gate.wide' : '';
+		if (arrival) return backgrounds[arrival+(vertical?'.p':'.v')].image;
 		const night = scene==='evening' || (!line?.id && evening);
 		return backgrounds['yue.'+(night?'night':'day')+(vertical?'.portrait':'.landscape')].image;
 	}
@@ -59,7 +65,7 @@
 	let reading = $derived.by(() => {
 		const syllables = line?.py.match(/[\p{L}\p{M}]+/gu) ?? [];
 		let index = 0;
-		const chars = Array.from(line?.zh ?? '', char => ({
+		const chars = Array.from(line?.zh.match(/(?:这|哪)儿|./gu) ?? [], char => ({
 			char, sound: /\p{Script=Han}/u.test(char) ? syllables[index++] : undefined
 		}));
 		return index === syllables.length ? chars : null;
@@ -68,10 +74,10 @@
 		reduced = !!world.data?.saver || matchMedia('(prefers-reduced-motion: reduce)').matches;
 	});
 	$effect(() => {
-		if (line) meaning = false;
+		if (line) { meaning = false; zoom = false; }
 	});
 	$effect(() => {
-		if (!auto || meaning || hidden || log || world.busy || world.error || !line || line.choices.length !== 1 ||
+		if (!auto || meaning || hidden || log || zoom || world.busy || world.error || !line || line.choices.length !== 1 ||
 			line.choices[0][0]!=='Continue' || audioPlayer.playing || audioPlayer.loading) return;
 		const timer = setTimeout(() => { if (!document.hidden) void advance(0); }, Math.max(4600,line.en.length*95));
 		return () => clearTimeout(timer);
@@ -94,16 +100,24 @@
 </script>
 
 {#if line && run}
-	<dialog bind:this={reader} oncancel={leave} class="reader" aria-label="Story reader" class:quiet={reduced}>
+	<dialog bind:this={reader} oncancel={(event)=>{if(zoom){event.preventDefault();zoom=false;}else leave();}} class="reader" aria-label="Story reader" class:quiet={reduced} class:seasonal>
 		{#key wide.desktop}
 		<picture class:paper={scene==='application'} class:airport={scene==='airport'}>
-			<source media="(orientation:portrait)" srcset={tall.mobile+' 540w, '+tall.desktop+' 1080w'} />
-			<img alt="" class="back" src={wide.desktop} srcset={wide.mobile+' 960w, '+wide.desktop+' 1920w'} />
+			<source media={shot?.bg?'(max-aspect-ratio:3/4)':'(orientation:portrait)'} srcset={shot?.bg?.portrait ?? (tall.mobile+' 540w, '+tall.desktop+' 1080w')} />
+			<img alt="" class="back" fetchpriority="high" src={wide.desktop} srcset={wide.mobile+' 960w, '+wide.desktop+' 1920w'} />
 		</picture>
 		{/key}
-		{#if yue}
-			{#key line.pose}<img class="actor" src={'/yue/v1/'+line.pose+'.png'} alt="" />{/key}
-		{:else if portrait}
+		{#if shot?.insert}
+			{#if !log}
+				<button class="illustration" class:zoom aria-label={zoom?'Close illustration':'Enlarge illustration'} aria-expanded={zoom} onclick={()=>zoom=!zoom}>
+					<img src={shot.insert.full} alt=""/>
+				</button>
+			{/if}
+		{:else if shot?.actor}
+			{#key shot.actor}<img class="actor cast" src={shot.actor} alt="" />{/key}
+		{:else if yue && !shot?.remote}
+			{#key line.pose}<img class="actor" src={seasonal ? '/yue/v1/'+outfit+'/'+line.pose+'.webp' : '/yue/v1/'+line.pose+'.png'} alt="" />{/key}
+		{:else if portrait && !shot?.remote}
 			{#key portrait}<img class="actor volunteer" src={portrait} alt="" />{/key}
 		{/if}
 		{#if line.scene==='room'}
@@ -113,7 +127,7 @@
 			<button class="closing" disabled={world.busy} onclick={() => advance(0)}>{run.replay?'Finish replay':'Save window photo'} ›</button>
 			{#if world.error}<p role="alert" class="closing-error">{world.error}</p>{/if}
 		{:else}
-		<header>
+		<header inert={zoom}>
 			<button onclick={leave}>‹ Stories</button>
 			<button aria-pressed={py} onclick={() => py=!py}>Pinyin</button>
 
@@ -132,7 +146,7 @@
 			</div>
 		{:else}
 			<div class="shade"></div>
-			<div class="dialogue" bind:this={dialogue}>
+			<div class="dialogue" inert={zoom} bind:this={dialogue}>
 			{#if next}
 				<button class="forward" aria-label="Advance story" disabled={world.busy} onclick={() => advance(0)}></button>
 			{/if}
@@ -265,4 +279,29 @@
 	@media(max-height:520px){.actor {width:48%}.dialogue {left:42%;right:3%;font-size:18px}.key{left:28%;top:50%}}
 	@media(max-width:520px){header button {padding:6px 7px;font-size:.8rem;white-space:nowrap}header{gap:4px;padding-inline:6px}.key{left:85%;top:33%}.actor{top:auto;bottom:0;height:73%;object-fit:cover;object-position:center bottom}}
 	@media(orientation:portrait){.actor.volunteer{top:5%;height:95%;object-fit:cover}}
+	.seasonal .shade{background:linear-gradient(transparent 42%,#0e11165c 64%,#101216ed)}
+	.seasonal .actor{top:calc(58px + var(--safe-top));height:calc(100% - 58px - var(--safe-top));object-position:center top;object-fit:contain}
+	.seasonal .dialogue{inset:auto max(4%,(100% - 1000px)/2) calc(16px + var(--safe-bottom));max-height:calc(100dvh - 94px - var(--safe-top) - var(--safe-bottom));padding:16px 24px;gap:8px;
+		background:linear-gradient(115deg,#16191ff2,#171922df);border:1px solid #fff3;border-radius:16px;box-shadow:0 12px 40px #0003;
+		font-size:clamp(18px,1.4vw,25px);line-height:1.45;letter-spacing:.01em;text-shadow:none}
+	.seasonal .previous{display:none}
+	.seasonal .answers{padding-top:2px}
+	.seasonal .name{min-height:24px}
+	.seasonal .insert{margin:0;padding:7px 12px}
+	.illustration{position:absolute;inset:calc(72px + var(--safe-top)) 10% 36%;padding:0;border:0;border-radius:0;background:transparent;z-index:1}
+	.illustration img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 6px 20px #0007)}
+	.illustration.zoom{inset:0;background:#11141af5;z-index:5;cursor:zoom-out}
+	.illustration.zoom::after{content:'×';position:absolute;top:calc(14px + var(--safe-top));right:16px;background:#111b;border-radius:50%;font-size:28px;width:42px}
+	.seasonal:has(.illustration) .back{filter:brightness(.5) blur(4px)}
+	@media(max-width:600px){
+		.seasonal .dialogue{inset-inline:3%;bottom:calc(8px + var(--safe-bottom));font-size:17px;padding:12px;gap:6px}
+		.seasonal .answers{gap:6px}
+		.seasonal .answers button{font-size:15px;padding:8px 12px}
+		.illustration:not(.zoom){inset-inline:4%;bottom:44%}
+	}
+	@media(max-height:540px) and (orientation:landscape){
+		.seasonal .dialogue{inset-inline:44% 2%;padding:10px;font-size:16px}
+		.illustration:not(.zoom){inset:65px 58% 8px 2%}
+		.seasonal .actor{width:43%}
+	}
 </style>

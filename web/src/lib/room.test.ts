@@ -6,6 +6,7 @@ import art from './room-art.json';
 import samples from './room-preview.json';
 import story from './story-art.json';
 import arrival from './arrival-art.json';
+import winter from './winter-art.json';
 
 const studio:Settings = {
 	layout:{desk:'back_center',lamp:'desk_left',seat:'desk_front',books:'right',bed:'left'},
@@ -15,7 +16,7 @@ const studio:Settings = {
 describe('Blender artwork',()=>{
 	it('ships every referenced WebP, with matching hash and filename case',()=>{
 		expect(Object.keys(arrival).sort()).toEqual(['airport','metro','passage','printshop']);
-		const files = new Set(JSON.stringify([art,samples,story,arrival]).match(/\/world\/[^"]+\.webp/g));
+		const files = new Set(JSON.stringify([art,samples,story,arrival,winter]).match(/\/world\/[^"]+\.webp/g));
 		expect(files.size).toBeGreaterThan(500);
 		const published = readdirSync('static/world', { recursive:true, encoding:'utf8' })
 			.filter(path => /\.(webp|png|jpe?g)$/i.test(path))
