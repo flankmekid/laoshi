@@ -42,8 +42,7 @@ def prologue(add, profile, visited):
         add(g, "application", "You", "I might as well get a few lessons in before the email comes.",
             "browse", card=f"Study plan|{label}")
     add("browse", "profile", "Tutor directory",
-        "The first three introductions end with exactly the same invitation to book a trial lesson. "
-        "The fourth starts with somebody leaning over the camera.", "intro", card="Online · Mandarin|Lin Yue|Trial lesson available")
+        "By the third video you can say “book a trial lesson” along with the teacher. In the fourth, someone leans so close to the camera you can count her eyelashes.", "intro", card="Online · Mandarin|Lin Yue|Trial lesson available")
     add("intro", "profile", "Yue", "Hello! My name is Lin Yue. I studied literature and for the past few…",
         "crash", "welcome")
     add("crash", "profile", "Recording", "A ceramic cup hits the desk and rolls toward the edge.",
@@ -86,10 +85,10 @@ def prologue(add, profile, visited):
     add("follow", "study", "Yue", GOALS[goal][1], "notes", "book")
     add("notes", "study", "Yue", "I’ve prepared a few slides for today. Just let me find the right file…",
         [["Tell her about the video", "tell"], ["Let her find the slides", "quiet"]], "think")
-    add("tell", "study", "You", "If the slides are next to your introduction, I think you uploaded the wrong take.", "which")
+    add("tell", "study", "You", "By the way, was your introduction supposed to have the bit with your grandmother in it?", "which")
     add("which", "study", "Yue", "Was there a cup in it?", "yes", "concern")
-    add("yes", "study", "You", "An expensive one, apparently.", "replace")
-    add("replace", "study", "Yue", "Oh no. Those thumbnails are identical. Give me a second. I can fix this.", "deck", "surprise")
+    add("yes", "study", "You", "Yeah. She sounded pretty worried about it.", "replace")
+    add("replace", "study", "Yue", "Oh no, I picked the wrong take. They look exactly the same in the little previews. Let me change it.", "deck", "surprise")
     add("quiet", "study", "Yue", "Found them! Sorry, I’ve been moving things around.", "deck", "book")
     add("deck", "study", "Yue", "Let’s try a greeting. You can say hello to anything on this card.", "horse", "explain")
     add("horse", "study", "Yue", "A horse. Let your voice dip on the last word.", "slip", "book",
@@ -97,14 +96,12 @@ def prologue(add, profile, visited):
         inline=("", "Horse", ". Let your voice dip on the last word."))
     add("slip", "study", "You", "Hi, Mum!", "pause", "surprise", mandarin=("你好，妈！", "Nǐ hǎo, mā!"),
         card="Pronunciation|First tone")
-    add("pause", "study", "First lesson", "Yue tries to get through the next slide. The horse is still there. "
-        "You both start laughing.", "sorry", "laugh")
+    add("pause", "study", "First lesson", "Yue clicks ahead. The same horse fills the next slide and you both start laughing.", "sorry", "laugh")
     add("sorry", "study", "Yue", "Sorry! I drew him myself. It’s the eyebrows. Here, try that last sound again.",
         "redo", "laugh")
     add("redo", "study", "Yue", "Horse. Now you’ve got it.", "weeks", "proud", mandarin=("马。", "Mǎ."),
         inline=("", "Horse.", " Now you’ve got it."))
-    add("weeks", "evening", "Two lessons later", "The stack of books under the camera has grown by one volume. "
-        "You can finally see the top of Yue’s head.", "minutes")
+    add("weeks", "evening", "Two lessons later", "There's another book under the camera this week. For the first time you can see the top of Yue's head.", "minutes")
     add("minutes", "evening", "Yue", "Have you got five minutes? There’s one more thing I wanted to show you.",
         [["Five of yours or five of mine?", "tease"], ["Sure, I’ve got time.", "clock"]], "book")
     add("tease", "evening", "Yue", "Oh, you heard that part too. Set a timer, then.", "clock", "tease")
@@ -114,10 +111,9 @@ def prologue(add, profile, visited):
                   personal="a greeting", curious="a street sign", skip="a short exercise")
     add("homework", "evening", "Messages", f"By the end of the week, you’ve traded six voice notes about {topics[goal]}.",
         "feedback" if "quiet" in visited else "newtake", cue="letter")
-    add("feedback", "evening", "Yue", "I updated my profile. Did you know my grandmother was in the video? "
-        "I’ve had four bookings since then. Do I leave it up?", [["Keep it. I booked because of it.", "keep"],
+    add("feedback", "evening", "Yue", "I watched my introduction again. You can hear Grandma all the way down the stairs. Four people booked this week, though. Should I leave it up?", [["Keep it. I booked because of it.", "keep"],
         ["Record a lesson instead.", "lesson"]], "surprise")
-    add("keep", "evening", "Yue", "I’ll have to ask her. She’s going to want a cut.", "cities", "laugh")
+    add("keep", "evening", "Yue", "I'll ask Grandma. She'll want to know how much I'm paying her.", "cities", "laugh")
     add("lesson", "evening", "Yue", "I could do the tones. I’d have to redraw the horse.", "cities", "think")
     add("newtake", "evening", "Yue", "New introduction’s up. Grandma watched it all the way through before I hit publish.", "cities", "proud")
     add("cities", "evening", "Yue", "Two postcards. Tell me where each one goes.", "first", "book")
@@ -135,7 +131,7 @@ def prologue(add, profile, visited):
         inline=("Listen for the second syllable in ", "Shanghai", ". It means sea."))
     add("mail", "application", "Exchange office", "Your placement has been confirmed. Please check the city below before accepting.",
         "read", card="Exchange year|Accepted|Host city · 杭州", cue="letter")
-    add("read", "application", "You", "The next lesson starts in two minutes. I can read everything except the part I actually need.",
+    add("read", "application", "You", "My lesson starts in two minutes. I can read the date, my name, even the bit about the deposit. Where am I going?",
         [["杭州 · Show Yue the city", "share"], ["大学 · Show Yue the heading", "cityHint"]], card="Placement letter|大学   /   杭州")
     add("cityHint", "study", "Yue", "That’s the word for university. What’s written beside it?",
         [["杭州", "share"]], "explain", mandarin=("大学", "Dà xué"),
@@ -144,10 +140,9 @@ def prologue(add, profile, visited):
     add("wait", "study", "Yue", "Wait" + (f", {name}" if name else "") + ", Hangzhou?? HAH, that's where I live right now!!!",
         "excited", "surprise", mandarin=("杭州？", "Háng zhōu?"),
         inline=("Wait" + (f", {name}" if name else "") + ", ", "Hangzhou?", " That’s where I live!"))
-    add("excited", "study", "Yue", "Ohh, you gotta try out the noodles by campus, or, or the little boats at West Lake! "
-        "When are you coming? Have you booked a flight?", "breath", "laugh")
+    add("excited", "study", "Yue", "Oh, you have to try the noodles by campus! And the little boats on West Lake, when it's still warm. When do you get here? Have you booked a flight?", "breath", "laugh")
     add("breath", "study", "You", "I was waiting to find out where I was going.", "professional", "listen")
-    add("professional", "study", "Yue", "I apologize for my unprofessionalism.",
+    add("professional", "study", "Yue", "Right, of course. Sorry, I got a bit carried away.",
         [["Laugh with her", "laugh"], ["So… where exactly are you?", "pan"]], "wry")
     add("laugh", "study", "Yue", "I had a whole lesson planned. Look, let me show you something.", "pan", "laugh")
     add("pan", "study", "Yue", "I’m in Hangzhou too.", "window", "welcome",
@@ -178,14 +173,13 @@ def arrival(add, volunteer, lake, visited):
     add("desk", "airport", "Clerk", "Your bag missed the connection. We’ll send it to the residence office tomorrow.",
         "brush", card="Delayed baggage|Claim  0716|Delivery · Tomorrow")
     add("brush", "airport", "Clerk", "Do you need a toothbrush?", [["Actually, yes.", "drawer"], ["I packed one.", "train"]])
-    add("drawer", "airport", "Baggage desk", "She takes one out of a drawer absolutely full of toothbrushes.", "train")
+    add("drawer", "airport", "Baggage desk", "She pulls open a drawer packed to the back with toothbrushes.", "train")
     add("train", "metro", "Airport station", "Your university sent instructions with a little picture of a train.",
         [["地铁 · Subway", "ride"], ["出口 · Exit", "subway"]], card="Exchange pickup|地铁  →  大学站|University station")
     add("subway", "metro", "Station guide", "出口 leads back outside. Follow 地铁 down to the train.", "ride",
         mandarin=("地铁", "Dì tiě"),
         inline=("That exit leads back outside. Follow ", "Subway", " down to the train."))
-    add("ride", "metro", "On the train", "A child traces the route above the opposite door. The train comes up into daylight. "
-        "A man on a balcony is trying to fold a sheet in the wind. The child loses their place.", "station")
+    add("ride", "metro", "On the train", "A child across the aisle follows the route on the map with a finger. When the train comes out into daylight you both turn to watch a man on a balcony wrestling a sheet in the wind.", "station")
     add("station", "metro", "Announcement", "Which stop is next?", [["University", "exit"], ["Airport", "stationHint"]],
         mandarin=("下一站，大学站。", "Xià yí zhàn, Dà xué Zhàn."), card="地铁|机场   →   大学站|Airport   ·   University",
         listening=True)
@@ -197,7 +191,7 @@ def arrival(add, volunteer, lake, visited):
         listening=True)
     add("right", "metro", "Station attendant", "This way. The one on your right.", "street", mandarin=("右边。", "Yòu bian."),
         inline=("This way. ", "On the right.", ""))
-    add("street", "gate", "East Gate", "A cyclist rings twice. Everybody steps aside in the same direction. You move with them a beat late.", "pdf")
+    add("street", "gate", "East Gate", "A bicycle bell rings twice behind you. You step aside just after everyone else does.", "pdf")
     add("pdf", "gate", "Pickup instructions", "The gate matches the photo down to the dark patch where a plaque used to hang. Nobody is waiting.",
         "text", card="International office|East Gate  1|English edition · Last year")
     add("text", "gate", volunteer, "I’m at the east gate.", "bakery" if ning else "thumb",
@@ -207,7 +201,7 @@ def arrival(add, volunteer, lake, visited):
             [["The one with the red sign?", "three"]])
         add("three", "gate", volunteer, "Oh. There are three. They’ve all got red signs. Can you open the last page of your instructions?", "compare")
     else:
-        add("thumb", "gate", "Photo from Haoran", "His thumb neatly covers the number above the gate.",
+        add("thumb", "gate", "Photo from Haoran", "His thumb covers the gate number in the photo.",
             [["Is that a one?", "circle"]], card="Photo attached|East Gate  ▰")
         add("circle", "gate", volunteer, "Where?", [["Send the photo back with his thumb circled", "two"]])
         add("two", "gate", volunteer, "Oh. Two. Sorry. Can I see the directions they gave you?", "compare")
@@ -232,10 +226,9 @@ def arrival(add, volunteer, lake, visited):
     add("turnHint", "passage", volunteer, "Look for the roof on your right.", "bell", mandarin=("往右走。", "Wǎng yòu zǒu."),
         inline=("", "Turn right.", " Look for the roof on that side."))
     add("bell", "passage", "Bicycle passage", "A brass bell hangs so low that tall riders duck before they reach it.", "pass")
-    add("pass", "passage", "East Gate 2", "A student with a university lanyard walks past you toward the passage. "
-        "You were looking for someone standing still.", "ring")
+    add("pass", "passage", "East Gate 2", "Someone wearing a university lanyard walks right past you towards the passage. You turn to check the name on the badge, too late.", "ring")
     place = "printshop" if wait else "passage"
-    add("ring", place, "Incoming call", "Your phone rings. Someone next to you says hello. A fraction of a second later you hear it again in your ear.",
+    add("ring", place, "Incoming call", "Your phone rings. You hear a hello by your shoulder and then the same voice in your ear.",
         "meet", cue="letter")
     add("meet", place, volunteer, "Oh my god, I looked you right in the face." if ning else "I’m getting an echo. Oh. Hi.",
         "photo", "amused")
@@ -254,8 +247,8 @@ def arrival(add, volunteer, lake, visited):
     add("key", "room", volunteer, "Here’s your key. Welcome to Hangzhou.", "lock", "delighted",
         mandarin=("这是你的钥匙。", "Zhè shì nǐ de yào shi."), cue="reveal",
         inline=("", "Here’s your key.", " Welcome to Hangzhou."))
-    add("lock", "room", "Upstairs", "The key catches the afternoon sun. You turn it once in the lock, then back, just because you can.",
+    add("lock", "room", "Upstairs", "You turn the key back and forth a couple of times to get the feel of the lock.",
         [["Open the door", "inside"]])
-    add("inside", "studio", "Your studio", "A bed. A chair. A desk with a lamp and a few books.", "echo", cue="stamp")
+    add("inside", "studio", "Your studio", "From the doorway you can see the bed, a chair and a desk with a lamp and a few books on it. Your voice carries in here.", "echo", cue="stamp")
     add("echo", "studio", "You", "Oh.", "home")
     add("home", "studio", "From the opposite wall", "…oh.")
