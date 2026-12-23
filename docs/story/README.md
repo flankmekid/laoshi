@@ -1,6 +1,6 @@
 # A Year in Hangzhou · Through winter
 
-The playable story runs from P01 through W06. These files are the original treatments. The full playable scripts in `arrival.py` and `seasons.py` include additional scenes, dialogue, and choices. Timings and Mandarin percentages below are targets from the treatments. They have not been measured in play.
+The playable story runs from P01 through W06. These files are the original treatments. The full playable scripts in `arrival.py`, `autumn.py` and `winter.py` include additional scenes, dialogue, and choices. Timings and Mandarin percentages below are targets from the treatments. They have not been measured in play.
 
 ## Reading order and learning progression
 
@@ -75,15 +75,33 @@ P01 and A01 live in `api/app/services/arrival.py`. The server starts new runs on
 
 ## Through winter
 
-`api/app/services/seasons.py` contains A02–W06 and the repeatable stall visit. Each new chapter opens after its predecessor. Practice happens inside the scene. The reader uses the saved pair, outing, disclosure and gate route. Keep node names and answer order stable for resumed runs. The exchange JSON stores chapter outcomes in `story_choices` and distinct stall activities in `visits`. W05 counts as supper. After A05, use Visit Grandma’s stall to finish any remaining activities, including after winter. Replaying a chapter never earns a second gift.
+`api/app/services/autumn.py` contains A02–A06 and the repeatable stall visit, `winter.py` contains W01–W06, and `seasons.py` ties them to the save. Each new chapter opens after its predecessor. Practice happens inside the scene. The reader uses the saved pair, outing, disclosure and gate route. Keep node names and answer order stable for resumed runs. The exchange JSON stores chapter outcomes in `story_choices` and distinct stall activities in `visits`. W05 counts as supper. After A05, use Visit Grandma’s stall to finish any remaining activities, including after winter. Replaying a chapter never earns a second gift.
 
-The reader uses 24 painted backgrounds, 24 expressions for four supporting characters and 17 illustrations you can enlarge. Memories and later scenes reflect earlier choices. The show and field recordings are described in dialogue. Music and recorded performances remain production work. Spring opens with the unanswered bicycle invitation.
+The reader uses 24 painted backgrounds, 24 expressions for four supporting characters and 19 illustrations you can enlarge. Memories and later scenes reflect earlier choices. The show and field recordings are described in dialogue. Recorded performances remain production work. Spring opens with the unanswered bicycle invitation.
 
-The app ships the WebPs in `web/static/world/v2.5` and their index in `web/src/lib/winter-art.json`. To regenerate them from the repository root, run `node web/scripts/import-winter-art.mjs` with the original `art-inbox/v2.5/Final-Art` directory and its manifest.csv in place. The importer requires Playwright and Chromium. Set `PW` to an external Playwright package path or `CHROME_PATH` to a local Chromium executable if needed. Normal builds use the checked-in assets directly.
+The app ships the WebPs in `web/static/world/v2.5` and their index in `web/src/lib/winter-art.json`. To regenerate them from the repository root, run `node web/scripts/import-winter-art.mjs` with the original `art-inbox/v2.5/Final-Art` directory and its manifest.csv in place. The importer requires Playwright and Chromium. Set `PW` to an external Playwright package path or `CHROME_PATH` to a local Chromium executable if needed. Normal builds use the checked-in assets directly. Afterwards run `python art/install_cast.py` and `python art/install_scenes.py`, because the importer brings back the old pictures of Chen Yu, Chen Yutong, Grandma and the redrawn places and memories. Their redrawn expressions and both volunteers' are in `web/static/world/v2.6/cast`.
 
 The four arrival paintings are now in `web/static/world/v2.4/story/a01`, with desktop and mobile paths in `web/src/lib/arrival-art.json`. To regenerate from the local originals, run `./web/scripts/import-arrival.ps1` from the repository root. The source folder is `art-inbox/v2.4/Gemini-Arrival`. Keep source art local. Check the artwork inventory test after replacing any image and review superseded exports before removing them.
 
 Mandarin playback currently uses the configured speech provider on demand. Rebuild the TTS service with the API and web app for the new role mappings. The scene ambience is synthesized. The two gate paths use different location memories alongside the volunteer photo. Final character recordings, native-speaker review, timed playthroughs and physical iPhone checks remain open.
+
+## Script format
+
+The narrator is the player, in the first person and past tense. `api/app/services/scene.py` reads the scripts. One block is one save point and each line in it is one click. A line is narration unless it starts with a speaker, and Mandarin is written `{字|pinyin|meaning}` inside the sentence.
+
+The reader fills a page with as many lines as fit and turns it when the next line does not. Answers appear only on the last line of a block that has a real choice. Voices are off by default. With them on, blocks marked `listening=True` hide their Mandarin until the player asks for it. The reader moves through text on its own and reports how far it got with `skip`.
+
+## Music
+
+`tune()` in `web/src/lib/story.ts` picks the track for each scene. The six tracks in `web/static/music` are by Kevin MacLeod (incompetech.com) under CC BY 4.0: Evening, Lobby Time, Morning, Pleasant Porridge, Shenyang and Water Lily. They were trimmed, levelled and re-encoded. The licence requires the credit, which the Stories page and the reader menu show.
+
+## Stories page
+
+`web/src/lib/chapters.ts` holds what the page shows around a chapter: the blurb, the recap of the player's choices, the memories and the people. A new chapter needs an entry in `BLURBS`, `SHOTS`, `OUTCOMES` and `caption`.
+
+## Studio
+
+`api/app/services/studio.py` lists every item with its place and price, and the chapters that give gifts. Gifts are worked out from finished chapters, so older saves receive them too. `layout` stores where each place's item stands and `styles` stores which version it is, with no entry for the plain one. `arrange()` in `web/src/lib/room.ts` previews the same placement rules, so change both together. The Mandarin words and sentences for the styles are in `room.ts` and still need a native reviewer.
 
 ## Compatibility and later production
 

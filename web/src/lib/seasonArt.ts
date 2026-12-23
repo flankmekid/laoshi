@@ -1,17 +1,18 @@
 import art from './winter-art.json';
-import type { Line, World } from './world.svelte';
+import type { Block, World } from './world.svelte';
 
 type Plate = keyof typeof art.backgrounds;
 type Detail = keyof typeof art.inserts;
 type Cast = keyof typeof art.cast;
-type Save = Pick<World,'story_choices'|'question'|'volunteer'>;
+type Shot = Pick<Block,'id'|'scene'>;
+type Save = Pick<World,'story_choices'|'question'|'volunteer'|'musician'>;
 const firstNight = (save:Save) => save.story_choices?.a02?.includes('bedside')?'a02-bedside':'a02-window';
 const ticket = (save:Save) => save.volunteer==='Xu Ning'?'a06-ticket-ning':'a06-ticket-haoran';
 const program = (save:Save) => save.story_choices?.w02?.includes('repeat')?'w02-repeat':'w02-headphones';
 
 // Scene boundaries are independent of the ambient sound. Keep the original arrival
 // pictures for the two routes back to the gate and for the unpacked daytime studio.
-function location(chapter:string, {scene,id=''}:Line, save:Save):Plate|undefined {
+function location(chapter:string, {scene,id}:Shot, save:Save):Plate|undefined {
 	switch(chapter) {
 		case 'a02':
 			if(scene==='office') return 'a02-residence-office';
@@ -54,10 +55,12 @@ function detail(chapter:string,id:string,save:Save):Detail|undefined {
 		case 'a02.window': return 'a02-window';
 		case 'a03.framepick': case 'a03.same': return 'a03-prints';
 		case 'a04.bowls': case 'a04.bowls_hint': return 'a04-lids';
-		case 'a05.empty': case 'a05.waitcup_2': case 'a05.waitcup_3':
-		case 'a05.pour': case 'a05.done': case 'visit.done': return 'a05-chipped-cup';
+		case 'a05.empty': case 'a05.pour': return 'a05-cards';
+		case 'a05.waitcup_2': case 'a05.waitcup_3':
+		case 'a05.done': case 'visit.done': return 'a05-chipped-cup';
 		case 'a06.ticket_4': return ticket(save);
 		case 'w01.frame_ok': case 'w01.floor_8': case 'w01.grease': return 'w01-seating-plan';
+		case 'w02.fold': return save.musician==='Chen Yutong'?'w02-sketchbook':undefined;
 		case 'w02.repeat': case 'w02.repeatmark_1': return 'w02-repeat';
 		case 'w02.headphones': case 'w02.phones_1': return 'w02-headphones';
 		case 'w03.kind_ok': case 'w03.angle': case 'w03.label_reply': return firstNight(save);
@@ -96,11 +99,11 @@ const expressions:Record<string,Record<string,number>> = {
 };
 const jobs:Record<string,number>={job:2,tea:1,steep_1:3,plants:1,leaves_2:2,meal:1,chalkphoto_2:1,chalkphoto_4:4};
 
-export function stage(chapter:string,line:Line,save:Save){
-	const id=line.id??'';
+export function stage(chapter:string,line:Shot,who:string,save:Save){
+	const {id}=line;
 	const bg=location(chapter,line,save);
 	const insert=detail(chapter,id,save);
-	const person=people[line.speaker];
+	const person=people[who];
 	// Voice notes, incoming messages and off-screen calls don't put an actor in the room.
 	const remote=chapter==='a02'||(chapter==='a03'&&/^(reply|thread_[1-5]|late_6|end)$/.test(id))
 		||(chapter==='a06'&&((person==='lin-xia'&&line.scene!=='bar')||line.scene==='studio'))
@@ -111,19 +114,21 @@ export function stage(chapter:string,line:Line,save:Save){
 		actor:person&&!remote?art.cast[person][face]:undefined};
 }
 
-export function souvenir(id:string,save:Save) {
+/** The picture that stands for a finished chapter among the memories. */
+export function souvenir(id:string,save:Save):{thumb:string;full:string}|undefined {
 	const picks=save.story_choices??{};
+	const scene=(name:Plate) => ({thumb:art.backgrounds[name].mobile,full:art.backgrounds[name].desktop});
 	switch(id){
-		case 'a02': return art.inserts[firstNight(save)].thumb;
-		case 'a03': return art.backgrounds[save.question==='lake'?'a03-west-lake':'a03-noodle-shop'].mobile;
-		case 'a04': return picks.a04?.includes('green')?art.inserts['a04-lids'].thumb:art.backgrounds['a04-arch'].mobile;
-		case 'a05': return art.inserts['a05-chipped-cup'].thumb;
-		case 'a06': return picks.a06?.includes('bus')?art.inserts[ticket(save)].thumb:art.backgrounds['a06-lake-rain'].mobile;
-		case 'w01': return art.inserts['w01-seating-plan'].thumb;
-		case 'w02': return art.inserts[program(save)].thumb;
-		case 'w03': return art.inserts['w03-recipe'].thumb;
-		case 'w04': return art.inserts[picks.w04?.includes('dates')?'w04-calendar':'w04-manuscript'].thumb;
-		case 'w05': return art.inserts['w05-photo-timer'].thumb;
-		case 'w06': return art.backgrounds['w06-fireworks'].mobile;
+		case 'a02': return art.inserts[firstNight(save)];
+		case 'a03': return scene(save.question==='lake'?'a03-west-lake':'a03-noodle-shop');
+		case 'a04': return picks.a04?.includes('green')?art.inserts['a04-lids']:scene('a04-arch');
+		case 'a05': return art.inserts['a05-cards'];
+		case 'a06': return picks.a06?.includes('bus')?art.inserts[ticket(save)]:scene('a06-lake-rain');
+		case 'w01': return art.inserts['w01-seating-plan'];
+		case 'w02': return art.inserts[program(save)];
+		case 'w03': return art.inserts['w03-recipe'];
+		case 'w04': return art.inserts[picks.w04?.includes('dates')?'w04-calendar':'w04-manuscript'];
+		case 'w05': return art.inserts['w05-photo-timer'];
+		case 'w06': return scene('w06-fireworks');
 	}
 }

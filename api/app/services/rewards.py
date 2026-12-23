@@ -102,27 +102,27 @@ def catalog(moonlight_price: int) -> dict[str, dict[str, Any]]:
         },
         "rain": {
             "title": "Rainy day",
-            "description": "A yellow raincoat, a grey jumper and one loose braid.",
+            "description": "A yellow raincoat over a grey cable-knit jumper.",
             "price": 400,
         },
         "weekend": {
             "title": "Weekend",
-            "description": "A big navy sweatshirt, jeans and a messy bun.",
+            "description": "A navy sweatshirt with the sleeves pushed up, and jeans.",
             "price": 400,
         },
         "winter": {
             "title": "Winter coat",
-            "description": "A camel coat and a red scarf, with her hair down.",
+            "description": "A camel coat and a red scarf.",
             "price": 500,
         },
         "festival": {
             "title": "Festival",
-            "description": "A red jacket with plum blossoms and a gold hairpin.",
+            "description": "A red jacket with knotted buttons and a black skirt.",
             "price": 600,
         },
         "hanfu": {
             "title": "Hanfu",
-            "description": "Pale green Song-style robes and a jade pin.",
+            "description": "Pale green Song-style robes over a dark blue skirt.",
             "price": 700,
         },
         "desk-persimmons": {

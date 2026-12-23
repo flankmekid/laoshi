@@ -16,7 +16,7 @@ export interface FaceAtlas {
 	poses: Record<string, PoseFace>;
 }
 
-export const CANVAS = { width: 768, height: 1024 };
+export const CANVAS = { width: 896, height: 1184 };
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 

@@ -1,194 +1,203 @@
 <script lang="ts">
-	import { onMount,onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import { page } from '$app/state';
-	import { Exchange } from '$lib/world.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
+	import { gallery } from '$lib/chapters';
+	import Icon from '$lib/components/Icon.svelte';
+	import MemoryViewer from '$lib/components/MemoryViewer.svelte';
+	import SpeakButton from '$lib/components/SpeakButton.svelte';
+	import { arrange, compose, outside, postcard, sky, weather, wordFor } from '$lib/room';
 	import { wordPopup } from '$lib/wordpopup.svelte';
-	import { catalog, weather, words, icons, studyItems, type Design } from '$lib/room';
+	import { Exchange } from '$lib/world.svelte';
+	import Decorate from './Decorate.svelte';
+	import Hunt from './Hunt.svelte';
 	import Studio from './Studio.svelte';
+
+	const NOW = 'now';
+	const SKIES:Record<string,string> = {[NOW]:'Right now','':'Daylight',overcast_morning:'Grey morning',rain_afternoon:'Rain',
+		sunset:'Sunset',clear_night:'Night',rain_night:'Rainy night',spring:'Spring',autumn:'Autumn',winter:'Winter'};
 	const world = new Exchange();
 	let save = $derived(world.data);
 	let visit = $derived(page.url.searchParams.get('visit')==='yue');
-	let night = $state(false);
-	let shop = $state(false);
-	let selected = $state('desk');
-	let preview = $state<{id:string;slot:string}|null>(null);
+	let panel = $state<''|'decorate'|'light'|'hunt'|'more'>('');
+	let selected = $state('');
+	let picked = $state('');
+	let light = $state(NOW);
 	let lamp = $state(true);
-	let sampling = $state(false);
-	let variants = $state<Design>({});
-	let atmosphere = $state('');
-	let layout = $derived.by(()=>{
-		const result:Design={...save?.layout};
-		if(preview) result[preview.id]=preview.slot;
-		if(variants.tea==='tea') result.tea=result.lamp==='desk_left'?'desk_right':'desk_left';
-		return result;
+	let clock = $state(new Date());
+	let mark = $state<{id:string;right:boolean}>();
+	let hunt = $state<Hunt>();
+	let viewer = $state<MemoryViewer>();
+
+	let atmosphere = $derived(light===NOW ? sky(clock) : light);
+	let night = $derived(!!weather.player[atmosphere]?.night);
+	// Something that isn't owned yet is tried out in the room before it is bought.
+	let arrangement = $derived.by(() => {
+		const layout = save?.layout ?? {}, styles = save?.styles ?? {};
+		if (panel!=='decorate' || !picked || !save || save.owned?.includes(picked)) return {layout,styles};
+		return arrange(layout,styles,picked,save.shop[picked]);
 	});
-	let word = $derived(words[selected]);
-	let place = $derived(visit?'yue':'player');
-	const names:Design={desk_minimal:'Minimal desk',desk_traditional:'Traditional desk',chair_upholstered:'Upholstered chair',
-		chair_wooden:'Wooden chair',bed_navy:'Navy bedding',bed_cream:'Cream bedding',lamp_modern:'Modern lamp',
-		rug_patterned:'Patterned rug',rug_woven:'Woven rug',photo_frame:'Framed photo'};
-	function title(id:string){return names[id] || id.replaceAll('_',' ')}
-	function sample(id:string){
-		const category=id==='tea'?'tea':catalog[id].category;
-		const key=category==='decor'?'tea':category;
-		if(variants[key]===id)delete variants[key];
-		else variants[key]=id;
-	}
-	function changeMode(mode:string){
-		preview=null;
-		shop=mode==='shop';
-		sampling=mode==='sample';
-		variants={};
-		atmosphere='';
-		selected='desk';
-	}
-	$effect(()=>{ if (visit) changeMode('inspect'); });
-	onMount(()=>{
-		const hour=new Date().getHours();
-		night=hour<7||hour>=19;
+	let settings = $derived({...arrangement,visit,lamp,atmosphere,droop:!!save?.droop,growth:save?.growth ?? 0});
+	let places = $derived(compose(settings).targets.map(target => target.id));
+	let styles = $derived(visit ? {} : arrangement.styles);
+	let word = $derived(selected ? wordFor(selected,styles) : undefined);
+	let memories = $derived(save ? gallery(save).filter(slot => !!slot) : []);
+
+	onMount(() => {
 		void world.load();
+		const timer = setInterval(() => clock = new Date(), 60_000);
+		return () => clearInterval(timer);
 	});
-	onDestroy(()=>audioPlayer.stop());
-	function select(id:string){
-		if(preview && !visit && !save?.layout?.[id]) return;
-		selected=id;shop=false;preview=null;
-		if (!world.offline && !save?.seen?.includes(id) && !world.busy) void world.act('inspect',id);
+	onDestroy(() => audioPlayer.stop());
+	$effect(() => { void visit; show(''); });
+
+	function show(name:typeof panel) {
+		panel = name; picked = ''; selected = '';
 	}
-	function details(){
-		wordPopup.show({text:word.display,lang:'zh',pinyin:word.pinyin,meanings:[word.gloss]},'review',{sentence:word.example});
+	function select(id:string) {
+		if (panel==='hunt') return hunt?.tap(id);
+		if (panel) show('');
+		selected = selected===id ? '' : id;
+		if (selected && !world.offline && !save?.seen?.includes(id) && !world.busy) void world.act('inspect',id);
 	}
-	async function confirm(){
-		if(!preview)return;
-		const {id,slot}=preview;
-		const owned=save?.owned?.includes(id);
-		if(await world.act(owned?'place':'buy',id,{slot})){
-			preview=null;selected='desk';
-		}
+	function details() {
+		if (word) wordPopup.show({text:word.display,lang:'zh',pinyin:word.pinyin,meanings:[word.gloss]},'review',{sentence:word.example});
 	}
 </script>
+
 <svelte:head><title>Studio · Laoshi</title></svelte:head>
-<main class="page room">
+<svelte:window onkeydown={(event) => {if (event.key==='Escape') show('');}}/>
+
+{#key outside(atmosphere).desktop}
+	<img class="outside" class:rainy={atmosphere==='rain_night'} src={outside(atmosphere).mobile} alt="" transition:fade={{duration:600}}/>
+{/key}
+<main class="on-art home">
 	<header>
-		<div><p class="page-kicker">Hangzhou · 杭州</p><h1>{visit?'Yue’s study':'Your studio'}</h1></div>
-		<a class="btn btn-quiet" href="/?study=1">Study</a>
-		<a class="btn btn-quiet" href="/stories">Stories</a>
+		<h1 class="sr-only">{visit ? 'Yue’s study' : 'Your studio'}</h1>
+		{#if save?.layout}
+			<nav aria-label="Rooms">
+				<a href="/apartment" aria-current={visit ? undefined : 'page'}>Your studio</a>
+				<a href="/apartment?visit=yue" aria-current={visit ? 'page' : undefined}>Yue’s study</a>
+			</nav>
+			<p class="coins"><Icon name="coin" size={18}/> {save.coins}<span class="sr-only"> coins</span></p>
+		{/if}
 	</header>
-	{#if world.error}<p role="alert" class="error-box">{world.error}<button class="btn btn-quiet" onclick={()=>world.load()}>Reload</button></p>{/if}
+
 	{#if save?.layout}
-		{#if world.offline}<p>Offline · Reconnect to save changes.</p>{/if}
-		<div class="grid">
-			<div class="picture">
-				{#key visit}
-					<Studio settings={{layout,night,visit,lamp,atmosphere,variants,droop:!!save.droop,growth:save.growth??0}}
-						saver={!!save.saver} inspecting={!shop&&!sampling} {selected} {select}/>
-				{/key}
-				<div class="bar">
-					<button class="btn btn-quiet btn-sm" onclick={()=>{night=!night;atmosphere=''}}>{night?'Daylight':'Evening'}</button>
-					{#if night&&!visit&&layout.lamp&&!atmosphere}
-						<button class="btn btn-quiet btn-sm" onclick={()=>lamp=!lamp}>Lamp {lamp?'off':'on'}</button>
-					{/if}
-					{#if !visit}<button class="btn btn-quiet btn-sm" onclick={()=>changeMode(shop?'inspect':'shop')}>{shop?'Inspect':'Decorate'}</button>{/if}
-					<button class="btn btn-quiet btn-sm" onclick={()=>changeMode(sampling?'inspect':'sample')}>{sampling?'Exit preview':'Try styles'}</button>
-				</div>
-			</div>
-			<section>
-				{#if sampling}
-					<h2>Style preview</h2>
-					<p class="small muted">Experimental lighting and furniture. Changes last until you exit this preview.</p>
-					<label>Atmosphere
-						<select class="select" bind:value={atmosphere}>
-							<option value="">Room lighting</option>
-							{#each Object.keys(weather[place]) as key}
-								<option value={key} disabled={!visit&&weather[place][key].night&&layout.lamp!=='desk_left'}>{title(key)}</option>
-							{/each}
-						</select>
-					</label>
-					{#if !visit}
-						{#if layout.lamp!=='desk_left'}<small>Place the lamp on the left for night atmospheres.</small>{/if}
-						<div class="samples">
-							<button aria-pressed={variants.tea==='tea'} onclick={()=>sample('tea')}>
-								<img src={icons.tea[128]} alt="" />Tea set
-							</button>
-							{#each Object.entries(catalog) as [id,item]}
-								<button aria-pressed={Object.values(variants).includes(id)} onclick={()=>sample(id)}>
-									<img loading="lazy" src={item.thumbnail[128]} alt="" />{title(id)}
-								</button>
-							{/each}
-						</div>
-					{/if}
-					<button class="btn btn-quiet" onclick={()=>changeMode('inspect')}>Return to room</button>
-				{:else if shop&&!visit}
-					<h2>Furnishings · {save.coins} coins</h2>
-					{#each Object.entries(save.shop) as [id,item]}
-						{@const owned=save.owned?.includes(id)}
-						<strong class="item"><img src={icons[id][128]} alt=""/>{words[id].gloss} · {owned?'Owned':item.price+' coins'}</strong>
-						<div class="actions">
-							{#each item.slots as slot}
-								<button class="btn btn-quiet btn-sm" aria-pressed={preview?.id===id&&preview.slot===slot} disabled={save.layout[id]===slot||Object.values(save.layout).includes(slot)} onclick={()=>preview={id,slot}}>{title(slot)}</button>
-							{/each}
-							{#if save.layout[id]}<button class="btn btn-quiet btn-sm" onclick={()=>preview={id,slot:''}}>Remove</button>{/if}
-						</div>
+		{#snippet card()}
+			{#if word}
+				<article>
+					<button class="close" aria-label="Close" onclick={() => selected=''}><Icon name="x" size={18}/></button>
+					<p class="pinyin">{word.pinyin}</p>
+					<div class="term"><strong lang="zh">{word.display}</strong><span>{word.gloss}</span><SpeakButton text={word.display}/></div>
+					<p lang="zh" class="example">{word.example}</p>
+					<p class="english">{word.example_en}</p>
+					<div class="actions">
+						{#if selected==='desk'}<a class="btn btn-primary btn-sm" href="/learn">Study here</a>
+						{:else if selected==='books' || selected==='journal'}<a class="btn btn-primary btn-sm" href="/notebook">Your notebook</a>
+						{:else if selected==='lamp' && night}<button class="btn btn-primary btn-sm" onclick={() => lamp=!lamp}>Turn it {lamp ? 'off' : 'on'}</button>
+						{:else if selected==='lamp' || selected==='bed'}<button class="btn btn-primary btn-sm" onclick={() => light=night ? '' : 'clear_night'}>{night ? 'Morning' : 'Evening'}</button>
+						{:else if selected==='decor' && styles.decor==='photo_frame'}<button class="btn btn-primary btn-sm" onclick={() => viewer?.open(1)}>Look through your photos</button>
+						{:else if selected==='plant'}<button class="btn btn-primary btn-sm" disabled={world.busy || save.watered===save.today} onclick={() => world.act('water')}>{save.watered===save.today ? 'Watered today' : save.droop ? 'It’s thirsty. Water it' : 'Water it'}</button>{/if}
+						<button class="btn btn-quiet btn-sm" onclick={details}>More about this word</button>
+					</div>
+				</article>
+			{/if}
+		{/snippet}
+		{#key visit}
+			<Studio {settings} saver={!!save.saver} {selected} {mark} {card} select={panel==='decorate' ? undefined : select}
+				fresh={panel ? [] : places.filter(id => id!==selected && !save.seen?.includes(id))}/>
+		{/key}
+
+		<section class="dock" class:open={panel}>
+			{#if world.error}<p role="alert">{world.error} <button class="btn btn-quiet btn-sm" onclick={() => world.load()}>Reload</button></p>{/if}
+			{#if world.offline}<p>Offline. Reconnect to save changes.</p>{/if}
+			{#if panel==='decorate'}
+				<Decorate {save} busy={world.busy || world.offline} bind:picked act={(op,key='',extra={}) => world.act(op,key,extra)}/>
+			{:else if panel==='light'}
+				<ul class="skies">
+					{#each Object.entries(SKIES) as [id,name]}
+						{@const key=id===NOW ? sky(clock) : id}
+						<li><button aria-pressed={light===id} onclick={() => light=id}>
+							<span class="sky" class:yue={visit} style:background-image={`url(${postcard(visit ? 'yue' : 'player',key)})`}></span>{name}
+						</button></li>
 					{/each}
-					{#if preview}
-						{@const owned=save.owned?.includes(preview.id)}
-						<button class="btn btn-primary" disabled={world.busy||world.offline||(!owned&&save.coins<save.shop[preview.id].price)} onclick={confirm}>
-							{owned?'Confirm placement':'Buy '+words[preview.id].gloss+' · '+save.shop[preview.id].price+' coins'}
-						</button>
-						<button class="btn btn-quiet" onclick={()=>preview=null}>Cancel</button>
-					{:else}
-						<button class="btn btn-quiet" onclick={()=>{selected='desk';void world.act('reset')}}>Reset layout · keep purchases</button>
-					{/if}
-				{:else}
-					<div class="actions">
-						{#each visit?studyItems:Object.keys(save.layout) as id}
-							<button class="btn btn-sm btn-quiet" aria-pressed={selected===id} onclick={()=>select(id)}>{#if icons[id]&&!visit}<img src={icons[id][128]} alt="" width="34" height="34"/>{/if}{words[id].gloss}</button>
-						{/each}
-					</div>
-					<div aria-live="polite">
-						<p class="muted">{word.pinyin}</p><h2 lang="zh">{word.display} <small>{word.gloss}</small></h2>
-						<p lang="zh">{word.example}</p><p class="muted small">{word.example_en}</p>
-					</div>
-					<div class="actions">
-						<button class="btn btn-quiet btn-sm" onclick={()=>audioPlayer.say(word.example)}>Listen</button>
-						<button class="btn btn-quiet btn-sm" onclick={details}>Word & notebook</button>
-					</div>
-					{#if selected==='desk'}<a class="btn btn-primary" href="/learn">Continue learning</a>
-					{:else if selected==='books'||selected==='journal'}<a class="btn btn-primary" href="/notebook">Open notebook</a>
-					{:else if selected==='lamp'&&night}<button class="btn btn-primary" onclick={()=>lamp=!lamp}>Turn lamp {lamp?'off':'on'}</button>
-					{:else if selected==='lamp'||selected==='bed'}<button class="btn btn-primary" onclick={()=>night=!night}>Switch lighting</button>
-					{:else if selected==='plant'}
-						<p class="small">{save.droop?'A little thirsty': ['Newly planted','Young','Growing','Mature'][save.growth??0]}</p>
-						<button class="btn btn-primary" disabled={world.busy||save.watered===save.today} onclick={()=>world.act('water')}>{save.watered===save.today?'Watered today':'Water plant'}</button>
-					{/if}
-				{/if}
-				<hr/>
-				<button class="btn btn-quiet btn-sm" onclick={()=>world.act('home',save?.home==='apartment'?'study':'apartment')}>{save.home==='apartment'?'Use Study as Home':'Use apartment as Home'}</button>
-				<label class="small"><input type="checkbox" checked={save.saver} onchange={e=>world.act('saver','',{number:Number(e.currentTarget.checked)})}/> Battery saver</label>
-			</section>
-		</div>
-	{:else if save}<a href="/stories" class="btn btn-primary">Complete your arrival to get the key</a>
-	{:else if !world.error}<div class="spinner"></div>{/if}
+				</ul>
+			{:else if panel==='hunt'}
+				<Hunt bind:this={hunt} {places} {styles} onmark={(next) => mark=next} onclose={() => show('')}/>
+			{:else if panel==='more'}
+				<div class="more">
+					<button class="btn btn-ghost btn-sm" disabled={world.busy} onclick={() => world.act('home',save.home==='apartment' ? 'study' : 'apartment')}>{save.home==='apartment' ? 'Open the app in Yue’s study room' : 'Open the app here'}</button>
+					<a class="btn btn-ghost btn-sm" href="/?study=1">Go to the home screen</a>
+					<label><input type="checkbox" checked={save.saver} onchange={(event) => world.act('saver','',{number:Number(event.currentTarget.checked)})}/> Battery saver</label>
+				</div>
+			{/if}
+			<nav class="tools" aria-label="Studio">
+				{#if !visit}<button aria-pressed={panel==='decorate'} onclick={() => show(panel==='decorate' ? '' : 'decorate')}><Icon name="brush" size={20}/>Decorate</button>{/if}
+				<button aria-pressed={panel==='light'} onclick={() => show(panel==='light' ? '' : 'light')}><Icon name="lightbulb" size={20}/>Light</button>
+				<button aria-pressed={panel==='hunt'} onclick={() => show(panel==='hunt' ? '' : 'hunt')}><Icon name="search" size={20}/>Word hunt</button>
+				<button aria-pressed={panel==='more'} onclick={() => show(panel==='more' ? '' : 'more')}><Icon name="sliders" size={20}/>More</button>
+			</nav>
+		</section>
+		<MemoryViewer bind:this={viewer} {memories}/>
+	{:else if world.error}<p role="alert" class="locked">{world.error} <button class="btn btn-ghost" onclick={() => world.load()}>Reload</button></p>
+	{:else if save}<div class="locked"><p>Your studio is waiting in Hangzhou. You get the key at the end of The Wrong Gate.</p><a href="/stories" class="btn btn-primary">Go to Stories</a></div>
+	{:else}<div class="spinner"></div>{/if}
 </main>
+
 <style>
-	.room {max-width:1180px}
-	.item{display:flex;align-items:center;gap:12px}
-	.item img,.samples img{height:56px;width:56px;object-fit:contain}
-	.item,.samples button,option{text-transform:capitalize}
-	.samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;max-height:42dvh;overflow:auto}
-	.samples button{display:grid;justify-items:center;align-content:start;border:1px solid var(--line);border-radius:12px;padding:8px;font-size:var(--text-sm)}
-	.actions button{min-height:44px}
-	section{min-width:0}
-	@media(min-width:781px){.picture{position:sticky;top:3rem;align-self:start}}
-	header,.bar,.actions {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-	header div{margin-right:auto}
-	h1,h2 {font:500 clamp(1.65rem,3vw,2.4rem) var(--font-display)}
-	h2 small {font:var(--text-base) var(--font-body)}
-	.grid{display:grid;grid-template-columns: minmax(0,1.8fr) minmax(295px,1fr);align-items:center;gap:18px;margin-top:12px}
-	.picture{position:relative;min-width:0}
-	.bar{justify-content:center;margin-top:0;position:relative}
-	section{display:grid;gap:14px;padding:20px;border:1px solid var(--line);border-radius:20px;background:var(--card)}
-	[aria-pressed=true]{background:var(--jade-wash);color:var(--jade-deep)}
-	hr{height:1px;border:0;background:var(--line)}
-	@media(max-width:780px){.grid{grid-template-columns:1fr}.picture{width:min(100%,480px);margin:-5% auto 0}section{padding:14px}}
+	.outside {position:fixed;inset:0 0 0 var(--rail);z-index:-1;width:calc(100% - var(--rail));height:100%;object-fit:cover;filter:blur(9px) brightness(.5) saturate(.85);transform:scale(1.05);transition:filter 1s}
+	.outside.rainy {filter:blur(9px) brightness(.17) saturate(.6) hue-rotate(20deg)}
+	.home {flex:1;min-height:0;display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr);padding:0 var(--gutter) calc(10px + var(--scene-dock,0px))}
+	header {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+	header nav {display:flex}
+	header a {display:grid;place-items:center;min-height:44px;padding:0 14px;color:var(--muted);font:500 var(--text-lg) var(--font-display);text-decoration:none}
+	header a[aria-current] {color:var(--ink);box-shadow:inset 0 -2px var(--gold)}
+	.coins {display:flex;align-items:center;gap:6px;margin:0;font-weight:700;color:var(--gold)}
+
+	article {position:relative;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:#141a18f2;box-shadow:0 18px 40px #0008}
+	article p {margin:0}
+	.close {position:absolute;top:4px;right:4px;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:var(--muted)}
+	.pinyin {color:var(--gold)}
+	.term {display:flex;align-items:center;gap:10px}
+	.term strong {font:600 2.1rem/1.2 var(--font-cjk-display);white-space:nowrap}
+	.example {font-size:1.1rem;margin-top:6px!important}
+	.english {color:var(--muted);font-size:var(--text-sm)}
+	.actions {display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+
+	.dock {width:fit-content;max-width:100%;margin-inline:auto;padding:6px 14px;border:1px solid var(--line);border-radius:22px;background:#121816d9}
+	.dock.open {width:min(1180px,100%)}
+	.dock > p {margin:4px 0;text-align:center;font-size:var(--text-sm)}
+	.tools {display:flex;justify-content:center;gap:4px}
+	.tools button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border:0;border-radius:14px;background:none;color:var(--muted);font:600 var(--text-sm) var(--font-body)}
+	.tools button:hover {color:var(--ink)}
+	.tools button[aria-pressed=true] {color:var(--ink);background:#ffffff1f}
+	.skies {list-style:none;margin:4px 0;padding:2px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin}
+	.skies li {flex:1 0 98px}
+	.skies button {width:100%;padding:4px 4px 8px;border:1px solid var(--line);border-radius:12px;background:#ffffff0f;color:var(--ink);font:600 var(--text-xs) var(--font-body)}
+	.skies button[aria-pressed=true] {border-color:var(--gold);background:#ffdc9124}
+	/* The window, close up. */
+	.sky {display:block;aspect-ratio:1.36;margin-bottom:6px;border-radius:8px;background-size:330%;background-position:74% 34%}
+	.sky.yue {background-position:9% 40%}
+	.more {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;padding:8px 0}
+	.more label {display:flex;align-items:center;gap:8px;min-height:44px}
+	.locked {grid-row:2;place-self:center;display:grid;justify-items:center;gap:14px;max-width:34ch;text-align:center}
+	.spinner {grid-row:2;place-self:center}
+	/* A phone on its side: the room takes the height and the tools stand beside it. */
+	@media(max-height:500px) and (max-width:999px) {
+		.home {grid-template:minmax(0,1fr) / minmax(0,1fr) auto;gap:10px;margin-top:-50px}
+		header {position:absolute;z-index:31;top:calc(12px + var(--safe-top));left:180px;right:150px}
+		.dock {align-self:end;max-height:calc(100% - 60px);overflow:auto}
+		.dock.open {width:min(46vw,420px)}
+		.tools {flex-direction:column}
+		.open .tools {flex-direction:row}
+		.tools button {min-height:44px;padding:0 12px}
+		.open .tools button {font-size:0;gap:0}
+	}
+	@media(max-width:560px) {
+		.home {padding-inline:10px}
+		.dock {padding:4px 6px}
+		.tools button {flex:1;flex-direction:column;gap:2px;padding:6px 2px;font-size:var(--text-xs)}
+	}
 </style>

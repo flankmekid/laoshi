@@ -8,7 +8,7 @@ parser.add_argument("target", choices=["claude","agents","all"], default="all", 
 args = parser.parse_args()
 root = Path(__file__).resolve().parent
 for target in (["claude","agents"] if args.target=="all" else [args.target]):
-    for name in ("laoshi-room","laoshi-object"):
+    for name in ("laoshi-room","laoshi-object","laoshi-art"):
         relative = Path("skills")/name/"SKILL.md"
         source = (root/relative).read_text(encoding="utf-8")
         assert source.startswith("---\nname: "+name+"\ndescription: ") and "\n---\n" in source[4:]
@@ -27,7 +27,7 @@ for target in (["claude","agents"] if args.target=="all" else [args.target]):
                     "fc812312019aeb414f92b512aa2fb9fc819db082e989817a87e7bafbc67e07aa",
                 },
             }
-            if hashlib.sha256(current.encode()).hexdigest() in previous[name]:
+            if hashlib.sha256(current.encode()).hexdigest() in previous.get(name,()):
                 dest.write_text(source, encoding="utf-8", newline="\n")
             elif current != source:
                 raise SystemExit(f"Review existing changes before updating {dest}")

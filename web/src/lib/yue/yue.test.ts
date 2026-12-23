@@ -24,7 +24,7 @@ it('requests the entire outfit with a shared revision even behind an old cache-f
 		for (const pose of ['book', 'think', 'read']) await loadPose(outfit, pose);
 		expect(requests.map((url) => url.pathname)).toEqual([
 			'/yue/v1/manifest.json', '/yue/v1/festival/manifest.json',
-			'/yue/v1/festival/face.json', '/yue/v1/moonlight/face.png',
+			'/yue/v1/festival/face.json', '/yue/v1/festival/face.png',
 			'/yue/v1/festival/book.webp', '/yue/v1/festival/think.webp', '/yue/v1/festival/read.webp'
 		]);
 		const revision = requests[0].search;
@@ -52,8 +52,6 @@ describe('artwork', () => {
 		]);
 		expect(roomAt('winter', 18)).toBe('winter');
 	});
-	// These looks keep the face they were drawn with when she is worried.
-	const still = ['rain', 'festival'];
 	it.each(Object.keys(OUTFITS))('%s has 12 poses and an animated face for each speaking pose', (name) => {
 		const folder = name === 'calligraphy' ? '' : `${name}/`;
 		const own = folder ? read<Manifest>(`${folder}manifest.json`) : manifest;
@@ -63,9 +61,7 @@ describe('artwork', () => {
 			expect(existsSync(ROOT + folder + file), file).toBe(true);
 		}
 		expect(Object.keys(atlas.poses).sort()).toEqual(
-			['book', 'concern', 'explain', 'listen', 'proud', 'read', 'tease', 'welcome'].filter(
-				(pose) => pose !== 'concern' || !still.includes(name)
-			)
+			['book', 'concern', 'explain', 'listen', 'proud', 'read', 'tease', 'welcome']
 		);
 	});
 
@@ -86,13 +82,13 @@ describe('composite', () => {
 		const { calls, context } = recorder();
 		composite(context, base, atlasImage, face, 'open', 'rest');
 		expect(calls.map((call) => call[0])).toEqual(['clear', 'draw', 'draw']);
-		expect(calls[2]).toEqual(['draw', atlasImage, 362, 590, 56, 36, 371, 316, 56, 36]);
+		expect(calls[2]).toEqual(['draw', atlasImage, ...face.mouth.rest, ...face.mouth.at, ...face.mouth.rest.slice(2)]);
 	});
 
 	it('uses each frame at its own size', () => {
 		const { calls, context } = recorder();
 		composite(context, base, atlasImage, face, 'closed', 'open');
-		expect(calls[2]).toEqual(['draw', atlasImage, 182, 590, 176, 75, 328, 239, 176, 75]);
+		expect(calls[2]).toEqual(['draw', atlasImage, ...face.eyes.closed, ...face.eyes.at, ...face.eyes.closed.slice(2)]);
 	});
 
 	it('leaves still poses alone', () => {

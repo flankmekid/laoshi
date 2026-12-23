@@ -45,8 +45,13 @@ async def test_exchange(client, conn, user_id, app):
     await act("buy", "scroll", 422, slot="desk_right")
     await act("buy", "scroll", slot="wall_left")
     assert state["coins"] == 80 and state["layout"]["scroll"] == "wall_left"
-    await act("place", "scroll")
+    await act("store", "scroll")
     assert "scroll" in state["owned"] and "scroll" not in state["layout"]
+    await act("store", "bed", 422)
+    assert state["layout"]["decor"] == "desk_left" and state["styles"]["decor"] == "photo_frame"
+    await act("buy", "vase", 422)
+    await act("buy", "lantern", 422)
+    await act("place", "bed_navy", 422)
     await act("water")
     await act("water")
     assert state["growth"] == 1
@@ -55,7 +60,7 @@ async def test_exchange(client, conn, user_id, app):
     await act("inspect","plant")
     await act("start","p01")
     while "p01" in state["runs"]:
-        await act("advance","p01", number=int(len(state["runs"]["p01"]["line"]["choices"])>1))
+        await act("advance","p01", number=int(len(state["runs"]["p01"]["blocks"][0]["choices"])>1))
     assert state["question"] == "lake"
     assert state["layout"]["plant"] == "floor_left"
     async with client_for(app,await add_user(conn)) as other:
@@ -100,7 +105,8 @@ def test_all_cast_paths_and_story_nodes():
                     assert node not in path
                     reached.add(node)
                     line = nodes[node]
-                    assert line["en"] and line["zh"] and line["py"]
+                    [beat] = line["beats"]
+                    assert all(all(part) for part in beat["text"])
                     for label, destination in line["choices"]:
                         assert label
                         visit(destination, path | {node})
@@ -108,4 +114,4 @@ def test_all_cast_paths_and_story_nodes():
                 visit("start", set())
                 assert reached == set(nodes)
                 if key == "a01":
-                    assert nodes["gate"]["speaker"] == cast[1]
+                    assert nodes["gate"]["beats"][0]["who"] == cast[1]

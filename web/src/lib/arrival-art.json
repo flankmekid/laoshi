@@ -1,18 +1,22 @@
 {
   "airport": {
-    "desktop": "/world/v2.4/story/a01/airport-desktop.16a76b6209.webp",
-    "mobile": "/world/v2.4/story/a01/airport-mobile.42c29fa011.webp"
+    "desktop": "/world/v2.6/story/a01-airport-desktop.f2eda3b9e9.webp",
+    "mobile": "/world/v2.6/story/a01-airport-mobile.db8338ad52.webp",
+    "portrait": "/world/v2.6/story/a01-airport-portrait.7015eae25a.webp"
   },
   "metro": {
-    "desktop": "/world/v2.4/story/a01/metro-desktop.ef04f6fb3d.webp",
-    "mobile": "/world/v2.4/story/a01/metro-mobile.c54c6a57c9.webp"
+    "desktop": "/world/v2.6/story/a01-metro-desktop.e8922de94b.webp",
+    "mobile": "/world/v2.6/story/a01-metro-mobile.dc4397e336.webp",
+    "portrait": "/world/v2.6/story/a01-metro-portrait.a1c93cee3b.webp"
   },
   "passage": {
-    "desktop": "/world/v2.4/story/a01/passage-desktop.59d7912890.webp",
-    "mobile": "/world/v2.4/story/a01/passage-mobile.df1fcd6d49.webp"
+    "desktop": "/world/v2.6/story/a01-passage-desktop.372c352ab3.webp",
+    "mobile": "/world/v2.6/story/a01-passage-mobile.016f8e07ef.webp",
+    "portrait": "/world/v2.6/story/a01-passage-portrait.ec2cce75a9.webp"
   },
   "printshop": {
-    "desktop": "/world/v2.4/story/a01/printshop-desktop.55a4580ee4.webp",
-    "mobile": "/world/v2.4/story/a01/printshop-mobile.81047e5067.webp"
+    "desktop": "/world/v2.6/story/a01-printshop-desktop.270c7f319e.webp",
+    "mobile": "/world/v2.6/story/a01-printshop-mobile.90ea54de67.webp",
+    "portrait": "/world/v2.6/story/a01-printshop-portrait.c1f3ea7498.webp"
   }
 }

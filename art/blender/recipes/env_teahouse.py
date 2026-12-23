@@ -34,7 +34,8 @@ def teahouse():
             with place(.8 + j * .36, 2.82, 1.415 + k * .45):
                 env.jar(.2 + (j % 3) * .03, .07, ("celadon", "porcelain", ("#6f4a4c", "cover"))[(j + k) % 3])
     section("tables", (-1.2, -.2, 0), "sit")
-    for k, (x, y) in enumerate(((-2.1, .9), (-.3, .9), (-2.1, -1.1), (-.2, -1.2))):
+    seats = ((1, 2), (1, 3), (), (), (1, 3))  # only chairs that stand clear of each other in the wide shot
+    for k, (x, y) in enumerate(((-2.1, .9), (-.3, .9), (-2.1, -1.1), (-.2, -1.2), (1.75, .1))):
         with place(x, y, 0, turn=.05 * k):
             env.square_table(.82, .76)
             with place(0, 0, .76, turn=k):
@@ -43,9 +44,9 @@ def teahouse():
                 else:
                     teacup()
         for side, (dx, dy, turn) in enumerate(((0, -.62, 0), (0, .62, math.pi), (-.62, 0, -math.pi / 2), (.62, 0, math.pi / 2))):
-            if (k + side) % 4 == 3:
+            if side not in seats[k]:
                 continue
-            with place(x + dx, y + dy, 0, turn=turn + math.pi):
+            with place(x + dx, y + dy, 0, turn=turn):
                 catalog.chair_wooden()
     with place(-.95, .55, 0, turn=.25):  # the musician's guitar case, leaning on a chair
         b = Builder()

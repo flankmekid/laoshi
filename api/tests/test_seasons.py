@@ -9,6 +9,10 @@ from app.services import seasons
 from app.services.exchange import CAST, STARTER, chapter, gates, run_script
 
 
+def said(block):
+    return " ".join(part if isinstance(part, str) else part[2] for beat in block["beats"] for part in beat["text"])
+
+
 def play(state, key, branch, selections=None):
     chapter(state, "start", key, -1)
     run = state["runs"][key]
@@ -18,10 +22,13 @@ def play(state, key, branch, selections=None):
         node = run["node"]
         assert node not in path
         line = path[node] = nodes[node]
-        assert line["en"]
-        # Erhua attaches to the preceding syllable in 这儿 and 哪儿.
-        spoken = re.sub("([这哪])儿", r"\1", line["zh"])
-        assert len(re.findall(r"[\u3400-\u9fff]", spoken)) == len(line["py"].split()), line
+        assert line["beats"] and all(beat["text"] for beat in line["beats"])
+        for part in (part for beat in line["beats"] for part in beat["text"]):
+            assert part
+            if not isinstance(part, str):
+                # Erhua attaches to the preceding syllable in 这儿 and 哪儿.
+                spoken = re.sub("([这哪])儿", r"\1", part[0])
+                assert len(re.findall(r"[\u3400-\u9fff]", spoken)) == len(part[1].split()), part
         assert all(target in nodes for _, target in line["choices"])
         if len(path) == 4:
             snapshot = deepcopy(state)
@@ -47,11 +54,11 @@ def test_seasons(pair, branch):
         if key == "a02":
             assert "07 16" in path["bag"]["card"]
         if key == "w02":
-            assert ("saxophone" in path["test"]["en"]) == bool(branch)
+            assert ("saxophone" in said(path["test"])) == bool(branch)
             assert ("signal_test" in path) == ("carry" in state["story_choices"]["a04"])
         if key == "w06":
-            assert ("bench" in path["start"]["en"]) == bool(branch)
-            assert ("print shop" in path["gate"]["en"]) == bool(branch)
+            assert ("bench" in said(path["start"])) == bool(branch)
+            assert ("print shop" in said(path["gate"])) == bool(branch)
         original = deepcopy(state)
         play(state, key, 1-branch)
         assert state == original
@@ -71,7 +78,7 @@ def test_dinner_gift_and_private_draft():
             assert state["visits"] == ["plants", "tea"]
         if key == "w03":
             assert "draft" in path and "sent" not in path
-            assert "shelf" in path["home"]["en"]
+            assert "shelf" in said(path["home"])
         if key == "w05":
             assert "parcel" in path and "note" in path
             assert state["keepsakes"].count("celadon") == 1
@@ -88,6 +95,6 @@ def test_plain_bowls_and_lid_at_the_show():
         if key == "a05":
             assert state["visits"] == ["meal"]
         if key == "w02":
-            assert "crossed-out onion" in path["signal_test"]["en"]
+            assert "crossed-out onion" in said(path["signal_test"])
             return
     pytest.fail("Show was never reached")

@@ -1,0 +1,30 @@
+{
+  "good": [
+    {"file": "art-inbox/style-refs/2.webp", "kinds": ["sprite", "background"], "crop": [0, 0.11, 0.9, 0.74]},
+    {"file": "art-inbox/style-refs/4.webp", "kinds": ["sprite", "background"], "crop": [0, 0.11, 0.9, 0.74]},
+    {"file": "art-inbox/style-refs/5.webp", "kinds": ["sprite", "background"], "crop": [0, 0.11, 0.9, 0.74]},
+    {"file": "art-inbox/style-refs/3.png", "kinds": ["memory"]},
+    {"file": "art-inbox/style-refs/11.png", "kinds": ["memory"]}
+  ],
+  "bad": [
+    {"file": "art-inbox/retired/v2.5/cast/chen-yutong-A-0.*", "kinds": ["sprite"]},
+    {"file": "art-inbox/retired/v2.5/cast/chen-yu-A-0.*", "kinds": ["sprite"]},
+    {"file": "web/static/world/v2.5/backgrounds/a02-residence-office-desktop.*", "kinds": ["background"]},
+    {"file": "web/static/world/v2.5/backgrounds/w04-page-97-desktop.*", "kinds": ["background"]},
+    {"file": "web/static/world/v2.5/inserts/w01-seating-plan-full.*", "kinds": ["memory"]},
+    {"file": "web/static/world/v2.5/inserts/w04-calendar-full.*", "kinds": ["memory"]},
+    {"file": "art-inbox/batches/style-test/returns/yue-1.webp", "kinds": ["sprite"]},
+    {"file": "art-inbox/batches/style-test/returns/xia-2.webp", "kinds": ["sprite"]},
+    {"file": "art-inbox/batches/style-test/returns/teahouse-2.webp", "kinds": ["background"]},
+    {"file": "art-inbox/batches/style-test/returns/cup-2.webp", "kinds": ["memory"]}
+  ],
+  "roster": {
+    "yue": "web/static/yue/v1/listen.png",
+    "lin-xia": "web/static/world/v2.5/cast/lin-xia-A-0.*",
+    "grandma": "web/static/world/v2.6/cast/grandma-0-*",
+    "chen-yu": "web/static/world/v2.6/cast/chen-yu-0-*",
+    "chen-yutong": "web/static/world/v2.6/cast/chen-yutong-0-*",
+    "xu-ning": "web/static/world/v2.6/cast/xu-ning-0-*",
+    "lin-haoran": "web/static/world/v2.6/cast/lin-haoran-0-*"
+  }
+}

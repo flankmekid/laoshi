@@ -183,6 +183,12 @@ class AudioPlayer {
 		}
 	}
 
+	/** The shared context, for sounds that must not pass through the speech analyser. */
+	output(): AudioContext | null {
+		this.ensureContext();
+		return this.context;
+	}
+
 	/** Call from a pointerdown/click handler so later async playback is allowed. */
 	async unlock(): Promise<void> {
 		if (typeof window === 'undefined') return;

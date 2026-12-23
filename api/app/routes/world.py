@@ -9,9 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.auth import AuthUser
 from app.db import get_conn
 from app.deps import current_user
-from app.services.exchange import GATES, SHOP, STARTER, chapter, gates, public_state, require
+from app.services.exchange import GATES, chapter, gates, public_state
 from app.services.rewards import award, totals
 from app.services.store import ensure_user
+from app.services.studio import GIFTS, GOODS, STARTER, owned, put, require, store
 from app.timeutil import study_day, utcnow
 
 router = APIRouter(prefix="/api/world")
@@ -32,11 +33,12 @@ class Profile(BaseModel):
 
 class Action(BaseModel):
     revision: int = Field(ge=0)
-    op: Literal["profile", "quiz", "answer", "start", "advance", "buy", "place", "water",
+    op: Literal["profile", "quiz", "answer", "start", "advance", "buy", "place", "store", "water",
                 "inspect", "home", "reset", "saver"]
     key: str = Field(default="", max_length=32)
     slot: str = Field(default="", max_length=32)
     number: int = -1
+    skip: int = Field(default=0, ge=0, le=200)
     profile: Profile | None = None
 
 
@@ -49,33 +51,27 @@ async def apply(conn, uid, state, body, today):
                     "Your friends have already been introduced.")
         state["profile"] = body.profile.model_dump()
     elif op in ("quiz", "answer", "start", "advance"):
-        chapter(state, op, key, body.number)
+        chapter(state, op, key, body.number, body.skip)
     elif op == "saver":
         state["saver"] = bool(body.number)
     else:
         require("a01" in state.get("done", []), "Finish the arrival scene first.")
-        owned = state.setdefault("owned", [])
         layout = state["layout"]
-        if op in ("buy", "place"):
-            require(key in SHOP)
-            price, slots = SHOP[key]
-            if op == "buy" and (key in owned or key in STARTER):
+        if op == "buy":
+            require(key in GOODS and key not in GIFTS)
+            if key in owned(state):
                 return
-            slot = body.slot or (slots[0] if op == "buy" else "")
-            require(not slot or slot in slots)
-            if slot:
-                require(all(s != slot for k, s in layout.items() if k != key),
-                        "That spot is already in use.")
-            if op == "buy":
-                require((await totals(conn, uid))["coins"] >= price, "You need more coins.")
-                await award(conn, uid, "studio:" + key, "Studio " + key, coins=-price)
-                owned.append(key)
-            else:
-                require(key in owned or key in STARTER)
-            if slot:
-                layout[key] = slot
-            else:
-                layout.pop(key, None)
+            put(state, key, body.slot)
+            price = GOODS[key][1]
+            require((await totals(conn, uid))["coins"] >= price, "You need more coins.")
+            await award(conn, uid, "studio:" + key, "Studio " + key, coins=-price)
+            state.setdefault("owned", []).append(key)
+        elif op == "place":
+            require(key in owned(state))
+            put(state, key, body.slot)
+        elif op == "store":
+            require(key in layout)
+            store(state, key)
         elif op == "home":
             require(key in ("study", "apartment"))
             state["home"] = key
@@ -90,6 +86,7 @@ async def apply(conn, uid, state, body, today):
                 state["seen"].append(key)
         elif op == "reset":
             state["layout"] = STARTER.copy()
+            state["styles"] = {}
 
 
 async def exchange(request, user, conn, body=None):

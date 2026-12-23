@@ -154,13 +154,13 @@
 		font-family: var(--font-display);
 		font-style: italic;
 	}
-	/* Her head in a 768 x 1024 pose. */
+	/* Her head in an 896 x 1184 pose. */
 	.face {
 		flex: none;
 		width: 56px;
 		height: 56px;
 		border-radius: 50%;
-		background: var(--card-bright) no-repeat -28px -6px / 113px auto;
+		background: var(--card-bright) no-repeat -36px 0 / 125px auto;
 	}
 	.days { flex-wrap: wrap; color: var(--jade); margin-top: 3px; }
 	.payout { flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 3px; font-variant-numeric: tabular-nums; }

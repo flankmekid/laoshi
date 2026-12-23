@@ -74,6 +74,11 @@ she might be something like "Wait, [player_name], Hangzhou?? HAH, that's where I
 - Q34. Excitement at the key and comedy in the bare studio reveal.
 - Further dialogue, routes and chapters are editorial drafts. Keep the author's lines intact. Writing reference for future English passes https://github.com/conorbronsdon/avoid-ai-writing
 
+## Later decisions
+
+- The narrator is "I", the player, throughout. Plot, choices, exercises and Mandarin stayed the same in that rewrite.
+- Pages fill up before they turn. Voices and listening questions are optional and off by default.
+
 ## Draft checkpoint
 
 Read [the chapter index](README.md) for all 13 files, the choice and callback table, lesson progression, cast review, production needs and open questions. Drafts run through W06. No later chapter is approved by implication. Next interview number remains 35. Keep the bicycle invitation open and stop before spring.

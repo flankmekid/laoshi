@@ -8,17 +8,24 @@ export type Profile = {
 };
 export const initial: Profile = { preferred:'', chinese:'', pronouns:'', country:'', motivation:'',
 	background:'', pair:'random', friendship:true, detail:'normal' };
-export type Line = { speaker:string; zh:string; py:string; en:string; choices:[string,string][];
-	inline?:{before:string; meaning:string; after:string}; listening?:boolean;
-	pose:string; scene:string; id?:string; card?:string; cue?:'stamp'|'letter'|'tap'|'reveal' };
+export type Phrase = [zh:string, py:string, en:string];
+/** One click of the story. An empty `who` is the narrator. */
+export type Beat = { who:string; pose:string; text:(string|Phrase)[] };
+export type Block = { id:string; scene:string; beats:Beat[]; pose:string; choices:[string,string][];
+	card?:string; cue?:''|'stamp'|'letter'|'tap'|'reveal'; listening?:boolean;
+	/** Nobody is in view from this block on. */
+	alone?:boolean; legacy?:boolean };
+/** Something for the studio. Each place holds one thing, and a gift names the chapter it comes from. */
+export type Good = { place:string; price:number; slots:string[]; gift?:string };
+export type Run = { blocks:Block[]; replay:boolean; history:{block:Block;answer:string}[] };
 export type World = {
-	revision:number; coins:number; profile?:Profile; volunteer?:string; home?:string; saver?:boolean;
+	revision:number; coins:number; profile?:Profile; volunteer?:string; musician?:string; home?:string; saver?:boolean;
 	cards:{id:string; lesson:string; title:string; ready:boolean; unlocked:boolean; complete:boolean;
 		learned:boolean; hits:number; missing:string[]}[];
-	runs:Record<string,{line:Line; replay:boolean; history:{line:Line;answer:string}[]}>;
+	runs:Record<string,Run>;
 	quiz?:{key:string; index:number; text:string; options:string[]};
 	score?:{key:string; hits:number; core:boolean}; layout?:Record<string,string>;
-	shop:Record<string,{price:number;slots:string[]}>; owned?:string[]; seen?:string[];
+	shop:Record<string,Good>; styles?:Record<string,string>; owned?:string[]; seen?:string[];
 	droop?:boolean; growth?:number; today:string; watered?:string; question?:string;
 	gate_choice?:'wait'|'find'; disclosure?:'tell'|'quiet'; study_goal?:string; keepsakes?:string[];
 	visits?:string[]; story_choices?:Record<string,string[]>;

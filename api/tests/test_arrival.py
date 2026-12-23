@@ -4,7 +4,18 @@ from itertools import product
 
 import pytest
 
+from fastapi import HTTPException
+
 from app.services.exchange import CAST, STARTER, chapter, public_state, run_script
+from app.services.scene import parse, proceeds
+
+
+def said(block):
+    return " ".join(part if isinstance(part, str) else part[2] for beat in block["beats"] for part in beat["text"])
+
+
+def mandarin(block):
+    return [part for beat in block["beats"] for part in beat["text"] if not isinstance(part, str)]
 
 
 def play(state, key, selections):
@@ -16,11 +27,13 @@ def play(state, key, selections):
         node = run["node"]
         assert node not in path
         line = run_script(key, state, run)[node]
-        assert line["en"] and bool(line["zh"]) == bool(line["py"])
+        assert line["beats"] and all(beat["text"] for beat in line["beats"])
         path[node] = line
         if len(path) % 8 == 1:
             view = public_state(state, [], 1, 0, date(2026, 9, 1))
-            assert view["runs"][key]["line"] == line
+            blocks = view["runs"][key]["blocks"]
+            assert blocks[0] == line
+            assert all(map(proceeds, blocks[:-1])) and not proceeds(blocks[-1])
             assert len(view["runs"][key]["history"]) == prior + len(path)-1
             saved = deepcopy(state)
             chapter(state, "start", key, -1)
@@ -43,13 +56,14 @@ def test_launch_routes(pair, food, find, quiet):
     gate = play(state, "a01", {"gate": find, "train": 1, "station": 1, "exit": 1, "left": 1, "find": 1})
     assert {"subway", "stationHint", "right", "turnHint" if find else "leftHint"} <= gate.keys()
     assert state["cast"] == CAST[pair]
-    assert gate["meet"]["speaker"] == CAST[pair][1]
+    assert {beat["who"] for beat in gate["meet"]["beats"]} & set(CAST[pair]) == {CAST[pair][1]}
     assert ("bakery" in gate) == (CAST[pair][1] == "Xu Ning")
-    assert ("noodles" in gate["message"]["en"]) == bool(food)
+    assert ("noodles" in said(gate["message"])) == bool(food)
     assert gate["memory"]["scene"] == ("passage" if find else "printshop")
     assert state["gate_choice"] == ("find" if find else "wait")
     assert state["keepsakes"] == ["window-photo", "gate-photo", "studio-key"]
-    assert state["layout"] == STARTER
+    assert state["layout"] == {**STARTER, "decor": "desk_right"}
+    assert state["styles"] == {"decor": "photo_frame"}
     state["layout"]["lamp"] = "desk_right"
     saved = deepcopy(state)
     play(state, "p01", {"notes": 1-quiet, "window": 1-food})
@@ -79,10 +93,38 @@ def test_reader_annotations_and_listening_prompts():
         assert {k for k, v in nodes.items() if v["listening"]} == checks
         for line in nodes.values():
             if line["listening"]:
-                assert line["zh"] and len(line["choices"]) > 1 and "inline" not in line
-                continue
-            if line["zh"]:
-                assert sum(c.isalpha() for c in line["zh"]) == len(line["py"].split()), line["id"]
+                assert mandarin(line) and len(line["choices"]) > 1
+            for zh, py, _ in mandarin(line):
+                assert sum(c.isalpha() for c in zh) == len(py.split()), line["id"]
         if key == "p01":
-            assert nodes["wait"]["inline"]["before"] == "Wait, Dawid, "
-            assert nodes["wait"]["inline"]["meaning"] == "Hangzhou?"
+            before, phrase, _ = nodes["wait"]["beats"][0]["text"]
+            assert before == "Wait, Dawid, "
+            assert phrase[2] == "Hangzhou??"
+
+
+def test_scene_text():
+    parse.cache_clear()
+    assert parse("""
+        I waited.
+        Friend (laugh): {好。|Hǎo.|OK.} Let's go.""", friend="Xu Ning") == [
+        dict(who="", pose="", text=["I waited."]),
+        dict(who="Xu Ning", pose="laugh", text=[["好。", "Hǎo.", "OK."], " Let’s go."]),
+    ]
+    with pytest.raises(AssertionError):
+        parse("Nobody: Hello.")
+
+
+def test_reader_can_report_several_blocks_at_once():
+    state = {"unlocked": ["p01"], "profile": {}}
+    chapter(state, "start", "p01", -1)
+    blocks = public_state(state, [], 1, 0, date(2026, 9, 1))["runs"]["p01"]["blocks"]
+    passed = len(blocks) - 1
+    assert passed
+    with pytest.raises(HTTPException):
+        chapter(deepcopy(state), "advance", "p01", -1, passed + 1)
+    chapter(state, "advance", "p01", -1, passed)
+    run = state["runs"]["p01"]
+    assert run["node"] == blocks[-1]["id"]
+    assert run["history"] == [[block["id"], 0] for block in blocks[:-1]]
+    chapter(state, "advance", "p01", 0)
+    assert run["node"] == blocks[-1]["choices"][0][1]

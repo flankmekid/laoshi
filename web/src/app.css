@@ -704,3 +704,18 @@ progress::-moz-progress-bar {
 		from { opacity: .65; transform: translateY(6px) rotate(.35deg); }
 	}
 }
+
+/* Text laid straight over a darkened painting is light in either theme. */
+.on-art {
+	--ink: #fffaf1;
+	--ink-soft: #fffaf1;
+	--muted: #fffaf1b8;
+	--line: #ffffff2e;
+	--line-strong: #ffffff66;
+	--card: #ffffff1f;
+	--card-bright: #1a201e;
+	--placeholder: #fffaf199;
+	--gold: #ffdc91;
+	color-scheme: dark;
+	color: var(--ink);
+}

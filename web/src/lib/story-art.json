@@ -1,1 +1,134 @@
-{"story":{"yue.day.landscape":{"image":{"desktop":"/world/v2.4/story/yue/day/landscape-desktop.a54e044151.webp","mobile":"/world/v2.4/story/yue/day/landscape-mobile.8c55b84e46.webp"}},"yue.day.portrait":{"image":{"desktop":"/world/v2.4/story/yue/day/portrait-desktop.9cb2b70a63.webp","mobile":"/world/v2.4/story/yue/day/portrait-mobile.77da84a49b.webp"}},"yue.night.landscape":{"image":{"desktop":"/world/v2.4/story/yue/night/landscape-desktop.f2cc703aa9.webp","mobile":"/world/v2.4/story/yue/night/landscape-mobile.6a392ec5dd.webp"}},"yue.night.portrait":{"image":{"desktop":"/world/v2.4/story/yue/night/portrait-desktop.fa44014df2.webp","mobile":"/world/v2.4/story/yue/night/portrait-mobile.71581d9bef.webp"}},"a01.arrival.v":{"image":{"desktop":"/world/v2.4/story/a01/arrival/v-desktop.1dda92eb24.webp","mobile":"/world/v2.4/story/a01/arrival/v-mobile.7ca1789e04.webp"}},"a01.arrival.p":{"image":{"desktop":"/world/v2.4/story/a01/arrival/p-desktop.4403430cf8.webp","mobile":"/world/v2.4/story/a01/arrival/p-mobile.d56a6528dd.webp"}},"gate.wide.v":{"image":{"desktop":"/world/v2.4/painted/wide-v-desktop.f9eebf3573.webp","mobile":"/world/v2.4/painted/wide-v-mobile.62010dd64b.webp"}},"gate.wide.p":{"image":{"desktop":"/world/v2.4/painted/wide-p-desktop.9960c98ed1.webp","mobile":"/world/v2.4/painted/wide-p-mobile.4c1f74a614.webp"}},"gate.close.v":{"image":{"desktop":"/world/v2.4/painted/close-v-desktop.d5aa737992.webp","mobile":"/world/v2.4/painted/close-v-mobile.234f6d0c86.webp"}},"gate.close.p":{"image":{"desktop":"/world/v2.4/painted/close-p-desktop.3c12893ca5.webp","mobile":"/world/v2.4/painted/close-p-mobile.d5be7791c8.webp"}},"p01.window_memory":{"image":{"desktop":"/world/v2.4/story/p01/window_memory-desktop.ba6a745f2b.webp","mobile":"/world/v2.4/story/p01/window_memory-mobile.9724b7fe36.webp"},"thumbnail":"/world/v2.4/story/p01/window-memory-thumb.f819c61d1d.webp"},"a01.gate_photo_plate":{"image":{"desktop":"/world/v2.4/story/a01/gate_photo_plate-desktop.d00296b780.webp","mobile":"/world/v2.4/story/a01/gate_photo_plate-mobile.326747d6c5.webp"}}},"map":{"images":{"1024":"/world/v2.4/painted/map-1024.b61286ada4.webp","2048":"/world/v2.4/painted/map-2048.4266cfb567.webp"},"anchors":{"yue_study":[0.26,0.62],"studio":[0.59,0.62],"campus":[0.77,0.47]}},"cast":{"Lin Haoran":{"neutral":"/world/v2.4/painted/lin_haoran-neutral.f432bd2906.webp","delighted":"/world/v2.4/painted/lin_haoran-delighted.2e255fae83.webp","amused":"/world/v2.4/painted/lin_haoran-amused.7bf7393705.webp","surprised":"/world/v2.4/painted/lin_haoran-surprised.889a206980.webp","concerned":"/world/v2.4/painted/lin_haoran-concerned.b301a745a7.webp","annoyed":"/world/v2.4/painted/lin_haoran-annoyed.aed97768eb.webp","contact":"/world/v2.4/painted/lin_haoran-contact.36b75fe04e.webp","photo":"/world/v2.4/painted/lin_haoran-photo.5e4373ba6a.webp"},"Xu Ning":{"neutral":"/world/v2.4/painted/xu_ning-neutral.ee763319a4.webp","delighted":"/world/v2.4/painted/xu_ning-delighted.3ca0e55a5b.webp","amused":"/world/v2.4/painted/xu_ning-amused.962a0a5fc1.webp","surprised":"/world/v2.4/painted/xu_ning-surprised.b0288e568c.webp","concerned":"/world/v2.4/painted/xu_ning-concerned.381586e627.webp","annoyed":"/world/v2.4/painted/xu_ning-annoyed.39ca5c3538.webp","contact":"/world/v2.4/painted/xu_ning-contact.56f189e316.webp","photo":"/world/v2.4/painted/xu_ning-photo.3082a7610f.webp"}},"key":{"128":"/world/v2.4/items/studio-key-128.c0255fd3ac.webp","512":"/world/v2.4/items/studio-key-512.a23e4dcc8a.webp"}}
+{
+  "story": {
+    "yue.day.landscape": {
+      "image": {
+        "desktop": "/world/v2.6/story/yue.day.landscape-desktop.2f2c66fd98.webp",
+        "mobile": "/world/v2.6/story/yue.day.landscape-mobile.9d0d2b3ddb.webp"
+      }
+    },
+    "yue.day.portrait": {
+      "image": {
+        "desktop": "/world/v2.6/story/yue.day.portrait-desktop.076e446f25.webp",
+        "mobile": "/world/v2.6/story/yue.day.portrait-mobile.61ac03dfef.webp"
+      }
+    },
+    "yue.night.landscape": {
+      "image": {
+        "desktop": "/world/v2.6/story/yue.night.landscape-desktop.3031f632c9.webp",
+        "mobile": "/world/v2.6/story/yue.night.landscape-mobile.581930ea98.webp"
+      }
+    },
+    "yue.night.portrait": {
+      "image": {
+        "desktop": "/world/v2.6/story/yue.night.portrait-desktop.c510a649ce.webp",
+        "mobile": "/world/v2.6/story/yue.night.portrait-mobile.6e3c22fa8e.webp"
+      }
+    },
+    "a01.arrival.v": {
+      "image": {
+        "desktop": "/world/v2.6/story/a01.arrival.v-desktop.db5637d20e.webp",
+        "mobile": "/world/v2.6/story/a01.arrival.v-mobile.c59724c766.webp"
+      }
+    },
+    "a01.arrival.p": {
+      "image": {
+        "desktop": "/world/v2.6/story/a01.arrival.p-desktop.621babf211.webp",
+        "mobile": "/world/v2.6/story/a01.arrival.p-mobile.07ac9aa4df.webp"
+      }
+    },
+    "gate.wide.v": {
+      "image": {
+        "desktop": "/world/v2.6/story/gate.wide.v-desktop.0840d1e8a2.webp",
+        "mobile": "/world/v2.6/story/gate.wide.v-mobile.371ede866d.webp"
+      }
+    },
+    "gate.wide.p": {
+      "image": {
+        "desktop": "/world/v2.6/story/gate.wide.p-desktop.551fb75fea.webp",
+        "mobile": "/world/v2.6/story/gate.wide.p-mobile.a9b0c94d4b.webp"
+      }
+    },
+    "gate.close.v": {
+      "image": {
+        "desktop": "/world/v2.6/story/gate.close.v-desktop.65a39ff728.webp",
+        "mobile": "/world/v2.6/story/gate.close.v-mobile.91f004ed40.webp"
+      }
+    },
+    "gate.close.p": {
+      "image": {
+        "desktop": "/world/v2.6/story/gate.close.p-desktop.4a32f1c115.webp",
+        "mobile": "/world/v2.6/story/gate.close.p-mobile.ed62c842af.webp"
+      }
+    },
+    "p01.window_memory": {
+      "image": {
+        "desktop": "/world/v2.6/story/p01.window_memory-desktop.753caa139c.webp",
+        "mobile": "/world/v2.6/story/p01.window_memory-mobile.219a3a9e80.webp"
+      }
+    },
+    "a01.gate_photo_plate": {
+      "image": {
+        "desktop": "/world/v2.4/story/a01/gate_photo_plate-desktop.d00296b780.webp",
+        "mobile": "/world/v2.4/story/a01/gate_photo_plate-mobile.326747d6c5.webp"
+      }
+    },
+    "p01.window_night": {
+      "image": {
+        "desktop": "/world/v2.6/story/p01.window_night-desktop.cd19e038aa.webp",
+        "mobile": "/world/v2.6/story/p01.window_night-mobile.76f45a99e5.webp"
+      }
+    }
+  },
+  "map": {
+    "images": {
+      "1024": "/world/v2.4/painted/map-1024.b61286ada4.webp",
+      "2048": "/world/v2.4/painted/map-2048.4266cfb567.webp"
+    },
+    "anchors": {
+      "yue_study": [
+        0.26,
+        0.62
+      ],
+      "studio": [
+        0.59,
+        0.62
+      ],
+      "campus": [
+        0.77,
+        0.47
+      ]
+    }
+  },
+  "cast": {
+    "Lin Haoran": {
+      "neutral": "/world/v2.6/cast/lin-haoran-0-neutral.51858a0540.webp",
+      "delighted": "/world/v2.6/cast/lin-haoran-1-delighted.c4f94cb605.webp",
+      "amused": "/world/v2.6/cast/lin-haoran-2-amused.7664703870.webp",
+      "surprised": "/world/v2.6/cast/lin-haoran-3-surprised.f75f1311ea.webp",
+      "concerned": "/world/v2.6/cast/lin-haoran-4-concerned.c674eb398c.webp",
+      "annoyed": "/world/v2.6/cast/lin-haoran-5-annoyed.db35ff1248.webp",
+      "contact": "/world/v2.6/cast/lin-haoran-contact.7d7c6b132f.webp",
+      "photo": {
+        "full": "/world/v2.6/inserts/first-day-haoran-full.1f3997e615.webp",
+        "thumb": "/world/v2.6/inserts/first-day-haoran-thumb.3173df5b84.webp"
+      }
+    },
+    "Xu Ning": {
+      "neutral": "/world/v2.6/cast/xu-ning-0-neutral.d6e53bf4f7.webp",
+      "delighted": "/world/v2.6/cast/xu-ning-1-delighted.3f5e324e6d.webp",
+      "amused": "/world/v2.6/cast/xu-ning-2-amused.21a8867c75.webp",
+      "surprised": "/world/v2.6/cast/xu-ning-3-surprised.3618c5c175.webp",
+      "concerned": "/world/v2.6/cast/xu-ning-4-concerned.f4cca1fb1f.webp",
+      "annoyed": "/world/v2.6/cast/xu-ning-5-annoyed.50160a6625.webp",
+      "contact": "/world/v2.6/cast/xu-ning-contact.8a25cb949a.webp",
+      "photo": {
+        "full": "/world/v2.6/inserts/first-day-ning-full.ca3fdd7f3e.webp",
+        "thumb": "/world/v2.6/inserts/first-day-ning-thumb.f47e7b3790.webp"
+      }
+    }
+  },
+  "key": {
+    "128": "/world/v2.4/items/studio-key-128.c0255fd3ac.webp",
+    "512": "/world/v2.4/items/studio-key-512.a23e4dcc8a.webp"
+  }
+}

@@ -35,8 +35,10 @@ art-inbox/
 # Local copies installed by art/install_skills.py. Originals live in art/skills.
 /.agents/skills/laoshi-room/
 /.agents/skills/laoshi-object/
+/.agents/skills/laoshi-art/
 /.claude/skills/laoshi-room/
 /.claude/skills/laoshi-object/
+/.claude/skills/laoshi-art/
 
 # Blender working files and backups
 /art/**/*.blend

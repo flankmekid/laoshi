@@ -4,21 +4,13 @@ from __future__ import annotations
 import random
 from datetime import date
 
-from fastapi import HTTPException
-
-from . import arrival, seasons
+from . import arrival, seasons, studio
+from .scene import proceeds
+from .studio import STARTER, require
 
 CAST = {
     "ff": ["Chen Yutong", "Xu Ning"], "fm": ["Chen Yutong", "Lin Haoran"],
     "mf": ["Chen Yu", "Xu Ning"], "mm": ["Chen Yu", "Lin Haoran"],
-}
-STARTER = {"desk": "back_center", "bed": "left", "lamp": "desk_left", "books": "right", "seat": "desk_front"}
-SHOP = {
-    "lamp": (0, ["desk_left", "desk_right"]),
-    "rug": (150, ["center"]),
-    "plant": (100, ["floor_right", "floor_left"]),
-    "scroll": (120, ["wall_back", "wall_left"]),
-    "renovation_trim": (250, ["trim"]),
 }
 QUESTIONS = {
     "p01": [
@@ -45,10 +37,18 @@ VERSION = 2
 
 def line(speaker, zh, py, en, dest=None, pose="listen", scene="study"):
     choices = ([["Continue", dest]] if isinstance(dest, str) else dest) or []
-    return dict(speaker=speaker, zh=zh, py=py, en=en, choices=choices, pose=pose, scene=scene)
+    return dict(beats=[dict(who=speaker, pose="", text=[[zh, py, en]])], choices=choices, pose=pose, scene=scene)
 
 
 def script(key, state):
+    nodes = first_version(key, state)
+    for name, node in nodes.items():
+        node["id"] = name
+        node["legacy"] = True
+    return nodes
+
+
+def first_version(key, state):
     if key == "p01":
         name = state.get("profile", {}).get("preferred")
         greeting = f"{name}, can you hear me?" if name else "Can you hear me?"
@@ -77,11 +77,6 @@ def script(key, state):
         "find": line(volunteer, "往左走。", "Wǎng zuǒ zǒu.", "Go left. I can see you now!", "key", pose="delighted", scene="gate"),
         "key": line(volunteer, "这是你的钥匙。", "Zhè shì nǐ de yàoshi.", "Here’s your key. Welcome to Hangzhou.", pose="delighted", scene="room"),
     }
-
-
-def require(condition, detail="This choice is unavailable."):
-    if not condition:
-        raise HTTPException(422, detail)
 
 
 def gates(state, completed, words):
@@ -142,7 +137,20 @@ def complete(state, key, run):
     memories.extend(item for item in grants if item not in memories)
 
 
-def chapter(state, op, key, number):
+def onward(key, state, run):
+    """The current block and those a reader reaches without making a choice."""
+    ahead = {**run, "history": list(run["history"])}
+    blocks = []
+    while True:
+        block = run_script(key, state, ahead)[ahead["node"]]
+        blocks.append(block)
+        if not proceeds(block):
+            return blocks
+        ahead["history"].append([ahead["node"], 0])
+        ahead["node"] = block["choices"][0][1]
+
+
+def chapter(state, op, key, number, skip=0):
     later = key in seasons.TITLES or key == "visit"
     if later:
         require(op in ("start", "advance"))
@@ -187,6 +195,14 @@ def chapter(state, op, key, number):
     else:
         run = state.get("runs", {}).get(key)
         require(run)
+        # The reader turns pages on its own and reports how far it got.
+        for _ in range(skip):
+            block = run_script(key, state, run)[run["node"]]
+            require(proceeds(block))
+            run["history"].append([run["node"], 0])
+            run["node"] = block["choices"][0][1]
+        if skip and number == -1:
+            return
         node = run["node"]
         choices = run_script(key, state, run)[node]["choices"]
         if choices:
@@ -197,6 +213,8 @@ def chapter(state, op, key, number):
         require(number == 0)
         if not run["replay"]:
             complete(state, key, run)
+            if "layout" in state:
+                studio.give(state, key)
         del state["runs"][key]
 
 
@@ -207,17 +225,17 @@ def next_question(quiz):
 def public_state(state, cards, revision, coins, today):
     result = {k: v for k, v in state.items() if k not in {"quiz", "runs", "cast"}}
     if "layout" in state:
-        # Keep older saves compatible with the final Blender socket names.
-        result["layout"] = {**state["layout"], "desk": STARTER["desk"], "seat": STARTER["seat"]}
-        result["owned"] = sorted(set(state.get("owned", [])) | set(STARTER))
-    result.update(cards=cards, revision=revision, coins=coins, runs={},
-                  shop={k: dict(price=v[0], slots=v[1]) for k, v in SHOP.items()})
+        result.update(studio.public(state))
+    result.update(cards=cards, revision=revision, coins=coins, runs={}, shop=studio.shelf())
     if state.get("cast"):
         result["volunteer"] = state["cast"][1]
+        if "a04" in state.get("done", []):
+            result["musician"] = state["cast"][0]
     for key, run in state.get("runs", {}).items():
         nodes = run_script(key, state, run)
-        result["runs"][key] = dict(line=nodes[run["node"]], replay=run["replay"],
-            history=[dict(line=nodes[n], answer=nodes[n]["choices"][i][0]) for n,i in run["history"]])
+        result["runs"][key] = dict(blocks=onward(key, state, run), replay=run["replay"],
+            history=[dict(block=nodes[n], answer="" if proceeds(nodes[n]) else nodes[n]["choices"][i][0])
+                     for n, i in run["history"]])
     if q := state.get("quiz"):
         row = QUESTIONS[q["key"]][q["order"][q["index"]]]
         result["quiz"] = dict(key=q["key"], index=q["index"], text=row[0],

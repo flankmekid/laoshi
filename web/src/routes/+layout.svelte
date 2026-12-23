@@ -6,6 +6,7 @@
 	import { auth } from '$lib/auth.svelte';
 	import { appState } from '$lib/app.svelte';
 	import { audioPlayer } from '$lib/audio.svelte';
+	import { music } from '$lib/music.svelte';
 	import { initTheme, setThemePreference } from '$lib/theme';
 	import { wordPopup } from '$lib/wordpopup.svelte';
 	import { sync } from '$lib/offline/sync.svelte';
@@ -38,6 +39,7 @@
 
 	onMount(() => {
 		audioPlayer.restoreEffects();
+		music.restore();
 		initTheme();
 		void auth.init();
 		const resend = () => void sync.flush();
@@ -119,7 +121,7 @@
 		<p class="boot-text">Setting up your study room…</p>
 	</div>
 {:else}
-	<div class="app-shell" class:focused class:writing={path === '/ink'} class:screen={path === '/' || path === '/voice'}>
+	<div class="app-shell" class:focused class:writing={path === '/ink'} class:screen={['/', '/voice', '/apartment'].includes(path)}>
 		{#if !focused}<div class="chrome"><AppHeader /></div>{/if}
 		{#if sync.conflicts > 0}
 			<p class="notice conflict" role="status">
@@ -147,7 +149,7 @@
 		padding: 0 0 var(--dock) var(--rail);
 	}
 
-	/** Pages with her picture are exactly one screen high. */
+	/** Pages that are one picture are exactly one screen high. */
 	.app-shell.screen:not(.focused) {
 		padding-bottom: 0;
 		--scene-dock: var(--dock);
