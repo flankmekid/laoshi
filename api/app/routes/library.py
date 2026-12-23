@@ -17,6 +17,7 @@ from app.db import get_conn
 from app.deps import current_user, require_llm
 from app.schemas import AnalyzeIn, NotebookIn, NotebookPatch, SentenceBreakdown, SyncEvent, SyncIn
 from app.services import content
+from app.services.ink import met_words, struggling_words
 from app.services.keepsakes import settle
 from app.services.prompts import mode_breakdown
 from app.services.store import ensure_user, segment_with_status, settings_from_profile
@@ -249,6 +250,19 @@ async def list_ink(
         (user.id, text, text),
     )
     return {"pieces": await cur.fetchall()}
+
+
+@router.get("/ink/words")
+async def ink_words(
+    limit: int = Query(default=60, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    user: AuthUser = Depends(current_user),
+    conn: AsyncConnection = Depends(get_conn),
+) -> dict:
+    return {
+        "struggling": await struggling_words(conn, user.id),
+        **await met_words(conn, user.id, limit, offset),
+    }
 
 
 @router.delete("/ink/{piece_id}", status_code=204)

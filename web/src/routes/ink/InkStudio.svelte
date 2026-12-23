@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { appState } from '$lib/app.svelte';
@@ -9,13 +8,13 @@
 	import { hanziIn, loadCharacter, type Character, type InkStroke } from '$lib/ink/strokes';
 	import type { Outcome } from '$lib/offline/events';
 	import { sync } from '$lib/offline/sync.svelte';
-	import { QUEUE } from '$lib/review';
-	import type { ReviewQueue, Word } from '$lib/types';
+	import type { Word } from '$lib/types';
 	import Icon from '$lib/components/Icon.svelte';
 	import InkPad from '$lib/components/InkPad.svelte';
 	import StrokeDemo from '$lib/components/StrokeDemo.svelte';
 	import WriteCharacter from '$lib/components/WriteCharacter.svelte';
 	import Gallery from './Gallery.svelte';
+	import WordPicker from './WordPicker.svelte';
 
 	type Mode = 'watch' | 'trace' | 'recall' | 'free';
 
@@ -30,7 +29,6 @@
 	let mode = $state<Mode>('watch');
 	let picked = $state(0);
 	let typed = $state('');
-	let suggested = $state<string[]>([]);
 	let word = $state.raw<Word | null>(null);
 	let model = $state.raw<Character | null>(null);
 	let unsupported = $state(false);
@@ -95,15 +93,15 @@
 		}
 	}
 
+	/** An empty word goes back to the word lists. */
 	function open(wanted: string) {
-		if (!wanted.trim()) return;
 		if (embedded) {
 			replaceState('', { ...page.state, practiceText: wanted.trim().slice(0, 40) });
 			return;
 		}
 		const text = encodeURIComponent(wanted.trim().slice(0, 40));
 		// Back leaves Ink instead of stepping through every word.
-		void goto(`/ink?text=${text}`, { replaceState: true });
+		void goto(text ? `/ink?text=${text}` : '/ink', { replaceState: true });
 	}
 
 	function keep(kind: 'trace' | 'recall' | 'free', drawn: InkStroke[], about: string) {
@@ -149,16 +147,6 @@
 		galleryVersion += 1;
 		message = 'Saved in your gallery.';
 	}
-
-	onMount(() => {
-		void sync.read<ReviewQueue>(QUEUE).then(
-			({ data }) => {
-				const words = [...data.due, ...data.new].map((item) => item.word.hanzi);
-				suggested = [...new Set(words)].filter((item) => hanziIn(item).length).slice(0, 8);
-			},
-			() => {}
-		);
-	});
 
 	$effect(() => {
 		const user = appState.me?.user.id;
@@ -256,6 +244,9 @@
 			{#if word && mode !== 'recall'}
 				<p><strong>{word.pinyin}</strong> {word.meanings.slice(0, 3).join('; ')}</p>
 			{/if}
+			<button class="btn btn-quiet btn-sm" type="button" onclick={() => open('')}>
+				Choose another word
+			</button>
 		</div>
 	{/if}
 
@@ -291,16 +282,7 @@
 			</div>
 		</div>
 	{:else if !character}
-		<section class="start">
-			<p>Type a word above, or write one from your cards.</p>
-			<div class="row wrap">
-				{#each suggested.length ? suggested : ['月亮', '你好', '喝茶'] as option (option)}
-					<button class="btn btn-ghost pick" type="button" lang="zh" onclick={() => open(option)}>
-						{option}
-					</button>
-				{/each}
-			</div>
-		</section>
+		<WordPicker onpick={open} />
 	{:else if mode === 'watch'}
 		<div class="studio">
 			<div class="pad">
@@ -489,6 +471,11 @@
 		gap: 10px 20px;
 	}
 
+	/* Lines its text up with the page edge. */
+	.subject .btn {
+		margin-left: -14px;
+	}
+
 	.characters {
 		display: flex;
 		flex-wrap: wrap;
@@ -521,8 +508,7 @@
 		margin: 0 auto;
 	}
 
-	.desk,
-	.start {
+	.desk {
 		display: grid;
 		align-content: start;
 		justify-items: start;
@@ -541,13 +527,8 @@
 		list-style: none;
 	}
 
-	.desk .cjk,
-	.pick {
+	.desk .cjk {
 		font-size: 1.4rem;
-	}
-
-	.pick {
-		font-family: var(--font-cjk);
 	}
 
 	.printed {

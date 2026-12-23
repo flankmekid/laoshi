@@ -317,12 +317,13 @@ async def counters(
     start = start or datetime(2000, 1, 1, tzinfo=utcnow().tzinfo)
     end = end or utcnow() + timedelta(minutes=1)
     window = (user_id, start, end)
+    # The learner's grade counts even when the shape check could not read the writing.
     cur = await conn.execute(
         "select count(*) filter (where skill = 'recognition' and rating is not null) as reviews, "
         "count(*) filter (where skill = 'handwriting' and assistance = 'none' "
-        "  and result in ('success', 'partial')) as unaided_characters, "
+        "  and (result in ('success', 'partial') or rating >= 2)) as unaided_characters, "
         "count(distinct character) filter (where skill = 'handwriting' "
-        "  and assistance = 'none' and result = 'success') as distinct_characters, "
+        "  and assistance = 'none' and (result = 'success' or rating >= 3)) as distinct_characters, "
         "count(distinct skill) filter (where result <> 'exposure') as skills, "
         "coalesce(sum(least(duration_ms, 120000)), 0) / 60000 as minutes "
         "from public.skill_events "

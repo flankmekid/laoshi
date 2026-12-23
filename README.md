@@ -37,7 +37,7 @@ the tutor and adjust the teaching style, voice and appearance.
 - **Notebook** keeps words, sentences, songs and texts. Saving an entry is separate from
   adding a review card.
 - **Ink** opens from the brush icon. Watch a character, trace it, write from memory
-  or use a blank grid.
+  or use a blank grid. It lists the words you struggle with and every word you have met.
 
 For offline study, download materials from Learn while connected. Audio is optional.
 The service worker caches the app and public artwork. Private downloads and pending
