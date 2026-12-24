@@ -17,10 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "web/static"
 LISTS = ROOT / "web/src/lib"
 PLACES = {
-    "a02-first-night": ("a02-first-night", 700), "a02-residence-office": ("a02-residence-office", 740),
+    "a02-first-night": ("a02-first-night", 700), "a02-residence-office": ("a02-residence-office", 910),
     "a03-doorway": ("a03-doorway", 850), "a03-noodle-shop": ("a03-noodle-shop", 760),
-    "a03-shared-desk": ("a03-shared-desk", 530), "a03-west-lake": ("a03-west-lake", 790), "a04-arch": ("a04-arch", 520),
-    "a04-teahouse": ("a04-teahouse", 760), "a05-tea-stall": ("a05-tea-stall", 330),
+    "a03-shared-desk": ("a03-shared-desk", 530), "a03-west-lake": ("a03-west-lake", 790), "a04-arch": ("a04-arch", 330),
+    "a04-teahouse": ("a04-teahouse", 430), "a05-tea-stall": ("a05-tea-stall", 330),
     "a06-bar-scout": ("a06-bar-scout", 840), "a06-copy-shop": ("a06-copy-shop", 560),
     "a06-lake-rain": ("lake-rain", 190), "a06-rain-bus": ("a06-rain-bus", 620), "w01-setup": ("w01-setup", 440),
     "w02-show-rack": ("w02-show-rack", 320), "w02-show-tables": ("w02-show-tables", 220),

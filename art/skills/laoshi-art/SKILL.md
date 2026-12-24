@@ -21,7 +21,7 @@ Ask in rounds, with a recommendation for each question. Read the scene in `api/a
 Work in stages, as `art/style/gemini-skill.md` sets out: thumbnails, one finished picture, then edits that change one thing. Get one approved image per character or place before asking for variants.
 
 - **Sprites:** three or four different poses per character. For expressions, send back the approved pose and ask for a change to the face only. Never use another cast member as a face reference.
-- **Backgrounds:** block the room out in Blender with the laoshi-room skill and send that as the layout. Reuse it for every angle and time of day.
+- **Backgrounds:** draw freely with Anima, as set out in "Backgrounds" below. For Gemini, block the room out in Blender with the laoshi-room skill and send that as the layout.
 - **Memories:** draw a moment with something happening in it. An object centred on a table is a product shot.
 - **Text:** ask for none, then set real Chinese in the app or during import.
 
@@ -41,7 +41,7 @@ Work in small batches and look at each picture as it lands. New pictures wait in
 
 Let Anima compose. Pictures that trace old Gemini lines keep Gemini's stiffness, which the user reads as AI. Freely composed ones have better light, hair and posture.
 
-- Rooms: start without a guide. `safe, mahou tsukai no yoru, game cg, type-moon, no humans, scenery` and a named camera angle give the best light. If chairs and tables fuse after several seeds, use a render of the Blender room as the `guide`, with `"contrast": true`, strength 0.8, `until` 0.85 and `change` 1.
+- Backgrounds: start without a guide and follow "Backgrounds" below. If chairs and tables fuse after several seeds, use a render of the Blender room as the `guide`, with `"contrast": true`, strength 0.8, `until` 0.85 and `change` 1.
 - Night view of a finished room: use the day picture as the `guide` with strength 0.75, `until` 0.7 and `change` 0.92. Compare the furniture afterwards, because drawers and mugs change.
 - To replace a broken object, paint a rough coloured version of the new one first, then use `--redraw`. A redraw over bare table leaves it empty.
 - Look at the guide first. The faults in the render come out in the picture: chairs that faced away from their tables were painted fused to them. Anima also fills a dark or empty area with invented furniture, so crop it off or put a real table there. Exteriors without chairs come out well with no guide.
@@ -54,7 +54,7 @@ Let Anima compose. Pictures that trace old Gemini lines keep Gemini's stiffness,
 - Anima drifts to Japan. `yunomi` and `tea stall` give Japanese streets, so write `old chinese street, hangzhou, white plaster walls, grey brick, dark roof tiles`. Teahouse windows come out as paper screens: check for a Chinese lattice.
 - Words are taken literally: `crow's feet` drew crows. Ask for `small white handleless teacups` with `cup handle, saucer, teapot` in the negative prompt. If a hand touches something, add `motion lines, emphasis lines` there too.
 - Add a photo, page of writing or framed picture afterwards from a real image. Anima leaves them as grey shapes.
-- Tilt the camera or look from above, behind something or from the side. Face-on views came out stiff.
+- Memories: tilt the camera or look from above, behind something or from the side. Face-on views came out stiff.
 - Street traffic comes out European or as old vans. Paint a flat bus in the right perspective behind the glass, then run the repair pass.
 - When two redraws of one guide each get a different part right, combine them by script instead of drawing again.
 - For a second state of a place, such as a firework or a lit lamp, put the new light onto the finished picture. A redraw moves windows and props, so the app couldn't fade between the two.
@@ -66,6 +66,17 @@ Let Anima compose. Pictures that trace old Gemini lines keep Gemini's stiffness,
 - Sprites are drawn flat, because the app adds the light. Follow "Sprites" below. `window light` paints a window on the backdrop.
 - Light and jewellery words land on the nearest object: `amber lantern glow` hung a lantern from Yue's hair stick.
 - Put tiny items back from the original with `--restore`, using a tight box that touches no other edge.
+
+#### Backgrounds
+
+The user wants backgrounds to get the same care as the characters, with scores under 20, ideally under 15. The target is `art-inbox/approved/scenes/a04-arch.png`, which scored 12.
+
+1. Read every script line set in the place. List what people use, mention, point at or hear there, and draw those things. The old teahouse passed review without the fridge that its whole scene is about.
+2. Start the prompt with `masterpiece, best quality, safe, no humans, tsukihime (remake), type-moon, game cg, scenery` and end it with `from side, eye level, flat color, extra thin lineart, clean lineart, crisp flat shadow shapes, muted colors`. Sprites stand in front of these pictures, so a high camera makes them float.
+3. Ask for one clear light, a wall in cool shadow, one passage that is nearly black and a dark beam or post close to the camera. Pictures without real darks scored 28.
+4. Draw three or four compositions with a few seeds each, then build the next round on the best one.
+5. Repair by script. Multiply the tones instead of filling an area flat, because a fill eats the line edges. Then run the picture as its own `guide` with strength 0.6, `until` 0.6 and `change` 0.22 to 0.38.
+6. Look at it with the reader's dark overlay and text on desktop and phone. Set the phone crop in `art/install_scenes.py`.
 
 #### Sprites
 
@@ -123,7 +134,7 @@ Then write `jobs.json` in the batch folder and run `python art/generate.py art-i
 - Keep a good picture that has a few faults. Paint roughly over each fault in the right colours, then run the whole picture as its own `guide` with strength 0.6, `until` 0.6, `change` 0.38 and the prompt that made it. This removed three rulers, rebuilt a picture frame and kept the face. A new seed loses the picture instead.
 - Repair one small fault in an otherwise good picture with `python art/generate.py PICTURE.png --redraw LEFT TOP RIGHT BOTTOM --prompt "..."`, describing only that area. It saves three tries. This fixed eyebrows twice and failed on hands, so start again from a better drawing when a hand is wrong.
 - Every redraw brings brow lines back over the fringe. Remove them last with `python art/generate.py PICTURE.png --comb X Y X Y ...`, and don't redraw after that.
-- Characters and memories use `tsukihime (remake)`, and rooms use `mahou tsukai no yoru`.
+- Characters, memories and backgrounds all use `tsukihime (remake)`.
 
 ## 4. Score
 
